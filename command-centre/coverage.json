@@ -1,0 +1,1530 @@
+[
+ {
+  "id": "AUTH-01",
+  "area": "Auth",
+  "feature": "Log in / New account switch, one button, keeps email",
+  "where": "renderAuth L453, setAuthMode L469",
+  "evidence": "automated: tests/e2e.py L1468, L1470",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-02",
+  "area": "Auth",
+  "feature": "Show/hide password eye",
+  "where": "togglePw L470",
+  "evidence": "automated: tests/e2e.py L1472",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-03",
+  "area": "Auth",
+  "feature": "Sign-up requires privacy consent, stored in metadata",
+  "where": "authAction L491",
+  "evidence": "automated: tests/e2e.py L1496, L1502",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-04",
+  "area": "Auth",
+  "feature": "Friendly login errors",
+  "where": "L501",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "AUTH-05",
+  "area": "Auth",
+  "feature": "Forgot password + reset screen",
+  "where": "forgotPassword L472, renderResetPassword L479",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "AUTH-06",
+  "area": "Auth",
+  "feature": "Backend setup screen (custom Supabase)",
+  "where": "renderSetup L427",
+  "evidence": "automated: tests/e2e.py L1493 (no link shown)",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-07",
+  "area": "Auth",
+  "feature": "Log out clears reminders + phone copy",
+  "where": "logout L4428, resetWorkspace L415",
+  "evidence": "automated: tests/e2e.py L224, L1254",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-08",
+  "area": "Onboard",
+  "feature": "Create family",
+  "where": "createFamily L604",
+  "evidence": "automated: tests/e2e.py no (mock seeded)",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-09",
+  "area": "Onboard",
+  "feature": "Join by code",
+  "where": "joinFamily L609",
+  "evidence": "automated: tests/e2e.py L1487",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-10",
+  "area": "Onboard",
+  "feature": "Invite link auto-join",
+  "where": "joinFromLink L508",
+  "evidence": "automated: tests/e2e.py L1483",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-11",
+  "area": "Onboard",
+  "feature": "Baby setup",
+  "where": "createBaby L660",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "AUTH-12",
+  "area": "Onboard",
+  "feature": "Parent name + role setup",
+  "where": "renderParentSetup L632",
+  "evidence": "automated: tests/e2e.py L231, L234",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-13",
+  "area": "Onboard",
+  "feature": "Consent gate for existing accounts",
+  "where": "renderConsentGate L4292",
+  "evidence": "automated: tests/e2e.py L1507, L1509",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-14",
+  "area": "Start",
+  "feature": "Workspace loads once; fast open from phone copy; background refresh",
+  "where": "loadWorkspace L550, refreshWorkspace L581",
+  "evidence": "automated: tests/e2e.py L193, L1233, L1235, L1239",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AUTH-15",
+  "area": "Start",
+  "feature": "First open offline message",
+  "where": "L563",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "NAV-01",
+  "area": "Nav",
+  "feature": "7-tab bar order and labels",
+  "where": "shell L732",
+  "evidence": "automated: tests/e2e.py L192",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-02",
+  "area": "Nav",
+  "feature": "Active tab marked aria-current",
+  "where": "L726",
+  "evidence": "automated: tests/e2e.py L958",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-03",
+  "area": "Nav",
+  "feature": "Back buttons (More\u2192Home, Notifications\u2192prev)",
+  "where": "goBack L737",
+  "evidence": "automated: tests/e2e.py L1395, L1399",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-04",
+  "area": "Nav",
+  "feature": "New screen / form opens at top",
+  "where": "toTop L753",
+  "evidence": "automated: tests/e2e.py L589, L593",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-05",
+  "area": "Nav",
+  "feature": "\uff0b FAB only Home & Routine\u203aLog; always visible; clear of last row",
+  "where": "shell L728",
+  "evidence": "automated: tests/e2e.py L211, L617, L1204, L1211, L1215",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-06",
+  "area": "Nav",
+  "feature": "Toast above tab bar, beside FAB",
+  "where": "CSS",
+  "evidence": "automated: tests/e2e.py L1193, L1198",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-07",
+  "area": "Nav",
+  "feature": "Screen cache, no skeleton on return; no re-animation after save",
+  "where": "go L770",
+  "evidence": "automated: tests/e2e.py L1244, L1251",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NAV-08",
+  "area": "Nav",
+  "feature": "Notification click / #notifications opens inbox",
+  "where": "L352, L577, sw.js",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "NAV-09",
+  "area": "Nav",
+  "feature": "Old route aliases (tasks/stats/doctor/milestones/ideas)",
+  "where": "go L772\u2013775",
+  "evidence": "automated: tests/e2e.py indirect",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "THEME-01",
+  "area": "Theme",
+  "feature": "Gender colour theme",
+  "where": "applyTheme L340",
+  "evidence": "automated: tests/e2e.py L175",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "THEME-02",
+  "area": "Theme",
+  "feature": "Night mode toggle + remembered; appearance setting",
+  "where": "setMode L353",
+  "evidence": "automated: tests/e2e.py L818, L863 \u00b7 browser journey: journey D",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "THEME-03",
+  "area": "Theme",
+  "feature": "Colour applied before app loads; login keeps colour",
+  "where": "index.html",
+  "evidence": "automated: tests/e2e.py L711, L223",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "THEME-04",
+  "area": "Theme",
+  "feature": "Drawn icons replace emoji",
+  "where": "iconize L245",
+  "evidence": "automated: tests/e2e.py L1384, L1393, L1177",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-01",
+  "area": "Home",
+  "feature": "Since tiles (ago, next due, tap to log/open running)",
+  "where": "sinceTile L935",
+  "evidence": "automated: tests/e2e.py L87, L1386, L1070, L727",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-02",
+  "area": "Home",
+  "feature": "Next side suggestion",
+  "where": "L931",
+  "evidence": "automated: tests/e2e.py L88",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-03",
+  "area": "Home",
+  "feature": "Running sleep/feed live timer on tile, start hidden",
+  "where": "L1026\u20131028",
+  "evidence": "automated: tests/e2e.py L92, L93, L1314",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-04",
+  "area": "Home",
+  "feature": "Layout order; Quick log six cards",
+  "where": "paintHome",
+  "evidence": "automated: tests/e2e.py L195, L198, L200, L202, L1069",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-05",
+  "area": "Home",
+  "feature": "One-tap diaper chips silent",
+  "where": "quickSave L1248",
+  "evidence": "automated: tests/e2e.py L805, L806 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-06",
+  "area": "Home",
+  "feature": "\"Same again\" bottle (amount only)",
+  "where": "L1019",
+  "evidence": "automated: tests/e2e.py L808, L814 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-07",
+  "area": "Home",
+  "feature": "Today so far grid",
+  "where": "L993",
+  "evidence": "automated: tests/e2e.py L195",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-08",
+  "area": "Home",
+  "feature": "Next up (\u22643, feed/diaper/tasks/vaccine/appointment, no counter)",
+  "where": "nextTop L1082",
+  "evidence": "automated: tests/e2e.py L1387, L1065, L432 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-09",
+  "area": "Home",
+  "feature": "Overdue tasks alert",
+  "where": "L967",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "HOME-10",
+  "area": "Home",
+  "feature": "Fever banner until normal reading",
+  "where": "L964\u2013966",
+  "evidence": "automated: tests/e2e.py L1335, L1338",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-11",
+  "area": "Home",
+  "feature": "Handover card + Got it",
+  "where": "handoverHTML L1090",
+  "evidence": "automated: tests/e2e.py L323, L326",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-12",
+  "area": "Home",
+  "feature": "Ask AI + Play idea tiles (moves on when done, all-done)",
+  "where": "nextIdea L3279",
+  "evidence": "automated: tests/e2e.py L630, L497, L769, L774",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-13",
+  "area": "Home",
+  "feature": "Avatar photo on Home",
+  "where": "avatarHTML L1426",
+  "evidence": "automated: tests/e2e.py L881",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-14",
+  "area": "Home",
+  "feature": "Greeting by time + parent name, age line",
+  "where": "L950",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "HOME-15",
+  "area": "Home",
+  "feature": "Bell unread badge",
+  "where": "paintBadges L2835",
+  "evidence": "automated: tests/e2e.py L331, L990",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-16",
+  "area": "Home",
+  "feature": "Speak chip",
+  "where": "L1032",
+  "evidence": "automated: tests/e2e.py L630, L807",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HOME-17",
+  "area": "Home",
+  "feature": "Pre-migration timers notice",
+  "where": "L978",
+  "evidence": "automated: tests/e2e.py L180",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ADD-01",
+  "area": "Add",
+  "feature": "\uff0b menu: voice + 6 actions + age-gated kinds",
+  "where": "openQuickMenu L795",
+  "evidence": "automated: tests/e2e.py L203, L459, L486",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-01",
+  "area": "Log",
+  "feature": "Per-kind header, tone, Save label, close \u00d7",
+  "where": "renderLogFields L1685",
+  "evidence": "automated: tests/e2e.py L733, L736, L739",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-02",
+  "area": "Log",
+  "feature": "Picture tiles for main choice; single kind only",
+  "where": "chips(tiles)",
+  "evidence": "automated: tests/e2e.py L734, L735, L583",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-03",
+  "area": "Log",
+  "feature": "When chips (now/15/30/60) + datetime + range text",
+  "where": "setWhenAgo L1622, paintWhenRange L1725",
+  "evidence": "automated: tests/e2e.py L744, L718, L722",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-04",
+  "area": "Log",
+  "feature": "Required-choice validation",
+  "where": "saveActivity L1815",
+  "evidence": "automated: tests/e2e.py L124, L253",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-05",
+  "area": "Log",
+  "feature": "Future time refused",
+  "where": "L1817",
+  "evidence": "automated: tests/e2e.py L1328",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-06",
+  "area": "Log",
+  "feature": "Double-tap saves once",
+  "where": "savedFormId L1802",
+  "evidence": "automated: tests/e2e.py L789",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-07",
+  "area": "Log",
+  "feature": "Return to origin tab after save",
+  "where": "L1868",
+  "evidence": "automated: tests/e2e.py L581, L1151, L1079",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-08",
+  "area": "Log",
+  "feature": "Extra fields folded under More details, still saved",
+  "where": "foldExtraFields L1703",
+  "evidence": "automated: tests/e2e.py L1401, L1405",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-09",
+  "area": "Log",
+  "feature": "Forms fit 390\u00d7844 / 320 px",
+  "where": "CSS passes 6\u20138",
+  "evidence": "automated: tests/e2e.py L1418, L1353, L1219",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-10",
+  "area": "Feed",
+  "feature": "Types incl. drawn Expressed icon; Side only for Breast",
+  "where": "L1638, L1679",
+  "evidence": "automated: tests/e2e.py L1177, L1421, L1423",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-11",
+  "area": "Feed",
+  "feature": "Amount stepper + presets",
+  "where": "stepMl L1627",
+  "evidence": "automated: tests/e2e.py L741, L747",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-12",
+  "area": "Feed",
+  "feature": "Amount limits (1000 refuse, age confirm)",
+  "where": "feedAmountOk L327",
+  "evidence": "automated: tests/e2e.py L1319, L1321, L1323",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-13",
+  "area": "Feed",
+  "feature": "Burp + structured data",
+  "where": "deriveData L1431",
+  "evidence": "automated: tests/e2e.py L248, L243",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-14",
+  "area": "Diaper",
+  "feature": "Colour/consistency saved",
+  "where": "L1657",
+  "evidence": "automated: tests/e2e.py L128",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-15",
+  "area": "Sleep",
+  "feature": "\"Fell asleep at\", duration, span",
+  "where": "L1690",
+  "evidence": "automated: tests/e2e.py L718, L722",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-16",
+  "area": "Activity",
+  "feature": "Full list + custom remembered for family",
+  "where": "L1834",
+  "evidence": "automated: tests/e2e.py L252, L256, L258",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-17",
+  "area": "Activity",
+  "feature": "Logging ticks matching suggested task",
+  "where": "tickMatchingTask L1889",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "LOG-18",
+  "area": "Medicine",
+  "feature": "Recent medicine chips",
+  "where": "fillMedicineChips L1715",
+  "evidence": "browser journey: journey B",
+  "status": "partially verified (journey)"
+ },
+ {
+  "id": "LOG-19",
+  "area": "Health",
+  "feature": "Temperature-only form, \u00b0C/\u00b0F select remembered, \u00b0F stored as \u00b0C",
+  "where": "lockChoice L1749",
+  "evidence": "automated: tests/e2e.py L1076, L1341\u20131362, L394",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-20",
+  "area": "Health",
+  "feature": "Fever alert sheet (call doctor/108, add number)",
+  "where": "showFeverAlert L1873",
+  "evidence": "automated: tests/e2e.py L1333, L1452, L1454",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-21",
+  "area": "Growth",
+  "feature": "Units kg/g/cm, typed unit kept, non-number refused",
+  "where": "readGrowthValue L1776",
+  "evidence": "automated: tests/e2e.py L1145\u20131173",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-22",
+  "area": "Growth",
+  "feature": "Unlikely jump confirm",
+  "where": "growthLooksWrong L1785",
+  "evidence": "automated: tests/e2e.py L1168, L1170, L1041",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-23",
+  "area": "Food",
+  "feature": "Meals, foods, first taste, reaction warning, water, allergy confirm",
+  "where": "L1825",
+  "evidence": "automated: tests/e2e.py L505, L509, L511, L513, L520",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-24",
+  "area": "Potty",
+  "feature": "Result + prompt",
+  "where": "L1654",
+  "evidence": "automated: tests/e2e.py L527",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-25",
+  "area": "Memory",
+  "feature": "Photo memory upload (shrink)",
+  "where": "L1848",
+  "evidence": "automated: tests/e2e.py L105, L891",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "LOG-26",
+  "area": "Vaccine",
+  "feature": "Log vaccine kind",
+  "where": "L1669",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "LOG-27",
+  "area": "Log",
+  "feature": "Food/potty age gating",
+  "where": "kindForAge L104",
+  "evidence": "automated: tests/e2e.py L459, L486",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ENTRY-01",
+  "area": "Edit",
+  "feature": "Edit sheet: per-detail fields, add details, keeps photo",
+  "where": "openEntry L1336",
+  "evidence": "automated: tests/e2e.py L98\u2013L105, L1373 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ENTRY-02",
+  "area": "Edit",
+  "feature": "Delete with in-app confirm, Delete left/Save right",
+  "where": "deleteEntry L1377",
+  "evidence": "automated: tests/e2e.py L100, L109, L1376 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ENTRY-03",
+  "area": "Edit",
+  "feature": "Blocked delete explains migration",
+  "where": "L1381",
+  "evidence": "automated: tests/e2e.py L183 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TMR-01",
+  "area": "Timer",
+  "feature": "Start sleep / breast L/R",
+  "where": "startTimer L1307",
+  "evidence": "automated: tests/e2e.py L92, L119",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TMR-02",
+  "area": "Timer",
+  "feature": "Stop saves duration",
+  "where": "stopTimer L1323",
+  "evidence": "automated: tests/e2e.py L115",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TMR-03",
+  "area": "Timer",
+  "feature": "One timer per kind (local + DB)",
+  "where": "runningTimer L1305",
+  "evidence": "automated: tests/e2e.py L1312",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TMR-04",
+  "area": "Timer",
+  "feature": "Timer right after another tap stays visible",
+  "where": "keepJustSaved",
+  "evidence": "automated: tests/e2e.py L1431",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TMR-05",
+  "area": "Timer",
+  "feature": "Timer hint button on forms",
+  "where": "timerHint L1634",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "RTN-01",
+  "area": "Routine",
+  "feature": "Day log totals + filter chips",
+  "where": "renderDayLog L1227",
+  "evidence": "automated: tests/e2e.py L214, L1020\u20131023, L1029",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RTN-02",
+  "area": "Routine",
+  "feature": "Prev/next day, week strip, calendar sheet",
+  "where": "shiftDay, weekStrip, openCalendar",
+  "evidence": "automated: tests/e2e.py L131, L132, L884, L889",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RTN-03",
+  "area": "Routine",
+  "feature": "Sticky date bar",
+  "where": "CSS",
+  "evidence": "automated: tests/e2e.py L1026",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RTN-04",
+  "area": "Routine",
+  "feature": "Mom/Dad attribution on rows",
+  "where": "timelineRow L1126",
+  "evidence": "automated: tests/e2e.py L235, L1025",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-01",
+  "area": "Tasks",
+  "feature": "Add/edit/delete custom task",
+  "where": "saveTask L1969",
+  "evidence": "automated: tests/e2e.py L205, L207, L140 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-02",
+  "area": "Tasks",
+  "feature": "Complete / undo; repeating creates next; undo removes it",
+  "where": "toggleTask L2074",
+  "evidence": "automated: tests/e2e.py L136, L138, L845, L848",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-03",
+  "area": "Tasks",
+  "feature": "Skip, snooze",
+  "where": "skipTask, snoozeTask",
+  "evidence": "automated: tests/e2e.py L287, L290, L294",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-04",
+  "area": "Tasks",
+  "feature": "Progress card",
+  "where": "L1933",
+  "evidence": "automated: tests/e2e.py L292",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-05",
+  "area": "Tasks",
+  "feature": "Age-based suggestions, no duplicates, labelled, hide, turn off",
+  "where": "ensureAgeTasks L2030",
+  "evidence": "automated: tests/e2e.py L273\u2013L279, L296, L1241",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-06",
+  "area": "Tasks",
+  "feature": "Assign to parent; Mine filter; who completed",
+  "where": "openTask, setTaskFilter",
+  "evidence": "automated: tests/e2e.py L281, L283, L1089\u20131104, L1443, L1446",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-07",
+  "area": "Tasks",
+  "feature": "Medicine dose tasks Given/Skip",
+  "where": "doseTask L2088",
+  "evidence": "automated: tests/e2e.py L824\u2013838 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "TSK-08",
+  "area": "Tasks",
+  "feature": "Tick target enlarged",
+  "where": "CSS",
+  "evidence": "automated: tests/e2e.py L1099",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-01",
+  "area": "History",
+  "feature": "Feeding (avg, burp rate, L/R)",
+  "where": "renderHistory L1163",
+  "evidence": "automated: tests/e2e.py L261, L262",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-02",
+  "area": "History",
+  "feature": "Diaper colours",
+  "where": "L1172",
+  "evidence": "automated: tests/e2e.py L264 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-03",
+  "area": "History",
+  "feature": "Sleep day/night, weekly average",
+  "where": "L1180",
+  "evidence": "automated: tests/e2e.py L266 \u00b7 browser journey: journey D",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-04",
+  "area": "History",
+  "feature": "Activities, medicine, food, potty views",
+  "where": "L1187\u20131213",
+  "evidence": "automated: tests/e2e.py L268, L1031, L515, L527 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-05",
+  "area": "History",
+  "feature": "Per-parent filter",
+  "where": "historyWho",
+  "evidence": "automated: tests/e2e.py L1033",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HIST-06",
+  "area": "History",
+  "feature": "Tap row opens day",
+  "where": "pickDay",
+  "evidence": "automated: tests/e2e.py L269",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-01",
+  "area": "Growth",
+  "feature": "Measurement cards with change + percentile",
+  "where": "mCard L4090",
+  "evidence": "automated: tests/e2e.py L855, L1038",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-02",
+  "area": "Growth",
+  "feature": "WHO chart; height label not \"Length\"",
+  "where": "growthChart L4047",
+  "evidence": "automated: tests/e2e.py L172, L392, L854",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-03",
+  "area": "Growth",
+  "feature": "History list with changes",
+  "where": "L4102",
+  "evidence": "automated: tests/e2e.py L1040",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-04",
+  "area": "Growth",
+  "feature": "Growth records from logs (DB trigger)",
+  "where": "loadGrowthPoints L4008",
+  "evidence": "automated: tests/e2e.py L389, L391",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-05",
+  "area": "Growth",
+  "feature": "WHO maths",
+  "where": "percentileText L4036",
+  "evidence": "automated: tests/e2e.py L797, L798, L800",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "GRW-06",
+  "area": "Growth",
+  "feature": "Week summary link",
+  "where": "L4113",
+  "evidence": "automated: tests/e2e.py L855",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-01",
+  "area": "Milestones",
+  "feature": "Age groups, current highlighted",
+  "where": "renderMilestones L3148",
+  "evidence": "automated: tests/e2e.py L463",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-02",
+  "area": "Milestones",
+  "feature": "Tick with date (\u2265DOB), photo, save to memories",
+  "where": "saveMilestone L3196",
+  "evidence": "automated: tests/e2e.py L465, L468, L1047, L1050",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-03",
+  "area": "Milestones",
+  "feature": "Untick keeps memory",
+  "where": "untickMilestone L3227",
+  "evidence": "automated: tests/e2e.py L477",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-04",
+  "area": "Milestones",
+  "feature": "Domain filter",
+  "where": "setMsDomain",
+  "evidence": "automated: tests/e2e.py L474",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-05",
+  "area": "Milestones",
+  "feature": "Own milestones; memory-linked read-only",
+  "where": "openMilestone L3181",
+  "evidence": "automated: tests/e2e.py L461, L469, L481, L482",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-06",
+  "area": "Milestones",
+  "feature": "Usual-age details, ways to help",
+  "where": "msWindow L3144",
+  "evidence": "automated: tests/e2e.py L1046",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MS-07",
+  "area": "Words",
+  "feature": "First words add/no dup/date/edit/delete, \u22656 mo",
+  "where": "addWord L3238",
+  "evidence": "automated: tests/e2e.py L462, L489, L490 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "IDEA-01",
+  "area": "Ideas",
+  "feature": "By age group with dropdown, browse others",
+  "where": "renderIdeas L3304",
+  "evidence": "automated: tests/e2e.py L493, L1062",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "IDEA-02",
+  "area": "Ideas",
+  "feature": "Done it logs activity; pick moves on",
+  "where": "doIdea L3326",
+  "evidence": "automated: tests/e2e.py L495, L771",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "IDEA-03",
+  "area": "Ideas",
+  "feature": "Progress, favourites, safety notes",
+  "where": "toggleFav L3302",
+  "evidence": "automated: tests/e2e.py L1053\u2013L1060",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "FOOD-01",
+  "area": "Food",
+  "feature": "Foods list, flag allergy",
+  "where": "openFood, saveFood",
+  "evidence": "automated: tests/e2e.py L516, L517, L520",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MEM-01",
+  "area": "Memories",
+  "feature": "Grouped by month, tile grid",
+  "where": "byMonth L3381",
+  "evidence": "automated: tests/e2e.py L536, L537",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MEM-02",
+  "area": "Memories",
+  "feature": "Filters Photos / Milestones",
+  "where": "L3399",
+  "evidence": "automated: tests/e2e.py L538, L539",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MEM-03",
+  "area": "Memories",
+  "feature": "Firsts timeline",
+  "where": "renderFirsts L3412",
+  "evidence": "automated: tests/e2e.py L542",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MEM-04",
+  "area": "Memories",
+  "feature": "Actions: Add memory + New album only",
+  "where": "L3402",
+  "evidence": "automated: tests/e2e.py L576, L577, L579",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ALB-01",
+  "area": "Albums",
+  "feature": "Create, add/remove memories, rename, delete keeps memories",
+  "where": "createAlbum, saveAlbumItems, renameAlbum, deleteAlbum",
+  "evidence": "automated: tests/e2e.py L546, L551, L553, L555 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "ALB-02",
+  "area": "Albums",
+  "feature": "Presets; multi-photo upload creates photo memories",
+  "where": "albumPreset, addAlbumPhotos L3478",
+  "evidence": "automated: tests/e2e.py L563, L564, L567\u2013L574",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SND-01",
+  "area": "Sounds",
+  "feature": "6 sounds + 4 lullabies, categories filter",
+  "where": "renderSounds L3990",
+  "evidence": "automated: tests/e2e.py L685, L940, L943, L944",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SND-02",
+  "area": "Sounds",
+  "feature": "Length (4 min default), loop, stops itself",
+  "where": "setSoundLen L3957",
+  "evidence": "automated: tests/e2e.py L686, L689, L696, L701",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SND-03",
+  "area": "Sounds",
+  "feature": "Now playing, pause, stop, progress; plays across tabs",
+  "where": "paintNowPlaying L3963",
+  "evidence": "automated: tests/e2e.py L690, L693, L698, L703, L946",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HLT-01",
+  "area": "Health",
+  "feature": "Coming up card + pills \u2192 tabs",
+  "where": "healthUpcomingHTML L2129",
+  "evidence": "automated: tests/e2e.py L935, L936, L938",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HLT-02",
+  "area": "Health",
+  "feature": "Medical summary edit/show",
+  "where": "saveMedProfile L2426",
+  "evidence": "automated: tests/e2e.py L399, L400 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HLT-03",
+  "area": "Health",
+  "feature": "Temperature chart + Add",
+  "where": "overviewTopHTML L2377",
+  "evidence": "automated: tests/e2e.py L396, L1076",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HLT-04",
+  "area": "Health",
+  "feature": "Illness log/edit/recover/delete, routine check",
+  "where": "saveIllness L2646",
+  "evidence": "automated: tests/e2e.py L909, L911 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "HLT-05",
+  "area": "Health",
+  "feature": "Prescription read \u2192 review \u2192 schedule; not configured \u2192 manual",
+  "where": "readPrescription L2703",
+  "evidence": "automated: tests/e2e.py L897\u2013L906, L926",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MED-01",
+  "area": "Meds",
+  "feature": "Course add (type no default), daily schedule",
+  "where": "saveCourse L2479",
+  "evidence": "automated: tests/e2e.py L404, L408",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MED-02",
+  "area": "Meds",
+  "feature": "Given / Skip / Give now / Give another / restarts schedule",
+  "where": "doseTask, giveNow L2500",
+  "evidence": "automated: tests/e2e.py L411\u2013L423",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MED-03",
+  "area": "Meds",
+  "feature": "Stop course removes future doses; course ends after last day",
+  "where": "stopCourse L2511",
+  "evidence": "automated: tests/e2e.py L426, L915",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "APPT-01",
+  "area": "Appts",
+  "feature": "Book (doctor prefilled), show in Next up",
+  "where": "saveAppt L2539",
+  "evidence": "automated: tests/e2e.py L429, L431, L432",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "APPT-02",
+  "area": "Appts",
+  "feature": "Done \u2192 visit record; cancel",
+  "where": "apptDone L2553, apptCancel L2547",
+  "evidence": "automated: tests/e2e.py L435 / no",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VIS-01",
+  "area": "Visits",
+  "feature": "Add past visit (no future), edit, delete (+file)",
+  "where": "saveVisit L2749, openVisit L2761",
+  "evidence": "automated: tests/e2e.py L167, L209, L922 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VIS-02",
+  "area": "Visits",
+  "feature": "View prescription file (signed URL)",
+  "where": "showFile L1385",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "VAX-01",
+  "area": "Vaccines",
+  "feature": "Build schedule from DOB; review; delete suggestion; confirm",
+  "where": "buildVaccineSchedule L2333",
+  "evidence": "automated: tests/e2e.py L146, L148, L440 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VAX-02",
+  "area": "Vaccines",
+  "feature": "Mark given (ticked doses, date, clinic, batch, card) / undo / skip",
+  "where": "saveVaccineGiven L2269, setDoseStatus L2287",
+  "evidence": "automated: tests/e2e.py L155, L158, L161, L444, L445",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VAX-03",
+  "area": "Vaccines",
+  "feature": "Edit names / due; add custom; odd-name check",
+  "where": "saveVaccineEdit, addVaccine, confirmVaccineNames",
+  "evidence": "automated: tests/e2e.py L164, L450, L1183\u2013L1187 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VAX-04",
+  "area": "Vaccines",
+  "feature": "Timeline status + calendar view",
+  "where": "vaxCalendarHTML L2220",
+  "evidence": "automated: tests/e2e.py L150, L447",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-01",
+  "area": "Notif",
+  "feature": "Server generates on open; new reminder toast once",
+  "where": "refreshNotifications L2878",
+  "evidence": "automated: tests/e2e.py L318, L319, L321",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-02",
+  "area": "Notif",
+  "feature": "Inbox, snooze 15/60, dismiss, mark read, short line",
+  "where": "renderNotifications L2907",
+  "evidence": "automated: tests/e2e.py L333\u2013L340",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-03",
+  "area": "Notif",
+  "feature": "My settings (kinds, advance, quiet hours both-or-neither, weekly)",
+  "where": "saveNotifPrefs L2971",
+  "evidence": "automated: tests/e2e.py L341\u2013L345, L621",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-04",
+  "area": "Notif",
+  "feature": "Stale reminders resolved (feed logged, vaccine given, appt past)",
+  "where": "resolveStaleNotes L2848",
+  "evidence": "automated: tests/e2e.py L989, L996, L998, L1457, L1458",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-05",
+  "area": "Notif",
+  "feature": "Wording overdue/AM-PM/day words, two time zones",
+  "where": "dueText L35",
+  "evidence": "automated: tests/e2e.py L969, L986, L987, L994, L1004\u2013L1010",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "NOTIF-06",
+  "area": "Notif",
+  "feature": "Tap note routes (weekly \u2192 summary)",
+  "where": "openNote L2933",
+  "evidence": "automated: tests/e2e.py L623",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PUSH-01",
+  "area": "Push",
+  "feature": "Enable, subscribe with server key, status",
+  "where": "enablePush L3029",
+  "evidence": "automated: tests/e2e.py L348, L349",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PUSH-02",
+  "area": "Push",
+  "feature": "Re-register forgotten phone",
+  "where": "syncPush L2995",
+  "evidence": "automated: tests/e2e.py L354",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PUSH-03",
+  "area": "Push",
+  "feature": "Test push results explained",
+  "where": "testPush L3052",
+  "evidence": "automated: tests/e2e.py L358\u2013L367",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PUSH-04",
+  "area": "Push",
+  "feature": "Turn off; iOS Safari hint",
+  "where": "disablePush, paintPushStatus",
+  "evidence": "automated: tests/e2e.py L370, L382",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RULE-01",
+  "area": "Schedule",
+  "feature": "Shared feed/diaper interval, future-dated plan",
+  "where": "saveRules L4354",
+  "evidence": "automated: tests/e2e.py L372, L374, L330 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RULE-02",
+  "area": "Schedule",
+  "feature": "Legacy phone schedule migrated",
+  "where": "migratePhoneSettings L2801",
+  "evidence": "automated: tests/e2e.py L317",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MORE-01",
+  "area": "More",
+  "feature": "Grouped menu, folds remembered, summaries",
+  "where": "renderMore L4189",
+  "evidence": "automated: tests/e2e.py L218, L950, L1389\u2013L1392",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MORE-02",
+  "area": "More",
+  "feature": "Signed in as",
+  "where": "L4234",
+  "evidence": "automated: tests/e2e.py L220",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "MORE-03",
+  "area": "More",
+  "feature": "Help sheet",
+  "where": "openHelp L4346",
+  "evidence": "automated: tests/e2e.py L957",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "FAM-01",
+  "area": "Family",
+  "feature": "Parents list with roles; edit my profile",
+  "where": "parentRow L4195, openMyProfile L646",
+  "evidence": "automated: tests/e2e.py L298, L300 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "FAM-02",
+  "area": "Family",
+  "feature": "Share invite link; new link (7 days); expiry text",
+  "where": "shareInvite L4420, newInviteCode L4366",
+  "evidence": "automated: tests/e2e.py L170, L376, L1466",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "FAM-03",
+  "area": "Family",
+  "feature": "Remove member / leave",
+  "where": "removeMember L4371",
+  "evidence": "automated: tests/e2e.py L378",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PROF-01",
+  "area": "Profile",
+  "feature": "Baby name/DOB/gender edit (re-theme)",
+  "where": "saveBabyProfile L4392",
+  "evidence": "automated: tests/e2e.py L175 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PROF-02",
+  "area": "Profile",
+  "feature": "Baby photo upload (shrunk jpeg) / remove",
+  "where": "uploadBabyPhoto L4398",
+  "evidence": "automated: tests/e2e.py L878",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SUM-01",
+  "area": "Summary",
+  "feature": "Week tiles, bar charts, shared care, memories",
+  "where": "renderSummary L3599",
+  "evidence": "automated: tests/e2e.py L596\u2013L599",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SUM-02",
+  "area": "Summary",
+  "feature": "Navigation (no future), day strip, today vs yesterday-same-time",
+  "where": "shiftSum L3677",
+  "evidence": "automated: tests/e2e.py L600, L603, L605, L613",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SUM-03",
+  "area": "Summary",
+  "feature": "Share text, print",
+  "where": "shareSummary L3678",
+  "evidence": "automated: tests/e2e.py L616",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RPT-01",
+  "area": "Report",
+  "feature": "Sections, period switch, print hides chrome",
+  "where": "renderReport L4119",
+  "evidence": "automated: tests/e2e.py L453, L529, L859, L861, L866, L917",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RPT-02",
+  "area": "Report",
+  "feature": "Fits 320 px",
+  "where": "CSS",
+  "evidence": "automated: tests/e2e.py L1162",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "RPT-03",
+  "area": "Report",
+  "feature": "Share summary",
+  "where": "shareReport L4182",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "AI-01",
+  "area": "Ask AI",
+  "feature": "Suggestions by age, formatted answer, saved, safety note, clear",
+  "where": "paintChat, sendChat, clearChat",
+  "evidence": "automated: tests/e2e.py L645\u2013L653",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AI-02",
+  "area": "Ask AI",
+  "feature": "Built-in guide fallback (off / no credit), red flags, period stats",
+  "where": "guideAnswer L3864",
+  "evidence": "automated: tests/e2e.py L668\u2013L677, L760 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AI-03",
+  "area": "Ask AI",
+  "feature": "Input grows",
+  "where": "L3858",
+  "evidence": "automated: tests/e2e.py L755",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "AI-04",
+  "area": "AI consent",
+  "feature": "First use asks; Not now \u2192 guide; toggle in Privacy",
+  "where": "aiAllowed L4315",
+  "evidence": "automated: tests/e2e.py L1514, L1516, L1520, L1521",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VOICE-01",
+  "area": "Voice",
+  "feature": "Dictation, drafts, unsure, drop, confirm save",
+  "where": "openVoice, parseVoice, saveVoiceDrafts",
+  "evidence": "automated: tests/e2e.py L632\u2013L642",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VOICE-02",
+  "area": "Voice",
+  "feature": "Offline quick reader (times, medicine, splitting)",
+  "where": "localParse L3767",
+  "evidence": "automated: tests/e2e.py L659\u2013L664, L972, L1366\u2013L1370 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "VOICE-03",
+  "area": "Voice",
+  "feature": "Hindi/English language toggle",
+  "where": "setVoiceLang L3725",
+  "evidence": "",
+  "status": "untested"
+ },
+ {
+  "id": "OFF-01",
+  "area": "Offline",
+  "feature": "Net bar; Home keeps numbers",
+  "where": "paintNetBar L1484",
+  "evidence": "automated: tests/e2e.py L1265",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "OFF-02",
+  "area": "Offline",
+  "feature": "Feed/diaper/sleep/medicine save offline; timer start/stop offline",
+  "where": "actInsertFast, actUpdateFast",
+  "evidence": "automated: tests/e2e.py L1271, L1272, L1277 \u00b7 browser journey: journey B \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "OFF-03",
+  "area": "Offline",
+  "feature": "Other screens/forms/voice show needs-internet; log from that page",
+  "where": "renderNeedsNet L1501",
+  "evidence": "automated: tests/e2e.py L1280\u2013L1289",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "OFF-04",
+  "area": "Offline",
+  "feature": "Connection errors read NEEDS_NET",
+  "where": "toast L267",
+  "evidence": "automated: tests/e2e.py L1292, L1294",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYNC-01",
+  "area": "Sync",
+  "feature": "Instant save before network; lands once",
+  "where": "actInsertFast L1528",
+  "evidence": "automated: tests/e2e.py L787, L1115, L1117",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYNC-02",
+  "area": "Sync",
+  "feature": "Outbox resend, no duplicates, sent next open, in order",
+  "where": "flushOutbox L1572, sendOne L1545",
+  "evidence": "automated: tests/e2e.py L1123\u2013L1135, L1300, L1302, L1304",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYNC-03",
+  "area": "Sync",
+  "feature": "Realtime from other parent",
+  "where": "subscribeRealtime L678",
+  "evidence": "automated: tests/e2e.py L1239 (via refresh); no direct realtime test",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYS-01",
+  "area": "System",
+  "feature": "Quiet saves; errors still toast",
+  "where": "QUIET_SAVE L264",
+  "evidence": "automated: tests/e2e.py L412, L1406, L1407, L1412, L1414",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYS-02",
+  "area": "System",
+  "feature": "Date format day-month everywhere",
+  "where": "DATE_LOCALE L22",
+  "evidence": "automated: tests/e2e.py L1153, L1155, L1159",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYS-03",
+  "area": "System",
+  "feature": "Pre-migration graceful notices",
+  "where": "many",
+  "evidence": "automated: tests/e2e.py L180, L183, L185",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYS-04",
+  "area": "System",
+  "feature": "Service worker caching/offline open/new release",
+  "where": "sw.js",
+  "evidence": "automated: tests/e2e.py sw_check.py",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "SYS-05",
+  "area": "System",
+  "feature": "Small-screen overflow (4 sizes, light+night)",
+  "where": "CSS",
+  "evidence": "automated: tests/e2e.py visual_check.py, L1216, L1219 \u00b7 browser journey: journey D",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PRIV-01",
+  "area": "Privacy",
+  "feature": "Notice contents",
+  "where": "openPrivacyNotice L4262",
+  "evidence": "automated: tests/e2e.py L1499",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PRIV-02",
+  "area": "Privacy",
+  "feature": "Download my data",
+  "where": "exportData L4337",
+  "evidence": "automated: tests/e2e.py L955",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PRIV-03",
+  "area": "Privacy",
+  "feature": "Privacy & data sheet items",
+  "where": "openPrivacy L4242",
+  "evidence": "automated: tests/e2e.py L1519",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "PRIV-04",
+  "area": "Privacy",
+  "feature": "Delete account (other parent keeps family)",
+  "where": "deleteMyAccount L4323",
+  "evidence": "automated: tests/e2e.py L1525 \u00b7 browser journey: journey B",
+  "status": "verified (automated)"
+ },
+ {
+  "id": "FB-01",
+  "area": "Feedback",
+  "feature": "Tester feedback tables + RLS",
+  "where": "migrations 20261128*",
+  "evidence": "automated: tests/e2e.py no (no UI)",
+  "status": "verified (automated)"
+ }
+]

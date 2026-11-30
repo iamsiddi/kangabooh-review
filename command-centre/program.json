@@ -1,0 +1,1532 @@
+{
+ "updated": "2026-11-30 (brand: Kangabooh)",
+ "branch": "kangaboo-redesign",
+ "evidence_legend": {
+  "code": "Code inspection",
+  "auto": "Automated test",
+  "browser": "Browser interaction (headless Chrome, synthetic data)",
+  "device": "Physical device",
+  "human": "Human usability test"
+ },
+ "scorecard": [
+  {
+   "area": "Functional reliability",
+   "baseline": "353 checks ran at night, 7 failed; ~127 silently skipped",
+   "current": "530 / 530 browser checks pass; tests/check.sh: ALL CHECKS PASSED",
+   "target": "All pass at any hour, plus offline and DB suites",
+   "evidence": "auto"
+  },
+  {
+   "area": "Accessibility (WCAG 2.2 AA, axe)",
+   "baseline": "4 violations on live code",
+   "current": "0 on 12 screens × day/night; 0 on 6 website pages",
+   "target": "0 automated + screen-reader pass on a device",
+   "evidence": "auto"
+  },
+  {
+   "area": "Touch targets",
+   "baseline": "9 controls under 44 px on Today and forms",
+   "current": "0 under 44 px on Today, Log pouch, feed form (320 and 390 px)",
+   "target": "0 across all screens",
+   "evidence": "browser"
+  },
+  {
+   "area": "Layout at 320–430 px",
+   "baseline": "—",
+   "current": "No overflow on 11 screens × 4 sizes × 2 modes",
+   "target": "Same, plus larger system text",
+   "evidence": "auto"
+  },
+  {
+   "area": "Effort: common repeat actions",
+   "baseline": "Measured in journey B",
+   "current": "Breast timer 1 tap · wet diaper 1 tap · same bottle 1 tap · sleep start/stop 1 tap each",
+   "target": "Every frequent repeat ≤ 2 meaningful taps",
+   "evidence": "browser"
+  },
+  {
+   "area": "Effort: first-time detailed logs",
+   "baseline": "Measured in journey B",
+   "current": "Bottle with amount 5 taps · medicine 4 taps + typing (first time) · backdated diaper 5 taps · edit 4 taps",
+   "target": "Fewer where a safe default exists (see Smart audit)",
+   "evidence": "browser"
+  },
+  {
+   "area": "Duplicate prevention",
+   "baseline": "Fast double tap on a one-tap log saved 2 entries",
+   "current": "Saves 1; deliberate second tap still saves",
+   "target": "No accidental duplicates anywhere",
+   "evidence": "auto"
+  },
+  {
+   "area": "Night usability (3 AM)",
+   "baseline": "App opens bright if the phone is in light mode",
+   "current": "Dims itself 9 PM–6 AM (Night by the clock) with a one-thumb Night care Today; simulated at 3:36 AM only",
+   "target": "Calm by default at night, with control",
+   "evidence": "browser"
+  },
+  {
+   "area": "Offline",
+   "baseline": "Works (sw_check)",
+   "current": "Works; 45 files saved incl. icons and Boo art",
+   "target": "Plus real-device offline logging and resync",
+   "evidence": "auto"
+  },
+  {
+   "area": "Visual craftsmanship, emotion, mascot",
+   "baseline": "Old pastel UI",
+   "current": "Boo v3: clean matted layers (0 near-white edge pixels), rim-integrated pouch, validated in Day/Dark/Night Care, static and moving",
+   "target": "Every module purpose-built",
+   "evidence": "browser"
+  },
+  {
+   "area": "Physical devices",
+   "baseline": "Not done",
+   "current": "Not done",
+   "target": "iPhone Safari + installed PWA, Android Chrome + PWA",
+   "evidence": "device"
+  },
+  {
+   "area": "Human usability",
+   "baseline": "Not done",
+   "current": "Not done (simulated journeys only)",
+   "target": "Owners + 5 parents, task-based",
+   "evidence": "human"
+  }
+ ],
+ "journeys": [
+  {
+   "id": "A",
+   "name": "Discovery, installation, first value",
+   "status": "partially verified",
+   "notes": "Website → app link, sign-up default and onboarding verified earlier in the design lab; install on device not done."
+  },
+  {
+   "id": "B",
+   "name": "A newborn's day",
+   "status": "verified (browser)",
+   "steps": [
+    [
+     "Start breastfeeding timer (suggested side)",
+     1,
+     413,
+     true,
+     ""
+    ],
+    [
+     "Stop breastfeeding timer",
+     1,
+     387,
+     true,
+     ""
+    ],
+    [
+     "Wet diaper (one tap)",
+     1,
+     387,
+     true,
+     ""
+    ],
+    [
+     "Double-tap the same chip fast (duplicate?)",
+     0,
+     354,
+     true,
+     "expect 1 new entry"
+    ],
+    [
+     "Bottle via Log pouch: Feed → Bottle → 90 ml → Save",
+     5,
+     1428,
+     true,
+     ""
+    ],
+    [
+     "Same bottle again (one tap)",
+     1,
+     385,
+     true,
+     ""
+    ],
+    [
+     "Start sleep",
+     1,
+     378,
+     true,
+     ""
+    ],
+    [
+     "Stop sleep",
+     1,
+     391,
+     true,
+     ""
+    ],
+    [
+     "Medicine: Log pouch → Medicine → name → Save",
+     4,
+     1365,
+     true,
+     ""
+    ],
+    [
+     "Backdated diaper (1 hr ago)",
+     5,
+     1433,
+     true,
+     ""
+    ],
+    [
+     "Bath (from More to log shelf)",
+     4,
+     1371,
+     true,
+     ""
+    ],
+    [
+     "Fix a mistake: open today's log, edit the last diaper to Poop",
+     4,
+     1352,
+     true,
+     ""
+    ],
+    [
+     "Delete an entry",
+     2,
+     1715,
+     true,
+     ""
+    ],
+    [
+     "Back to Today and read the day",
+     1,
+     384,
+     true,
+     ""
+    ]
+   ],
+   "notes": "14 steps day + dark, no console errors. Defect K-003 found and fixed."
+  },
+  {
+   "id": "C",
+   "name": "Shared parenting",
+   "status": "verified (automated)",
+   "notes": "Covered by e2e: invites, roles, handover, caregiver names, assignment. Two live sessions side by side: not yet run."
+  },
+  {
+   "id": "D",
+   "name": "The 3 AM experience",
+   "status": "verified (browser)",
+   "notes": "Suggested side shown; Dreamland plays; audio continues in background while films pause; sleep logs from Dreamland. App is bright if the phone is in light mode (D-002)."
+  },
+  {
+   "id": "E",
+   "name": "Routines and tasks",
+   "status": "verified (automated)",
+   "notes": "Covered by e2e (create, assign, complete, skip, snooze, recurring). Redesign of Routine pending."
+  },
+  {
+   "id": "F",
+   "name": "Growth and development",
+   "status": "verified (automated)",
+   "notes": "WHO percentiles, milestones, play ideas covered by e2e."
+  },
+  {
+   "id": "G",
+   "name": "Health and medical care",
+   "status": "verified (automated)",
+   "notes": "Fever levels, vaccines, medicines, visits, reports covered by e2e. No mascot by rule."
+  },
+  {
+   "id": "H",
+   "name": "Memories",
+   "status": "verified (automated)",
+   "notes": "Albums, photos, firsts covered by e2e."
+  },
+  {
+   "id": "I",
+   "name": "Voice and AI",
+   "status": "partially verified",
+   "notes": "Parser, confirm-before-save and AI fallback covered by e2e; real speech recognition needs a device."
+  },
+  {
+   "id": "J",
+   "name": "Long-term and imperfect usage",
+   "status": "partially verified",
+   "notes": "Offline outbox, duplicate guards, date boundaries in e2e; months of data and slow devices not yet run."
+  },
+  {
+   "id": "K",
+   "name": "Boo follows the baby's recorded sleep",
+   "status": "verified (automated + playground)",
+   "notes": "App: awake → sleep timer → sleeping on every screen → stop → awake; partner-started sleep, reload during sleep, partner's stop arriving. Playground: sleeping Boo ignores touch, the pouch still opens, waking is gradual."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "D-001",
+   "title": "Boo in the Log pouch",
+   "journey": "B",
+   "screen": "Log pouch",
+   "problem": "How Boo appears when the pouch opens.",
+   "evidence": "Boo Playground",
+   "options": {
+    "A": "Static peek",
+    "B": "Living Rim",
+    "C": "Secret Peek"
+   },
+   "recommendation": "B + C",
+   "why": "Owner choice.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "B + C combined, as states of one Boo (owner, 28 Nov: 'the foundation of Direction B combined with the subtlety of Direction C'; Command Centre export). Built."
+  },
+  {
+   "id": "D-006",
+   "title": "Quick Log layout",
+   "journey": "B, D",
+   "screen": "Log pouch → Quick Log",
+   "problem": "The previous Quick Log was a conventional menu decorated with 3D icons: big empty space, oversized cards, a clipped sideways shelf.",
+   "evidence": "Owner review; Playground v2 recordings 07, 11",
+   "options": {
+    "A": "Refined Essentials: one compact 4×2 grid of objects in a fixed order, three small extras, Speak. Nothing scrolls sideways.",
+    "B": "Intelligent Care: a 'right now' strip on top (stop the running timer, or Breast · next side, Bottle · last amount again, Wet diaper), then all kinds in a fixed grid.",
+    "C": "Signature: Feed, Diaper and Sleep stand as objects on Boo's shelf with a hint underneath; everything else is a calm two-column list."
+   },
+   "preview": "../review/boo-playground.html",
+   "recommendation": "B",
+   "why": "It removes the most taps for the most frequent logs (1 tap for a repeat bottle or diaper), keeps every kind in a fixed place for muscle memory, and shows the running timer first at night. The top strip uses last values, so it needs D-004's approval to show them.",
+   "logic_change": true,
+   "status": "decided",
+   "outcome": "Recorded from owner direction (no option letter was given): B, Intelligent Care. Basis: 'Intelligent grouping… clear visual hierarchy based on frequency' (28 Nov) and the owner's 30 Nov statement that the Quick Log decision was already approved. Built: fixed grid with frequency-based 'right now' strip; tell the owner if a different letter was meant."
+  },
+  {
+   "id": "D-007",
+   "title": "How much Boo reacts to touch",
+   "journey": "All",
+   "screen": "Pouch and Quick Log",
+   "problem": "Boo should feel alive without demanding attention.",
+   "evidence": "Playground v2: behaviour selector; recordings 01–05",
+   "options": {
+    "A": "Soft Touch: ears and a small head move only; he stays peeking.",
+    "B": "Living Plush: plus stroking direction, paws on the rim, paw touches, optional haptics on Android.",
+    "C": "Curious Little Creature: plus idle curiosity (looks around, settles), shy retreat after playful pokes, then peeks out again."
+   },
+   "preview": "../review/boo-playground.html",
+   "recommendation": "C, quieting with use",
+   "why": "C is the most alive. Because Boo adapts to familiarity (fewer, later appearances by the hundredth open) and is quiet at night and while the baby sleeps, it shouldn't tire parents.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Recorded from owner direction: C, quieting with use; calm at night and while the baby sleeps. Basis: the owner asked for idle curiosity and that Boo 'occasionally… quietly retreats into the pouch' (28 Nov). Built in the Log pouch rig."
+  },
+  {
+   "id": "D-008",
+   "title": "Character animation architecture",
+   "journey": "—",
+   "screen": "Boo everywhere",
+   "problem": "v1 combined three different renders, so the paws looked pasted.",
+   "evidence": "Root-cause table in the Playground; original vs animated comparison",
+   "options": {
+    "A": "Corrected layered artwork (built): head, ears and paws from one original render; no drawn faces.",
+    "B": "A + registered poses: the same frame re-rendered with eyes closed, one paw, release, leaning in (assets R-01…R-07).",
+    "C": "A professionally rigged character in Rive or similar."
+   },
+   "preview": "../review/boo-playground.html",
+   "recommendation": "A now, B when R-01…R-05 arrive",
+   "why": "Simplest option that keeps the original's quality. C is worth it only if Boo later needs full-body acting.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Recorded from owner direction: A, a clean layered asset structure ('Rebuild the up-close Boo using a clean layered asset structure', 29 Nov), with B's registered precision edits R-01/R-02/R-04 that the owner commissioned and accepted. Built."
+  },
+  {
+   "id": "D-009",
+   "title": "Bring the living, baby-synced Boo into the app",
+   "journey": "B, C, D",
+   "screen": "Dock pouch and Quick Log in the app",
+   "problem": "Today the app's dock shows static ear tips; the living Boo exists only in the Playground.",
+   "evidence": "App already publishes the recorded baby state (7 new automated checks, incl. two caregivers and reload)",
+   "options": {
+    "A": "Keep the static ears in the app for now.",
+    "B": "Use the living Boo in the dock and Quick Log, synced to the baby's recorded sleep; your chosen layout and behaviour level.",
+    "C": "B, plus wake-up and feed-done moments on Today."
+   },
+   "preview": "../review/boo-playground.html",
+   "recommendation": "B",
+   "why": "It delivers 'when my baby sleeps, Boo sleeps' with no new data and no new input for parents. C adds moments that should wait for real-parent testing.",
+   "logic_change": true,
+   "outcome": "Recorded from owner direction: B, the living, baby-synced Boo in the app (dock pouch and Quick Log). Basis: 'This must not remain merely a demonstration'; 'BOO MUST REMAIN INTERACTIVE INSIDE QUICK LOG'; 'haan dock shuru karo' and the dock-pouch approvals (28–29 Nov). Built.",
+   "status": "decided"
+  },
+  {
+   "id": "D-002",
+   "title": "What Kangaboo looks like at 3 AM",
+   "journey": "D",
+   "screen": "Whole app at night",
+   "problem": "At 3:36 AM, with the phone in light mode, the app opens bright cream. The parent must find the moon button.",
+   "evidence": "journey-D-3am.json · screenshot 3am-default.png",
+   "options": {
+    "A": "Refined: keep manual night mode; at night show a small 'Dim for the night?' chip once per night.",
+    "B": "Reimagined: Appearance gains 'Night by the clock (9 PM to 6 AM)'; the app dims itself at night (can be turned off).",
+    "C": "Signature Night Care: between 9 PM and 6 AM Today becomes a dim, one-thumb screen with only Feed · Diaper · Sleep, the last feed and Dreamland; everything else one tap away."
+   },
+   "preview": "../review/index.html",
+   "recommendation": "B now, C after real-night testing",
+   "why": "B removes a step every night with no surprise and stays switchable; C is the category-defining one but changes layout at night, so it should be tested with parents first.",
+   "logic_change": true,
+   "outcome": "B + C combined: night by the clock (switchable) and a Night Care Today",
+   "status": "decided"
+  },
+  {
+   "id": "D-003",
+   "title": "The phone's Back gesture",
+   "journey": "All",
+   "screen": "Navigation",
+   "problem": "Back leaves the app instead of returning to the previous screen or closing a sheet.",
+   "evidence": "Code: the app keeps no browser history (feature inventory).",
+   "options": {
+    "A": "Keep as is.",
+    "B": "Back closes an open sheet, then returns to the previous screen; on Today it leaves the app.",
+    "C": "B plus swipe-down to close sheets."
+   },
+   "preview": "",
+   "recommendation": "B",
+   "why": "It's what every native app does; a tired parent uses Back to undo a wrong tap.",
+   "logic_change": true,
+   "outcome": "B: Back closes an open sheet, then returns to the previous screen; on Today it leaves the app",
+   "status": "decided"
+  },
+  {
+   "id": "D-004",
+   "title": "Remembering last choices in the full feed form",
+   "journey": "B",
+   "screen": "Log a feed",
+   "problem": "Opening the full form for a bottle starts empty every time (5 taps). 'Same again' exists on Today but not in the form.",
+   "evidence": "journey-B: bottle via pouch = 5 taps; same again = 1 tap",
+   "options": {
+    "A": "Keep the form empty; keep 'Same again' on Today.",
+    "B": "Pre-select the last feed type and amount in the form (clearly editable, never saved without Save).",
+    "C": "Add an 'As usual · Bottle 90 ml' card at the top of the form: one tap saves it, everything else as now."
+   },
+   "preview": "",
+   "recommendation": "C",
+   "why": "Saves the most taps without silently pre-filling anything; the parent always sees exactly what will be saved.",
+   "logic_change": true,
+   "outcome": "C: an 'As usual' card at the top of the feed form; one tap saves it",
+   "status": "decided"
+  },
+  {
+   "id": "D-005",
+   "title": "Dreamland remembers the last sound",
+   "journey": "D",
+   "screen": "Dreamland",
+   "problem": "Each night the parent picks the sound again (the play length is already remembered).",
+   "evidence": "journey D",
+   "options": {
+    "A": "Keep.",
+    "B": "Show 'Play Rain again' at the top of Dreamland.",
+    "C": "Also on Today's Dreamland space at night: one tap starts the last sound and opens Dreamland."
+   },
+   "preview": "",
+   "recommendation": "B",
+   "why": "One tap less every night; nothing plays without a tap.",
+   "logic_change": true,
+   "outcome": "B: 'Play … again' at the top of Dreamland",
+   "status": "decided"
+  },
+  {
+   "id": "D-010",
+   "title": "Should the pouch Boo blink?",
+   "journey": "B",
+   "screen": "Log pouch (Quick Log)",
+   "logic_change": false,
+   "problem": "Boo in the pouch never blinks: render 29 has no closed-eye version. The expression sheet's lids can be aligned onto render 29 (scale ×1.26, landmark residual 6–9 px, fur around the eyes within 2 levels after colour matching).",
+   "evidence": "Character Studio · Pouch Boo · D-010 preview; assets/kangaboo/boo-face/masters/face.json",
+   "options": {
+    "A": "Keep no blink until a real render 29 'eyes gently closed' (R-01) exists.",
+    "B": "Blink now with the transferred lids (fast blink every 3–6 s, never while the baby sleeps), and swap to R-01 when it arrives.",
+    "C": "Replace the pouch Boo's head with the face rig (exact blinks and glance), at lower resolution than render 29."
+   },
+   "preview": "../character-studio/index.html#pouch",
+   "recommendation": "B now, R-01 later",
+   "why": "A fast blink hides the small style difference and makes Boo feel alive; C would lower the pouch art's resolution (P0).",
+   "outcome": "RESOLVED. Exact precision edits of render 29, composited locally (eye sockets only; nose, mouth, cheeks and paws always render 29). R-01 blink, R-02 gaze and R-04 half lids all pass: drift ≤ 0.05 px, outside-eye difference 1.1–1.2/255, no open-eye pixel left uncovered, nothing taken from the edits' altered nose/mouth/paws. Live on the branch: natural blinks (open > half > closed > half > open, closed ~70–115 ms; softer at night), double blinks, glances, content/petting eyes, sleepy eyes, eyes closed while the baby sleeps, waking with sleepy eyes. Zero blended frames (verified per frame and by an automated check).",
+   "status": "resolved"
+  },
+  {
+   "id": "D-011",
+   "title": "Boo Character Engine architecture",
+   "journey": "—",
+   "screen": "Character engine",
+   "logic_change": false,
+   "problem": "Which architecture should Boo grow on? Static multi-angle images do not give a usable 3D model or rig.",
+   "evidence": "Character Studio: feasibility, face rig, mesh demo, multi-angle viewer, performance (60 fps at 4× CPU slow-down for all three)",
+   "options": {
+    "A": "Advanced 2.5D: mesh deformation of the original art (squish, breathe); no new poses.",
+    "B": "Hybrid engine: real renders for poses + registered original-art patches for eyes/ears/sleep + procedural springs; grow by adding registered renders.",
+    "C": "Commission a rigged 3D Boo (modeller + rigger, 2–4 weeks; three.js + 1–3 MB model)."
+   },
+   "preview": "../character-studio/index.html",
+   "recommendation": "B (with A's press-squish as an optional touch)",
+   "why": "B keeps every pixel original (P0) and is already working; C is only worth it if Boo needs full-body acting later.",
+   "status": "decided",
+   "outcome": "Recorded from owner direction: B, a reusable Boo Character Engine using the complete existing artwork library ('Continue developing the reusable Boo Character Engine using the complete existing artwork library', 29 Nov). Built."
+  },
+  {
+   "id": "D-012",
+   "title": "Register the Kangaboo domains",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "kangaboo.app and kangaboo.in are not registered (checked 29 Nov 2026): .in says 'available for registration', .app registry returns 404. All our canonical URLs point there.",
+   "evidence": "dig/whois/RDAP · research/website-seo.md",
+   "options": {
+    "A": "Register kangaboo.app only",
+    "B": "Register both kangaboo.app and kangaboo.in (redirect .in to .app)",
+    "C": "Choose a different primary domain"
+   },
+   "recommendation": "B · register both today",
+   "why": "Cheapest risk to remove; someone else can take the name at any time. Only the owner can purchase.",
+   "logic_change": false,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "Both kangaboo.app and kangaboo.in are purchased (owner, 29 Nov), pending registrar verification and DNS. Closed: not to be reopened.",
+   "status": "decided"
+  },
+  {
+   "id": "D-013",
+   "title": "Fix the vaccine schedule (clinical)",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "The schedule shown as 'the standard Indian infant schedule' has no DTP/DTwP/DTaP doses or boosters and computes week-based doses in fractional months (3–8 days late). Live in production.",
+   "evidence": "public/app.js:2452, :2626 · research/codebase-discovery.md §5",
+   "options": {
+    "A": "Correct to the IAP schedule only, reviewed",
+    "B": "Show NIS (government) and IAP side by side, each labelled with source and version; week-based dates; paediatrician sign-off",
+    "C": "Remove the built-in schedule; parents enter their own doctor's plan"
+   },
+   "recommendation": "B · both schedules, versioned, reviewed; interim 'confirm with your paediatrician' label now",
+   "why": "Indian parents mix government and private doses; no Indian app labels its schedule version (market research W1).",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "MODIFIED: versioned vaccination engine (NIS + IAP + paediatrician plan; antigens, exact dates, catch-up, history, reviewer). Immediate mitigation is D-023.",
+   "status": "modified"
+  },
+  {
+   "id": "D-014",
+   "title": "Hotfix production now?",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Production (main) still has the double-dose race and the incomplete vaccine schedule; the redesign is not released.",
+   "evidence": "commit b0cf4d7 · tests/check.sh 536 pass",
+   "options": {
+    "A": "Wait for the redesign release",
+    "B": "Hotfix now: dose race + schedule caution label, through the normal release flow",
+    "C": "Hotfix the dose race only"
+   },
+   "recommendation": "B · hotfix both now",
+   "why": "Safety issues should not wait for a visual redesign.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "Hotfix approved for staging and release preparation (29 Nov). Production approvals are tracked privately.",
+   "status": "decided"
+  },
+  {
+   "id": "D-015",
+   "title": "How to release the redesign",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "25 commits of approved work are not live; parents use the old 'Baby Companion' build.",
+   "evidence": "git log main..kangaboo-redesign",
+   "options": {
+    "A": "One big release after all modules are done",
+    "B": "Staged: P0 safety fixes → redesign behind a family-level switch for beta families → everyone",
+    "C": "Release module by module to everyone"
+   },
+   "recommendation": "B · staged with a beta switch",
+   "why": "Lets 20–30 beta families validate before everyone; instant rollback per family.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "ACCEPTED: staged release in 7 steps with flags, rollback, monitoring, physical-device testing.",
+   "status": "decided"
+  },
+  {
+   "id": "D-016",
+   "title": "Positioning direction",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "'Age-adaptive companion' alone is crowded (BabyCenter, Kinedu, CDC, Pathways do age content); Indian incumbents are commerce/content funnels.",
+   "evidence": "research/market.md",
+   "options": {
+    "A": "Growing up, together (age-adaptive)",
+    "B": "Every little thing. Together. (family care first)",
+    "C": "The calm, private baby app for Indian families (privacy-first, India-made)"
+   },
+   "recommendation": "B + C now, grow into A",
+   "why": "B and C are provable today; A becomes true once the first chapter ships.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "ACCEPTED (combined): 'Every little thing. Together.' + supporting line + 'Less to remember. More moments together.'; India-first, globally designed.",
+   "status": "decided"
+  },
+  {
+   "id": "D-017",
+   "title": "Monetization at launch",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "No willingness-to-pay data; Nara India now ₹699–999/mo; Indian alternatives are free.",
+   "evidence": "research/market.md",
+   "options": {
+    "A": "Freemium at launch (₹199–299/mo Plus)",
+    "B": "No paywall at launch; measure value; later a yearly family plan",
+    "C": "Paid-only"
+   },
+   "recommendation": "B · no paywall at launch",
+   "why": "Trust and retention first; never paywall safety, export or extra children.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "ACCEPTED: free at launch; no price yet; never paywall safety, own records, basic export or essential multi-child care.",
+   "status": "decided"
+  },
+  {
+   "id": "D-018",
+   "title": "AI data policy",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "The AI receives name, date of birth, blood group, allergies, conditions, 3 days of logs and medicines; consent is checked only in the app; chats are stored indefinitely and are not in the export.",
+   "evidence": "supabase/functions/ai-assistant · research/codebase-discovery.md §6",
+   "options": {
+    "A": "Keep as is, disclose fully",
+    "B": "Minimise (age not DOB, profile only when relevant), server-side consent check, 90-day retention, include in export",
+    "C": "Turn AI off until DPDP review"
+   },
+   "recommendation": "B · minimise + server consent + retention",
+   "why": " DPDP children's provisions apply from ~May 2027; less data sent is less risk.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "MODIFIED: high priority before public AI; retention open (D-026).",
+   "status": "modified"
+  },
+  {
+   "id": "D-019",
+   "title": "Roles and permissions",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "No owner role: any member can remove any member; legacy invite codes never expire; 'viewer' role exists but is unused.",
+   "evidence": "migrations 20261125200000:221-230",
+   "options": {
+    "A": "Owner + member",
+    "B": "Owner, Parent, Caregiver, Viewer (family-level now, per-child later)",
+    "C": "Fully per-child permissions now"
+   },
+   "recommendation": "B · four roles, per-child later",
+   "why": "Fits joint-family caregiving (grandparents, nannies) without heavy UI.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "MODIFIED: four roles in principle; permissions matrix (execution board §4) needs sign-off before code.",
+   "status": "modified"
+  },
+  {
+   "id": "D-020",
+   "title": "Clinical and editorial reviewer",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Health content, vaccine schedules, fever bands and any chapter guidance need a qualified, named reviewer; the website already claims 'clinically reviewed guidance' without one.",
+   "evidence": "research/website-seo.md",
+   "options": {
+    "A": "Ad-hoc review by a friend-doctor",
+    "B": "Engage one named paediatrician (paid) with a documented review log; add a nutritionist/lactation expert later",
+    "C": "Advisory board before launch"
+   },
+   "recommendation": "B · one named paediatrician now",
+   "why": "Real review must happen before any clinical claim; a board can follow.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "ACCEPTED: genuine review process; reviewer brief to prepare.",
+   "status": "decided"
+  },
+  {
+   "id": "D-021",
+   "title": "Product analytics",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "There is no analytics; the North Star ('weekly families experiencing meaningful care assistance') cannot be measured.",
+   "evidence": "no analytics code in public/",
+   "options": {
+    "A": "No analytics",
+    "B": "First-party, privacy-preserving event counts (no child identifiers, no third-party SDKs)",
+    "C": "Third-party analytics SDK"
+   },
+   "recommendation": "B · first-party, no child identifiers",
+   "why": "Needed for every later decision; avoids DPDP profiling concerns.",
+   "logic_change": true,
+   "preview": "../program/v2/blueprint.md",
+   "outcome": "MODIFIED: first-party in principle; North Star defined in execution board §8; legal review.",
+   "status": "modified"
+  },
+  {
+   "id": "D-022",
+   "title": "Navigation icon style",
+   "journey": "—",
+   "screen": "Dock, header, Spaces",
+   "problem": "Set 2 icons: vector, full 3D or hybrid navigation?",
+   "evidence": "docs/kangaboo/review/v4/nav-A-B-C.png · measured header colour noise and glyph distinctness",
+   "options": {
+    "A": "Existing vector navigation",
+    "B": "Complete 3D (dock + header controls)",
+    "C": "Hybrid: 3D places, vector functional controls"
+   },
+   "recommendation": "C",
+   "why": "Brand where parents navigate to places; calm header; labels compensate for lower glyph distinctness.",
+   "logic_change": false,
+   "preview": "../review/v4/nav-A-B-C.png",
+   "status": "decided",
+   "outcome": "Owner chose C (29 Nov 2026). Live on the branch; validate glyph distinctness with real parents."
+  },
+  {
+   "id": "D-023",
+   "title": "Immediate vaccine mitigation in production",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "The live app shows an incomplete schedule with due dates.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Stop generating automatic due dates; keep recorded doses; label earlier auto items; 'Add your paediatrician's plan'",
+    "B": "Keep dates, mark each 'Needs paediatrician confirmation'",
+    "C": "Hide the vaccine section"
+   },
+   "recommendation": "A",
+   "why": "Removes wrong guidance without hiding records or relying on a disclaimer.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "decided",
+   "outcome": "A approved 29 Nov. Built on hotfix/medicine-dose-safety (325b7a2) and ported (ff0c364). Awaiting release approval."
+  },
+  {
+   "id": "D-024",
+   "title": "Production migration for the medicine hotfix",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Only a server transaction + constraint meets zero duplicate / zero lost.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Migration (function + unique index) + client",
+    "B": "Client-only guard",
+    "C": "Wait for the redesign"
+   },
+   "recommendation": "A",
+   "why": "The only option that passes every failure scenario.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "decided",
+   "outcome": "A approved 29 Nov. Built on hotfix/medicine-dose-safety (d74da31): atomic idempotent server functions, constraint, old-app guards. 36 real-PostgreSQL checks; control 15/15 duplicates on the old path, 0/15 on the new. Ported (2f7f888). Awaiting release approval and a staging project."
+  },
+  {
+   "id": "D-025",
+   "title": "Moving the app to app.kangaboo.app",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "A new origin does not inherit unsynced records, local caches or push subscriptions.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Move now",
+    "B": "Move at the private beta with an in-app transfer that flushes unsynced records first",
+    "C": "Keep pages.dev"
+   },
+   "recommendation": "B",
+   "why": "Protects parents' unsynced care and notifications.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "decided",
+   "outcome": "B approved: controlled move at the private beta, preserving offline records, timers, preferences, sign-in and push subscriptions."
+  },
+  {
+   "id": "D-026",
+   "title": "AI chat retention default",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Chats and voice notes are kept indefinitely today.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "No history",
+    "B": "30 days, deletable",
+    "C": "Kept until deleted, with 'pause history'"
+   },
+   "recommendation": "B",
+   "why": "Hypothesis for legal review; shorter is safer, some history is useful.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "modified",
+   "outcome": "Modified B: explore 30-day deletable AI history with an option to turn history off, subject to privacy review."
+  },
+  {
+   "id": "D-027",
+   "title": "Per-child access at multi-child launch",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Owner requires child-specific authorisation before multi-child.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Family-level first, per-child later",
+    "B": "Per-child for everyone from day one",
+    "C": "Per-child for caregivers and viewers; parents see all children"
+   },
+   "recommendation": "C",
+   "why": "Covers nannies and separated arrangements with less complexity and risk.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "modified",
+   "outcome": "B approved (owner chose per-child authorisation from day one, over my C): simple defaults for ordinary families."
+  },
+  {
+   "id": "D-028",
+   "title": "Helper Mode direction",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Grandparents and caregivers need simpler, larger, Hindi-capable use of the same system.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Caregiver lens",
+    "B": "Big-button mode",
+    "C": "Shared tablet family board"
+   },
+   "recommendation": "Decide after prototypes",
+   "why": "Prototypes first.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "decided",
+   "outcome": "B with A's parent note (owner, 29 Nov); built into the app (2edab45, 993bcd7). C deferred until shared-device identity."
+  },
+  {
+   "id": "D-029",
+   "title": "LifeStage chapter configuration",
+   "journey": "V2",
+   "screen": "Program V2",
+   "problem": "Three chapters (birth–1 month, 1–3 months, approaching 6 months) from one versioned config.",
+   "evidence": "docs/kangaboo/program/v2/execution-board.md",
+   "options": {
+    "A": "Quiet re-ordering",
+    "B": "Chapter card with explanation",
+    "C": "'What's changing' preview a week before"
+   },
+   "recommendation": "Decide after prototypes",
+   "why": "Prototypes first.",
+   "logic_change": true,
+   "preview": "../program/v2/execution-board.md",
+   "status": "decided",
+   "outcome": "A+B+C combined: prepare parents before transitions, explain new capabilities when relevant, quietly adapt afterwards."
+  },
+  {
+   "id": "D-030",
+   "title": "Living Pouch in the Right Now card (owner list C6)",
+   "journey": "B, C",
+   "screen": "Today › Right Now card",
+   "problem": "The Right Now card should feel alive without demanding the parent's attention.",
+   "evidence": "docs/kangaboo/review/living-pouch.html (A/B/C prototypes, measured)",
+   "options": {
+    "A": "Natural nest: breathing only",
+    "B": "Living fur: breathing + fur-tip motion",
+    "C": "Living maternal environment: B + Boo's micro-life (blinks, glances, ears) and breath-lit light"
+   },
+   "preview": "../review/living-pouch.html",
+   "recommendation": "C with B on slow phones",
+   "why": "Most alive while staying calm; B keeps it smooth on slow phones.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "C approved (earlier consolidated approval: 'The Living Embrace…'; reconfirmed 30 Nov 2026). B is the automatic performance fallback; a static composition for reduced motion or unsupported devices. Visual direction: The Living Embrace — Mother & Boo. Requirements: abdomen and pouch one continuous anatomical structure; Boo naturally inside his mother's pouch (not a detached bag); protective, affectionate presence; mother and Boo breathe independently with physically connected pouch and paws; subtle organic fur, blinks, ears, maternal expressions; no pulsing, excessive motion, tracing, blurred edges or distortion; original Boo identity preserved. The old standalone pouch artwork must not ship as the final experience. Artwork: owner provides (L-01)."
+  },
+  {
+   "id": "D-031",
+   "title": "Boo head tilt",
+   "journey": "All",
+   "screen": "Boo everywhere",
+   "problem": "A ±3° pre-rendered tilt adds life but risks a pasted look.",
+   "evidence": "ee1cc98 (built behind a switch)",
+   "options": {
+    "A": "On for phone sizes",
+    "B": "Keep off"
+   },
+   "recommendation": "Keep built, off by default",
+   "why": "The owner asked to build it ('dono karo'); the on/off question was never answered, so it stays off and asks nothing further.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Built behind a switch (window.BooRigTilt), off by default. Turning it on is a one-line change if the owner wants it."
+  },
+  {
+   "id": "D-032",
+   "title": "Brand spelling and domains: Kangabooh",
+   "journey": "All",
+   "screen": "Brand, website, app, domains",
+   "problem": "Final brand spelling and domain architecture.",
+   "evidence": "Owner direction, 30 Nov 2026: 'Kangabooh is our selected brand spelling going forward.' Five domains purchased: kangabooh.com, kangabooh.app, kangabooh.in, kangaboo.app, kangaboo.in.",
+   "options": {
+    "A": "Kangabooh (h silent), kangabooh.com canonical, app.kangabooh.com app, four redirects"
+   },
+   "recommendation": "A (owner decision)",
+   "why": "Founder preference, brand differentiation and an affordable exact-match global .com.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Display brand updated everywhere (app, website, wordmark built from the approved letters, metadata, structured data with alternateName 'Kangaboo', legal drafts, docs). Internal identifiers unchanged by design. DNS and safe migration plan: docs/kangaboo/ops/DOMAINS-AND-MIGRATION.md (not executed; needs approval). Trademark clearance pending (separate). Unchanged: Boo, Boo's Little Things, The Living Embrace, Dreamland, Growing Journey, palette, artwork, tagline 'A little pocket of love.', positioning 'One family. Every child. Every little chapter.'"
+  }
+ ],
+ "issues": [
+  {
+   "id": "K-001",
+   "title": "Toast covered the dock's Log pouch",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "auto check 'pop-up … clear of the Log pouch'",
+   "fix": "Toast centred above the pouch"
+  },
+  {
+   "id": "K-002",
+   "title": "'Medicine' clipped in its Quick log lane at 320 px",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "auto check at 320 px",
+   "fix": "Smaller title on narrow phones"
+  },
+  {
+   "id": "K-003",
+   "title": "Fast double tap on a one-tap log saved two entries",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "journey B step 4; new auto check",
+   "fix": "Same button within 1.5 s ignored"
+  },
+  {
+   "id": "K-004",
+   "title": "Test suite silently skipped ~127 checks at night",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "480/480 at 2 AM",
+   "fix": "Tests run at a fixed daytime clock, en-US locale"
+  },
+  {
+   "id": "K-005",
+   "title": "App bright at 3 AM when the phone is in light mode",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "journey D",
+   "fix": "D-002 B + C implemented: Night by the clock + Night care Today"
+  },
+  {
+   "id": "K-006",
+   "title": "Phone Back leaves the app",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "code",
+   "fix": "D-003 B implemented: Back closes sheet, then form, then previous screen"
+  },
+  {
+   "id": "K-007",
+   "title": "Task icon soft at large sizes (cropped from the sheet)",
+   "severity": "low",
+   "status": "blocked (asset)",
+   "evidence": "source 170 px",
+   "fix": "Asset D-07"
+  },
+  {
+   "id": "K-008",
+   "title": "Boo's blink and sleep use drawn eyelids",
+   "severity": "low",
+   "status": "blocked (asset)",
+   "evidence": "Boo Playground",
+   "fix": "Asset C-02"
+  },
+  {
+   "id": "K-009",
+   "title": "Routine, Growth, Memories, Health, Family, Notifications, Profile, Ask AI only reskinned",
+   "severity": "medium",
+   "status": "in progress",
+   "evidence": "Owner review",
+   "fix": "Module plan"
+  },
+  {
+   "id": "K-010",
+   "title": "No physical-device testing yet",
+   "severity": "high",
+   "status": "requires real-device testing",
+   "evidence": "—",
+   "fix": "Device checklist"
+  },
+  {
+   "id": "K-011",
+   "title": "No human usability testing yet",
+   "severity": "high",
+   "status": "requires real-device testing",
+   "evidence": "—",
+   "fix": "Usability plan"
+  },
+  {
+   "id": "K-012",
+   "title": "Privacy notice legal name and website promises (no ads, clinically reviewed, pricing)",
+   "severity": "medium",
+   "status": "awaiting owner approval",
+   "evidence": "—",
+   "fix": "Owner confirmation"
+  },
+  {
+   "id": "K-013",
+   "title": "Brand fonts load from Google; offline shows a system font",
+   "severity": "low",
+   "status": "discovered",
+   "evidence": "code",
+   "fix": "Self-host (proposal)"
+  },
+  {
+   "id": "K-014",
+   "title": "Boo's paws looked pasted (three mismatched renders, paws sliding alone)",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "Original vs animated comparison; recording 04",
+   "fix": "Head, ears and paws from one render; registered paw shape; measured contact shading"
+  },
+  {
+   "id": "K-015",
+   "title": "CSS eyelids made Boo look artificial",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "Playground v1",
+   "fix": "Removed; sleep = settling into the pouch; real closed eyes need R-01"
+  },
+  {
+   "id": "K-016",
+   "title": "Touch reacted to left/right only; stale timers could override states",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "recordings 01–05, 09 (6 rapid open/close cycles end in a valid state)",
+   "fix": "Anatomical hit regions in X and Y, stroking, one scheduler with cancellation"
+  },
+  {
+   "id": "K-017",
+   "title": "Review page needed localhost",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "standalone file opened from a separate folder: 27 images, 0 broken",
+   "fix": "review/share/boo-playground-standalone.html + ZIP"
+  },
+  {
+   "id": "K-018",
+   "title": "Log forms: the date/time field had no label for screen readers (also on main)",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "axe 'label' on #occurred",
+   "fix": "'When' label tied to the field"
+  },
+  {
+   "id": "K-019",
+   "title": "Offline: the night logo was not saved for offline (exposed once the app dims by itself at night)",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "tests/sw_check.py at 3 AM",
+   "fix": "logo-night and the rig layers added to the offline list"
+  },
+  {
+   "id": "K-020",
+   "title": "Some test screens followed the computer's clock, so Night care hid Today's one-tap buttons at night",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "tests/e2e.py offline block at 3 AM",
+   "fix": "Every test screen uses the fixed daytime clock; night has its own tests"
+  },
+  {
+   "id": "K-021",
+   "title": "Boo looked like a sticker: white outlines round ears, head and paws",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "Edge excess (0–255): head 22.0→2.2, left ear 43.7→8.4, right ear 24.9→8.2, pouch rear 59.1→6.8; near-white edge pixels: 0 in every layer",
+   "fix": "Re-extracted: closed-form alpha matting, foreground decontamination, selective defringe, 1024 px lossless masters, one WebP pass (v2 kept white edge colour, widened/blurred masks, stored at 640 px and upscaled)"
+  },
+  {
+   "id": "K-022",
+   "title": "Fabric remnants beside the cheeks",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "Asset Quality Inspector · Face edge",
+   "fix": "Watershed segmentation finds the real cheek contour; flap-hidden cheek reconstructed from the same face"
+  },
+  {
+   "id": "K-023",
+   "title": "Angular rim, floating paws, Boo pasted over the sheet",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "auto checks: rim clip applied, sheet edge follows the rim, lip offset < 1.5 px",
+   "fix": "One smooth rim curve drives the head clip, paw clips, the real velvet lip and the sheet's top edge; paws rest on the velvet with measured shadows and duck behind it"
+  },
+  {
+   "id": "K-024",
+   "title": "Ghost paws / gaps when Boo moves",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "motion frames docs/kangaboo/review/v3/",
+   "fix": "Face behind the paws and under the rim reconstructed (hidden at rest)"
+  },
+  {
+   "id": "K-025",
+   "title": "Boo's rim clip was never applied (quote inside a style attribute)",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "found during Night Care validation; auto check added",
+   "fix": "path() quoted with single quotes"
+  },
+  {
+   "id": "K-026",
+   "title": "Playground close-up: class name clash covered Boo's face",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "found in the re-recorded clips",
+   "fix": "Rig layer renamed boo-lip"
+  },
+  {
+   "id": "K-027",
+   "title": "Dock pouch: remove the 'Log' label; embossed deep-teal plus (owner request)",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "auto check: no text label, plus present, accessible name 'Add activity'",
+   "fix": "Embossed plus with the velvet's grain; label removed; Quick Log heading still 'Tuck it in'"
+  },
+  {
+   "id": "K-028",
+   "title": "Pouch Boo expressions from precision edits (R-02 gaze, R-04 half lids)",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "check_blink.py reports in docs/kangaboo/requests/checks; auto checks: no frame shows two eye layers, cheek touch → half lids, right-side touch → glance, asleep → no expressions",
+   "fix": "Eye areas only, minus the paws, colour-matched (seam 0.2–0.3/255); eyes switch, never dissolve (zero ghosting by construction)"
+  },
+  {
+   "id": "K-029",
+   "title": "R-01 blink frame (now saved, checked and live)",
+   "severity": "low",
+   "status": "closed",
+   "evidence": "the image was only visible in chat",
+   "fix": "Saved from the chat attachment as docs/kangaboo/requests/R-01-gemini-blink.png; passes the local-composite acceptance (drift [-0.03, -0.04] px, outside eyes 1.2/255); full-frame use would fail (nose/mouth 28.47/255, paws 9.89/255), so only the eye sockets are used"
+  },
+  {
+   "id": "K-030",
+   "title": "R-03 yawn: mouth over the pouch rim, nose/paws/pouch altered",
+   "severity": "low",
+   "status": "on hold (owner)",
+   "evidence": "owner review",
+   "fix": "Not used; yawn only if achievable with the raised-head art"
+  },
+  {
+   "id": "K-031",
+   "title": "Blink validation found: closed phase 1 frame; night blinks never closed; lid edge slivers, muzzle crease, nose leak",
+   "severity": "medium",
+   "status": "closed",
+   "evidence": "per-frame logs and 400% crops during validation",
+   "fix": "Explicit blink timing (closed ~60 ms, soft night blink); masks = eye socket by material (sclera/iris/rim) + upper lid, solid core with outward feather, nose/mouth excluded, lid continued under paw edges; hard checks: 0 uncovered eye pixels, 0 alpha on nose/mouth"
+  },
+  {
+   "id": "K-032",
+   "title": "Up-close Boo: soft halo, smear when tilting, blur behind paws, sticker look",
+   "severity": "high",
+   "status": "closed",
+   "evidence": "reproduced with real drags; dynamic regression tests/boo_motion_check.py now passes all gates",
+   "fix": "Root causes: (1) art upscaled 1.7× in the 420 px close-up and resampled twice (CSS scale, then rotate) → one canvas draw per layer at device resolution and native size; (2) rotation softens every pixel → tilt disabled, sway pixel-snapped; (3) paws moved independently of the head and bared synthetic fur → paws move with the body, head can't rise above the paws; (4) ears cut from the head left sky at their roots → ears own all fur outside the head dome, a real-fur collar under the roots; (5) reconstruction ring outside the paws' soft edge → original pixels kept there"
+  },
+  {
+   "id": "K-033",
+   "title": "Vaccine schedule missing DTP family; week-based doses 3–8 days late",
+   "severity": "high",
+   "status": "awaiting owner approval",
+   "evidence": "app.js:2452, :2626",
+   "fix": "Decision D-013 (clinical)"
+  },
+  {
+   "id": "K-034",
+   "title": "Double-dose race between caregivers",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "app.js doseTask/completeRow; e2e check",
+   "fix": "Replaced claim-then-log with the record_medicine_dose server transaction (2f7f888)."
+  },
+  {
+   "id": "K-035",
+   "title": "Brand domains: purchased, pending registrar verification and DNS",
+   "severity": "high",
+   "status": "corrected (owner purchased; pending DNS)",
+   "evidence": "whois/RDAP 29 Nov 2026",
+   "fix": "Decision D-012"
+  },
+  {
+   "id": "K-036",
+   "title": "AI consent client-only; full profile sent; chats kept indefinitely",
+   "severity": "medium",
+   "status": "awaiting owner approval",
+   "evidence": "codebase-discovery §6",
+   "fix": "Decision D-018"
+  },
+  {
+   "id": "K-037",
+   "title": "No owner role; legacy invites never expire",
+   "severity": "medium",
+   "status": "awaiting owner approval",
+   "evidence": "migrations 20261125200000:221-230",
+   "fix": "Decision D-019"
+  },
+  {
+   "id": "K-038",
+   "title": "'Overdue' shown when a feed was simply not logged",
+   "severity": "medium",
+   "status": "discovered",
+   "evidence": "app.js:1157",
+   "fix": "Missing-vs-missed language (prototype, then approval)"
+  },
+  {
+   "id": "K-039",
+   "title": "Fever: no measurement method, no low-temperature warning, 39.0 vs 38.9 inconsistency",
+   "severity": "medium",
+   "status": "awaiting owner approval",
+   "evidence": "app.js:315, guide.js:38",
+   "fix": "Clinical rules with reviewer (D-020)"
+  },
+  {
+   "id": "K-040",
+   "title": "App indexable, no CSP/HSTS, no Privacy/Terms pages, empty privacy contact",
+   "severity": "medium",
+   "status": "discovered",
+   "evidence": "research/website-seo.md",
+   "fix": "noindex + headers (independent); legal pages need owner text"
+  },
+  {
+   "id": "K-041",
+   "title": "'Give another dose' has no client id or guard: retry duplicates the record and the next-dose task",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "public/app.js giveNow",
+   "fix": "record_unscheduled_dose with client id and 30-min recent check (d74da31 / 2f7f888)."
+  },
+  {
+   "id": "K-042",
+   "title": "Moving the app's origin would orphan unsynced records, caches and push subscriptions",
+   "severity": "high",
+   "status": "awaiting owner approval",
+   "evidence": "outbox in localStorage per origin",
+   "fix": "D-025 B: in-app transfer at beta"
+  },
+  {
+   "id": "K-043",
+   "title": "Boo eyes flicker open/closed at 30 fps (iPhone Low Power Mode, slow phones): blink spring diverged with 33 ms steps",
+   "severity": "high",
+   "status": "fixed (ff0c364)",
+   "evidence": "rig instrumented: lid value 0, 2, -2, 4 ... 909 over 40 frames; regression check forces 30 fps",
+   "fix": "fixed 1/120 s spring sub-steps"
+  },
+  {
+   "id": "K-044",
+   "title": "Two reminder-wording checks failed on any 24-hour-clock machine (test defect, also on main)",
+   "severity": "low",
+   "status": "fixed on hotfix branch (325b7a2)",
+   "evidence": "main run: 478 passed, 2 failed",
+   "fix": "browser tests pin locale en-US"
+  }
+ ],
+ "smart_audit": [
+  {
+   "where": "Bottle feed",
+   "friction": "Full form starts empty (5 taps)",
+   "known": "Last bottle type and amount",
+   "proposal": "D-004",
+   "measured": "5 → 1 taps for the usual bottle (estimate, same as 'Same again')"
+  },
+  {
+   "where": "Breastfeeding",
+   "friction": "None: suggested side is pre-highlighted, 1 tap",
+   "known": "Last side",
+   "proposal": "Keep",
+   "measured": "1 tap (measured)"
+  },
+  {
+   "where": "Diaper",
+   "friction": "None for the common case: Wet / Poop / Both are 1 tap",
+   "known": "—",
+   "proposal": "Keep",
+   "measured": "1 tap (measured)"
+  },
+  {
+   "where": "Medicine",
+   "friction": "Name typed the first time; later from recent-medicine chips",
+   "known": "Recent medicines",
+   "proposal": "Keep (never auto-fill a dose)",
+   "measured": "4 taps + typing first time (measured)"
+  },
+  {
+   "where": "Dreamland",
+   "friction": "Sound picked again every night",
+   "known": "Last sound and length",
+   "proposal": "D-005",
+   "measured": "2 → 1 taps (estimate)"
+  },
+  {
+   "where": "Night",
+   "friction": "Manual switch to night at 3 AM",
+   "known": "Time of day",
+   "proposal": "D-002",
+   "measured": "1 tap every night → 0 (estimate)"
+  },
+  {
+   "where": "Back gesture",
+   "friction": "A wrong tap can't be undone with Back",
+   "known": "Screen history",
+   "proposal": "D-003",
+   "measured": "—"
+  },
+  {
+   "where": "Backdated entries",
+   "friction": "5 taps for '1 hr ago'",
+   "known": "—",
+   "proposal": "Keep: quick-time chips already cover it",
+   "measured": "5 taps (measured)"
+  }
+ ],
+ "release": {
+  "blockers": [
+   "Owner: production security and account approvals (details kept private)",
+   "Owner: Supabase staging project, then staging runs of both releases (mandatory)",
+   "Owner: privacy contact and legal entity name; founder details for About",
+   "Paediatrician review: clinical register, held guide answers, emergency red-flag list (English and Hindi), whether free-form AI may ever turn on, Growing Journey guidance, vaccine schedule data",
+   "Lawyer review: privacy policy, terms, AI transparency, analytics, retention",
+   "Hindi review (2,147-string sheet, SAFETY rows first), then comprehension testing with real caregivers",
+   "Physical-device testing (low-end Android, iPhone, offline, notifications, install)",
+   "Owner: Living Embrace motion approval (still picture is live)",
+   "Owner: DNS and website hosting, then Search Console; release the redesign before the website's 'Open the app' buttons go live",
+   "Website 'Open the app' buttons lead to the old app until Kangaboo is released at that address",
+   "Owner: DNS for the five domains and email records per ops/DOMAINS-AND-MIGRATION.md; trademark clearance for 'Kangabooh' (separate)",
+   "Owner: release approvals (hotfix to production; Kangaboo to staging, then production)"
+  ],
+  "ready": [
+   "Full gate ALL CHECKS PASSED: 853 browser checks, 13/13 journeys, 48 website checks, offline and CSP checks, visual regression on 16 screens, AI 12, three database suites (~350)",
+   "Three independent audits and a re-audit; every engineering finding fixed with tests (re-audit's partial/failed items fixed afterwards)",
+   "Hindi complete in the app; consolidated review sheet of 2,147 strings",
+   "Living Embrace: approved master, eyelid patches registered to it, blink and recorded-sleep closed eyes, embedded in the card; motion in review",
+   "Unified review hub: 23 synthetic scenarios, phone preview, website and Boo in one page",
+   "Website audited: no unreviewed clinical claims, AI described as restricted, honest Hindi line, dark mode, share card",
+   "Owner-action package: docs/kangaboo/OWNER-ACTIONS.md"
+  ]
+ },
+ "boo_gates": [
+  {
+   "gate": "Facial expression accuracy",
+   "status": "pass (automated + visual)",
+   "evidence": "R-01/R-02/R-04 pass check_blink.py (drift ≤ 0.05 px, outside-eye 1.1–1.2/255); 0 uncovered open-eye pixels; 0 alpha on nose/mouth; no frame with two eye states",
+   "open": ""
+  },
+  {
+   "gate": "Asset extraction quality",
+   "status": "pass (automated + visual)",
+   "evidence": "halo gate: ≤ 0.5 % of silhouette brighter than fur and background, measured in motion on cream, dark teal and black at phone (3×) and up-close (2×): 0.0 %; 0 near-white edge pixels in every layer",
+   "open": ""
+  },
+  {
+   "gate": "Anatomical continuity",
+   "status": "partial",
+   "evidence": "paws move with the body (sway, dip); head can never rise above the paws; ears own all fur outside the head dome; ear-root collar is real fur texture",
+   "open": "reconstructed lower cheeks are smoother than real fur at 400 % (hidden at rest); a natural tilt needs a re-rendered head (see Missing assets)"
+  },
+  {
+   "gate": "Dynamic compositing quality",
+   "status": "pass (automated + visual)",
+   "evidence": "tests/boo_motion_check.py: 18 interactions × phone 3× and up-close 2× × cream, dark teal, black. 0 exposed reconstruction behind the paws or under the rim in every frame; ear-root fur ≤ 83 device px (real fur texture); 0 % halo; sharpness in motion 1.03–1.41 of rest (no blur); valid layer order. Report: docs/kangaboo/review/v4/motion-report.json",
+   "open": ""
+  },
+  {
+   "gate": "Natural motion",
+   "status": "partial",
+   "evidence": "head sway ≤ 6 px and dip are pixel-snapped (sharpness 1.03–1.41 of rest, i.e. no blur); head tilt disabled (any rotation halved sharpness up close)",
+   "open": "no head tilt until a rotated head render exists; human judgement on a real phone not done"
+  },
+  {
+   "gate": "Touch responsiveness",
+   "status": "pass (automated)",
+   "evidence": "anatomical regions (ears, forehead, eyes, nose, cheeks, paws), stroking, long press; asleep: no response",
+   "open": "not tested by a person on a real device"
+  },
+  {
+   "gate": "Baby-synced behaviour",
+   "status": "pass (automated)",
+   "evidence": "sleep timer → eyes close, Boo sinks, no reactions/haptics; partner's sleep and stop sync; waking with sleepy eyes",
+   "open": ""
+  },
+  {
+   "gate": "Mobile performance",
+   "status": "partial",
+   "evidence": "60 fps at 4× CPU slow-down (simulated); one canvas draw per frame only while moving",
+   "open": "real-device measurement not done"
+  },
+  {
+   "gate": "Overall emotional experience",
+   "status": "untested",
+   "evidence": "needs owner and parent review",
+   "open": "owner review of the portable package and a real-phone session"
+  }
+ ],
+ "v2": {
+  "blueprint": "v2/blueprint.md",
+  "research": [
+   "v2/research/codebase-discovery.md",
+   "v2/research/market.md",
+   "v2/research/website-seo.md"
+  ],
+  "headline": [
+   "Domains not registered",
+   "Vaccine schedule clinically incomplete (live)",
+   "Double-dose race fixed on branch, live in production",
+   "Redesign not released",
+   "Multi-child needs no schema rewrite"
+  ],
+  "roadmap": [
+   {
+    "p": "P0",
+    "name": "Safety & foundations"
+   },
+   {
+    "p": "P1",
+    "name": "Exceptional newborn & family"
+   },
+   {
+    "p": "P2",
+    "name": "Growing journey (narrow)"
+   },
+   {
+    "p": "P3",
+    "name": "Website & authority (parallel)"
+   },
+   {
+    "p": "P4",
+    "name": "Expansion"
+   }
+  ],
+  "execution_board": "v2/execution-board.md",
+  "standing_mandate": {
+   "date": "2026-11-29",
+   "summary": "Owner approved Blueprint V2, the execution board and an autonomous end-to-end execution mandate across workstreams A-G. Standing approval for research, implementation, tests, local migrations, prototypes, docs and local commits. Owner involvement only for significant product/brand decisions, clinical or legal review, spending, uploads of proprietary art or sensitive data, credentials or registrar actions, production migrations/deploy/push/merge, irreversible or material privacy/security trade-offs, and genuine blockers.",
+   "resume_file": "docs/kangaboo/program/v2/STATE.md"
+  }
+ },
+ "clinical_register": {
+  "updated": "2026-11-29",
+  "rule": "No clinical rule is treated as safe because it adds caution. Unsourced rules are off; sourced rules use the source's severity; every item waits for qualified review (clinical-review-package.md).",
+  "items": [
+   {
+    "id": "CR-F1",
+    "rule": "Under 3 months, >=38 C: high risk, contact doctor/hospital now",
+    "where": "app.js CLINICAL_RULES.fever_under3m_38",
+    "source": "NICE traffic-light table (CG160/NG143), red",
+    "status": "on · sourced · unreviewed",
+    "review_item": "B1"
+   },
+   {
+    "id": "CR-F2",
+    "rule": "3-6 months, >=39 C: intermediate risk, contact doctor",
+    "where": "CLINICAL_RULES.fever_3to6m_39",
+    "source": "NICE traffic-light table, amber",
+    "status": "on · sourced · unreviewed (was overstated as urgent: corrected)",
+    "review_item": "B1"
+   },
+   {
+    "id": "CR-F3",
+    "rule": "Any age, >=39.5 C urgent",
+    "where": "CLINICAL_RULES.fever_any_39_5",
+    "source": null,
+    "status": "OFF: no verified source",
+    "review_item": "B1"
+   },
+   {
+    "id": "CR-F4",
+    "rule": "'Keep cool, check again in an hour'",
+    "where": "CLINICAL_RULES.fever_home_care",
+    "source": null,
+    "status": "OFF: no verified source",
+    "review_item": "B2"
+   },
+   {
+    "id": "CR-F5",
+    "rule": "Fever = 38 C or more (definition only, no triage)",
+    "where": "feverLevel fallback",
+    "source": "NICE traffic-light table (38 C used as the fever line)",
+    "status": "on · unreviewed for India (IAP)",
+    "review_item": "B1"
+   },
+   {
+    "id": "CR-T1",
+    "rule": "Thermometer method / low temperature",
+    "where": "not built",
+    "source": null,
+    "status": "gap: nothing shown",
+    "review_item": "B3, B4"
+   },
+   {
+    "id": "CR-G1",
+    "rule": "Guide answers on medical symptoms (12 topics)",
+    "where": "app.js GUIDE_HELD",
+    "source": "guide.js (general sources, unverified)",
+    "status": "HELD: only the path to care shown",
+    "review_item": "Appendix 1"
+   },
+   {
+    "id": "CR-G2",
+    "rule": "Guide answers on everyday care (36 topics)",
+    "where": "guide.js",
+    "source": "unverified",
+    "status": "on, labelled 'not yet reviewed'",
+    "review_item": "Appendix 1"
+   },
+   {
+    "id": "CR-V1",
+    "rule": "Automatic vaccine dates",
+    "where": "EARLIER_AUTO_LIST",
+    "source": null,
+    "status": "OFF; earlier dates marked, silent until a parent confirms",
+    "review_item": "A1-A7"
+   },
+   {
+    "id": "CR-M1",
+    "rule": "Duplicate-tap window 30 min (record keeping only, not a dosing interval)",
+    "where": "record_unscheduled_dose, possible_repeat",
+    "source": "product rule, not clinical",
+    "status": "on; wording in review",
+    "review_item": "C1, C2"
+   },
+   {
+    "id": "CR-L1",
+    "rule": "Logging gap ~24 h reads 'Not logged lately'",
+    "where": "LOG_GAP (redesign)",
+    "source": "product rule",
+    "status": "on; threshold in review",
+    "review_item": "F4"
+   },
+   {
+    "id": "CR-N1",
+    "rule": "Feed amount typo check (150/250/350 ml by age)",
+    "where": "feedLimitMl",
+    "source": "product rule (asks 'Is this right?', no advice)",
+    "status": "on; limits in review",
+    "review_item": "D4"
+   },
+   {
+    "id": "CR-D1",
+    "rule": "Milestone ages and wording",
+    "where": "MILESTONES",
+    "source": "structure of CDC/AAP 2022 checklist (unverified for India)",
+    "status": "on, no warnings for unticked items",
+    "review_item": "H1, H2"
+   },
+   {
+    "id": "CR-D2",
+    "rule": "Default feed reminder interval 2 h",
+    "where": "interval_at default 120",
+    "source": "product default",
+    "status": "on; parents change it",
+    "review_item": "F1"
+   },
+   {
+    "id": "CR-G3",
+    "rule": "WHO growth standards (LMS by completed month)",
+    "where": "who-growth.js",
+    "source": "WHO Child Growth Standards 2006",
+    "status": "on · sourced · unreviewed",
+    "review_item": "D1, D2"
+   }
+  ]
+ },
+ "decisions_note": "All decisions D-001 to D-031 closed (see decisions and decisions-log.json). Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose."
+}

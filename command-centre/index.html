@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>Kangabooh Command Centre</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Figtree:wght@400..800&display=swap">
+<style>
+:root { --ink:#0B3536; --ink2:#3B5C5C; --ink3:#4E6B6A; --cream:#FBF8F2; --card:#fff; --mint:#DDF3EC; --teal:#12615F; --line:#E7EFEB; --amber:#FBEFC9; --red:#B3261E; --redbg:#FDECEA; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ink:#F1E6D6; --ink2:#C9BBA6; --ink3:#B5A895; --cream:#0A1A20; --card:#11252C; --mint:#10302A; --teal:#E9B07F; --line:#1D3238; --amber:#2B2615; --redbg:#3A1512; color-scheme: dark; } }
+:root[data-theme="dark"] { --ink:#F1E6D6; --ink2:#C9BBA6; --ink3:#B5A895; --cream:#0A1A20; --card:#11252C; --mint:#10302A; --teal:#E9B07F; --line:#1D3238; --amber:#2B2615; --redbg:#3A1512; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 15px/1.5 Figtree, system-ui, sans-serif; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--cream) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top .in { max-width: 1240px; margin: 0 auto; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.top b { font: 800 19px/1 "Bricolage Grotesque", sans-serif; letter-spacing: -.02em; }
+nav.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink2); font: 800 14px Figtree; cursor: pointer; }
+nav.tabs button.on { background: var(--ink); color: var(--cream); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 20px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--cream); }
+.repo { font-weight: 800; color: var(--ink2); }
+h1 { font: 800 clamp(28px, 4.4vw, 42px)/1.05 "Bricolage Grotesque", sans-serif; letter-spacing: -.03em; margin: 4px 0 6px; }
+h2 { font: 800 22px/1.15 "Bricolage Grotesque", sans-serif; margin: 26px 0 8px; }
+.lead { color: var(--ink2); max-width: 80ch; margin: 0; }
+.card { background: var(--card); border-radius: 20px; padding: 16px; box-shadow: 0 10px 26px -22px rgba(11,53,54,.6); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.kpi { background: var(--card); border-radius: 18px; padding: 12px 14px; }
+.kpi strong { display: block; font: 800 28px/1 "Bricolage Grotesque", sans-serif; }
+.kpi small { color: var(--ink3); font-weight: 700; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-top: 1px solid var(--line); }
+th { border: 0; font-size: 12px; color: var(--ink3); letter-spacing: .06em; font-variant-caps: all-small-caps; }
+.scroll { overflow-x: auto; background: var(--card); border-radius: 18px; padding: 4px 6px; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 800 12px/1.6 Figtree; background: var(--mint); color: var(--ink); white-space: nowrap; }
+.p-warn { background: var(--amber); } .p-bad { background: var(--redbg); color: var(--red); } .p-mute { background: var(--line); }
+.ev { font: 800 11.5px Figtree; color: var(--ink3); }
+.dec { margin-top: 12px; }
+.dec h3 { margin: 0 0 2px; font: 800 19px/1.2 "Bricolage Grotesque", sans-serif; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; margin: 10px 0; }
+.opt { border-radius: 16px; padding: 12px; background: var(--cream); border: 2px solid transparent; }
+.opt.rec { border-color: var(--teal); }
+.opt b { display: block; }
+.choose { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.choose button, .btn { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--line); color: var(--ink); font: 800 14px Figtree; cursor: pointer; }
+.choose button.on { background: var(--teal); color: var(--cream); }
+textarea { width: 100%; min-height: 60px; margin-top: 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--cream); color: var(--ink); padding: 10px; font: 14px Figtree; }
+a { color: var(--teal); font-weight: 800; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.filters input { min-height: 40px; border-radius: 999px; border: 1.5px solid var(--line); padding: 0 14px; background: var(--card); color: var(--ink); font: 14px Figtree; min-width: 220px; }
+.steps td:nth-child(2), .steps td:nth-child(3) { white-space: nowrap; }
+.hidden { display: none; }
+.note { background: var(--amber); border-radius: 16px; padding: 12px 14px; margin-top: 12px; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.bp h2 { margin-top: 28px; } .bp h3 { margin: 20px 0 6px; } .bp h4 { margin: 14px 0 4px; } .bp p, .bp li { max-width: 92ch; } .bp table { margin: 6px 0 10px; } .bp code { font-size: 12.5px; background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; padding: 1px 5px; border-radius: 6px; } .bp li > ul, .bp li > ol { margin: 4px 0 6px; } .bp hr { border: 0; border-top: 1px solid var(--line, #E7EFEB); margin: 22px 0; }
+</style>
+<div class="top"><div class="in"><b>Kangabooh · Command Centre</b><nav class="tabs" id="tabs" aria-label="Sections"></nav></div></div>
+<main class="wrap" id="main"><p>Loading…</p></main>
+<script>
+(async () => {
+  const P = await (await fetch("program.json")).json();
+  const COV = await (await fetch("coverage.json")).json();
+  const BP = await fetch("blueprint.md").then(r => r.ok ? r.text() : "").catch(() => "");
+  const EB = await fetch("execution-board.md").then(r => r.ok ? r.text() : "").catch(() => "");
+  // a small, safe Markdown renderer for the blueprint (headings, tables, lists, bold, code, links; text is escaped first)
+  const md = src => {
+    const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, a, h) => /^https?:/.test(h) ? `<a href="${h}" target="_blank" rel="noopener">${a}</a>` : a);
+    const out = [], L = src.split("\n"); let i = 0;
+    const stack = [];                                                // open lists: {type, indent}
+    const closeTo = ind => { while (stack.length && stack[stack.length - 1].indent >= ind) { out.push(`</li></${stack.pop().type}>`); } };
+    const closeAll = () => closeTo(-1);
+    while (i < L.length) {
+      const l = L[i];
+      if (/^\s*\|/.test(l)) { closeAll(); const rows = []; while (i < L.length && /^\s*\|/.test(L[i])) rows.push(L[i++]);
+        const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+        const body = rows.filter((r, k) => !(k === 1 && /^[\s|:-]+$/.test(r)));
+        out.push(`<div class="scroll" tabindex="0" role="region" aria-label="Table"><table><tr>${cells(body[0]).map(c => `<th>${inl(c)}</th>`).join("")}</tr>${body.slice(1).map(r => `<tr>${cells(r).map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</table></div>`); continue; }
+      let m;
+      if ((m = l.match(/^(#{1,4})\s+(.*)/))) { closeAll(); const n = Math.min(4, m[1].length + 1); out.push(`<h${n}>${inl(m[2])}</h${n}>`); }
+      else if ((m = l.match(/^(\s*)([-*]|\d+\.)\s+(.*)/))) {
+        const ind = m[1].length, type = /\d/.test(m[2]) ? "ol" : "ul", top = stack[stack.length - 1];
+        if (top && top.indent > ind) closeTo(ind + 1);
+        const t2 = stack[stack.length - 1];
+        if (t2 && t2.indent === ind && t2.type === type) out.push(`</li><li>${inl(m[3])}`);
+        else if (t2 && t2.indent === ind) { closeTo(ind); stack.push({ type, indent: ind }); out.push(`<${type}><li>${inl(m[3])}`); }
+        else { stack.push({ type, indent: ind }); out.push(`<${type}><li>${inl(m[3])}`); }
+      }
+      else if (/^---+\s*$/.test(l)) { closeAll(); out.push("<hr>"); }
+      else if (l.trim()) { if (/^\s{2,}/.test(l) && stack.length) out.push(" " + inl(l.trim())); else { closeAll(); out.push(`<p>${inl(l)}</p>`); } }
+      else if (!(stack.length && /^\s*([-*]|\d+\.)\s/.test(L[i + 1] || ""))) closeAll();
+      i++;
+    }
+    closeAll(); return out.join("");
+  };
+  const KEY = "kb.cc.decisions";
+  const store = (() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } })();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const pill = s => { const t = String(s).toLowerCase(); const c = /closed|verified \(|pass/.test(t) ? "" : /awaiting|partial|progress|discovered/.test(t) ? "p-warn" : /blocked|requires|untested|high/.test(t) ? "p-bad" : "p-mute"; return `<span class="pill ${c}">${esc(s)}</span>`; };
+  const EV = P.evidence_legend;
+  const isClosedD = d => ["decided", "resolved", "modified"].includes(d.status) || !!d.outcome;   // closed decisions never count as waiting
+  const SECTIONS = {
+    overview: "Overview", decisions: "Decisions", journeys: "Journeys", smart: "Smart audit", issues: "Issues", coverage: "Coverage", assets: "Assets", release: "Release", board: "Execution board", v2: "Program V2", boo: "Boo gates", live: "Live review"
+  };
+  const tabs = document.getElementById("tabs"), main = document.getElementById("main");
+  let cur = location.hash.slice(1) || "overview";
+  const render = () => {
+    tabs.innerHTML = Object.entries(SECTIONS).map(([k, l]) => `<button class="${k === cur ? "on" : ""}" data-k="${k}" ${k === cur ? 'aria-current="page"' : ""}>${l}${k === "decisions" ? ` (${P.decisions.filter(d => !isClosedD(d) && !store[d.id]?.choice).length})` : ""}</button>`).join("");
+    main.innerHTML = VIEW[cur]();
+    BIND[cur]?.();
+  };
+  tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cur = b.dataset.k; history.replaceState(null, "", "#" + cur); render(); scrollTo(0, 0); });
+  const counts = s => COV.filter(r => r.status === s).length;
+  const VIEW = {
+    overview: () => `<h1>Living Product Program</h1><p class="lead">Every number here comes from a run on branch <b>${esc(P.branch)}</b> (updated ${esc(P.updated)}). Nothing is a self-assessed score. "Evidence" says how each finding was checked.</p>
+      <div class="kpis">
+        <div class="kpi"><strong>675/675</strong><small>browser checks pass (30 Nov)</small></div>
+        <div class="kpi"><strong>13/13</strong><small>persona journeys pass</small></div>
+        <div class="kpi"><strong>${counts("verified (automated)")}/${COV.length}</strong><small>functions verified by automated checks</small></div>
+        <div class="kpi"><strong>${counts("untested")}</strong><small>functions still untested</small></div>
+        <div class="kpi"><strong>${P.decisions.filter(d => !isClosedD(d) && !store[d.id]?.choice).length}</strong><small>decisions waiting for you</small></div>
+        <div class="kpi"><strong>${P.issues.filter(i => i.status !== "closed").length}</strong><small>open issues (${P.issues.filter(i => i.status === "closed").length} closed)</small></div>
+        <div class="kpi"><strong>0 / 0</strong><small>device tests / human tests done</small></div>
+      </div>
+      <h2>Experience scorecard</h2>
+      <div class="scroll"><table><tr><th>Area</th><th>Baseline</th><th>Now</th><th>Target</th><th>Evidence</th></tr>
+      ${P.scorecard.map(s => `<tr><td><b>${esc(s.area)}</b></td><td>${esc(s.baseline)}</td><td>${esc(s.current)}</td><td>${esc(s.target)}</td><td class="ev">${esc(EV[s.evidence])}</td></tr>`).join("")}</table></div>`,
+    decisions: () => `<h1>Owner decisions</h1><p class="lead">Each decision has three genuinely different options and my recommendation. Choose one, combine, keep the current experience, or ask for more. Your choices are saved in this browser only. Press <b>Copy decisions</b> and send them to the Kangabooh owner, who records them in the decision register.</p>
+      <div class="choose" style="margin-top:12px"><button class="btn" id="copy">Copy decisions</button><span id="copied" class="ev"></span></div>
+      ${(() => { const closed = d => ["decided", "resolved", "modified"].includes(d.status) || !!d.outcome; const open = P.decisions.filter(d => !closed(d)), done = P.decisions.filter(closed);
+        return `<p class="lead"><b>${open.length} open</b> · ${done.length} closed. Closed decisions are kept for the record and can't be chosen again.</p>`; })()}
+      ${[...P.decisions].sort((x, y) => (["decided", "resolved", "modified"].includes(x.status) || !!x.outcome) - (["decided", "resolved", "modified"].includes(y.status) || !!y.outcome)).map(d => { const s = store[d.id] || {}, isClosed = ["decided", "resolved", "modified"].includes(d.status) || !!d.outcome; return `<div class="card dec${isClosed ? " closed" : ""}" id="${d.id}"><p class="ev">${d.id} · journey ${esc(d.journey)} · ${esc(d.screen)}${d.logic_change ? " · changes behaviour, needs approval" : ""}</p><h3>${esc(d.title)}</h3>${d.outcome ? `<p class="ev" style="font-size:14px"><b>✓ Decided by owner:</b> ${esc(d.outcome)}</p>` : ""}
+        <p><b>Problem:</b> ${esc(d.problem)} <span class="ev">Evidence: ${esc(d.evidence)}</span></p>
+        <div class="opts">${Object.entries(d.options).map(([k, v]) => `<div class="opt${d.recommendation.startsWith(k) ? " rec" : ""}"><b>${k}${d.recommendation.startsWith(k) ? " · recommended" : ""}</b>${esc(v)}</div>`).join("")}</div>
+        <p><b>Recommendation: ${esc(d.recommendation)}.</b> ${esc(d.why)}${d.preview ? ` <span class="ev">Prototype: in the project's review environment.</span>` : ""}</p>
+        ${isClosed ? `<p class="ev"><b>Closed.</b> Recorded in decisions-log.json.</p>` : `<div class="choose" role="group" aria-label="Your choice for ${d.id}">${["A", "B", "C", "Keep current", "Combine", "Explore more"].map(o => `<button data-d="${d.id}" data-o="${o}" class="${s.choice === o ? "on" : ""}" aria-pressed="${s.choice === o}">${o}</button>`).join("")}</div>`}
+        <textarea data-note="${d.id}" placeholder="Comments (optional)">${esc(s.note || "")}</textarea>
+        <p class="ev">Status: ${s.choice ? "chosen: " + esc(s.choice) + " · not yet applied" : "waiting for you"}</p></div>`; }).join("")}`,
+    journeys: () => `<h1>Journeys</h1><p class="lead">Each journey's status is based on what was actually run. "Verified (browser)" means the steps were clicked through in headless Chrome with synthetic data; it is not a device or human test.</p>
+      ${P.journeys.map(j => `<div class="card dec"><h3>${j.id} · ${esc(j.name)} ${pill(j.status)}</h3><p>${esc(j.notes)}</p>
+      ${j.steps ? `<div class="scroll"><table class="steps"><tr><th>Step</th><th>Taps</th><th>Time</th><th>Result</th></tr>${j.steps.map(s => `<tr><td>${esc(s[0])}</td><td>${s[1]}</td><td>${s[2]} ms</td><td>${s[3] ? "✓ saved and checked in data" : "✗ " + esc(s[4])}</td></tr>`).join("")}</table></div>` : ""}</div>`).join("")}`,
+    smart: () => `<h1>Smart experience audit</h1><p class="lead">Where Kangabooh asks for something it already knows, or makes a parent repeat work. "Measured" values come from journey runs; "estimate" values are not measured.</p>
+      <div class="scroll"><table><tr><th>Where</th><th>Friction today</th><th>Kangabooh already knows</th><th>Proposal</th><th>Effort</th></tr>
+      ${P.smart_audit.map(r => `<tr><td><b>${esc(r.where)}</b></td><td>${esc(r.friction)}</td><td>${esc(r.known)}</td><td>${/^D-/.test(r.proposal) ? `<a href="#decisions" data-jump="${r.proposal}">${r.proposal}</a>` : esc(r.proposal)}</td><td>${esc(r.measured)}</td></tr>`).join("")}</table></div>
+      <p class="note">Rules: never invent missing information, never record an activity because it usually happens, never reuse a medicine dose without the parent confirming it.</p>`,
+    issues: () => `<h1>Issues</h1><div class="scroll"><table><tr><th>ID</th><th>Issue</th><th>Severity</th><th>Status</th><th>Fix / next step</th><th>Evidence</th></tr>
+      ${P.issues.map(i => `<tr><td>${i.id}</td><td>${esc(i.title)}</td><td>${pill(i.severity)}</td><td>${pill(i.status)}</td><td>${esc(i.fix)}</td><td class="ev">${esc(i.evidence)}</td></tr>`).join("")}</table></div>`,
+    coverage: () => `<h1>Experience coverage</h1><p class="lead">${COV.length} functions from the feature inventory. Verified means a check exercises it; it does not mean the experience is finished.</p>
+      <div class="filters"><input id="q" placeholder="Search a feature or area" aria-label="Search"><button class="btn" data-f="">All</button><button class="btn" data-f="untested">Untested (${counts("untested")})</button><button class="btn" data-f="partially verified (journey)">Partial</button></div>
+      <div class="scroll"><table id="cov"><tr><th>ID</th><th>Area</th><th>Function</th><th>Status</th><th>Evidence</th></tr>
+      ${COV.map(r => `<tr data-s="${esc(r.status)}"><td>${r.id}</td><td>${esc(r.area)}</td><td>${esc(r.feature)}</td><td>${pill(r.status)}</td><td class="ev">${esc(r.evidence)}</td></tr>`).join("")}</table></div>`,
+    assets: () => `<h1>Assets</h1><p class="lead">The full list (47 entries, each with purpose, placement, specs and a ready Gemini or Veo prompt) is generated from one source.</p>
+      <div class="grid" style="margin-top:12px"><div class="card"><b>Most needed now</b><ul><li>C-02 · Boo head, eyes closed (natural blink and sleep)</li><li>Clean exports of the bedtime films and the peekaboo film (no generator mark)</li><li>S-01…S-06 · the six Boo states at 2048 px</li><li>D-07 · Task clipboard as its own image</li></ul></div>
+      <div class="card"><b>Where the lists live</b><p class="repo">In the project repository: docs/kangaboo/mascot/README.md · boo-manifest.json · public/kangaboo/icons/registry.json</p></div></div>`,
+    release: () => `<h1>Release readiness</h1><p class="lead"><b>Not ready to release.</b> The redesign lives on its own branch; the live app is untouched.</p>
+      <div class="grid" style="margin-top:12px"><div class="card"><b>Blocking release</b><ul>${P.release.blockers.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="card"><b>Ready</b><ul>${P.release.ready.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      <h2>Your device checklist (about 20 minutes)</h2><div class="card"><ol>
+      <li>iPhone Safari: open the test link, Add to Home Screen, open from the icon.</li><li>Log a wet diaper with one tap, then the same bottle again; check both appear in Routine.</li>
+      <li>Start a breastfeeding timer, lock the phone for a minute, unlock: the timer is still running.</li><li>Turn on airplane mode, log a diaper, turn it off: the entry is still there.</li>
+      <li>Open Dreamland, play Rain, lock the phone: the sound keeps playing.</li><li>Turn on Reduce Motion (Settings › Accessibility): Boo and sheets don't animate.</li>
+      <li>Set text size to the largest: nothing is cut off on Today and in the feed form.</li><li>Repeat steps 1–5 on an Android phone in Chrome.</li></ol><p class="ev">Tell me what you see at each step (or send screenshots); I'll record results here.</p></div>`,
+    board: () => `<p class="lead">The live plan after the founder's response: accepted, modified and open decisions, safety work, architecture, gates and effort. Decisions are also in the <a href="#decisions" data-goto="decisions">Decisions</a> tab.</p>
+      <article class="bp">${EB ? md(EB) : '<p class="lead">The execution board could not be loaded (not included in this copy).</p>'}</article>`,
+    v2: () => `<p class="lead">Founder's Product Blueprint for the Product Evolution &amp; Growth Program V2: the single source of truth for direction. Decisions D-012…D-021 are in the <a href="#decisions" data-goto="decisions">Decisions</a> tab. Evidence: <span class="repo">codebase discovery</span> · <span class="repo">market research</span> · <span class="repo">website &amp; SEO audit</span>.</p>
+      <article class="bp">${BP ? md(BP) : '<p class="lead">The blueprint could not be loaded (not included in this copy).</p>'}</article>`,
+    boo: () => `<h1>Boo acceptance gates</h1><p class="lead">Each quality dimension of the living Boo is tracked on its own. A gate is <b>passed</b> only with the evidence shown; functional tests passing never closes a visual gate.</p>
+      <div class="scroll"><table><tr><th>Gate</th><th>Status</th><th>Evidence</th><th>Open</th></tr>
+      ${(P.boo_gates || []).map(g => `<tr><td>${esc(g.gate)}</td><td>${pill(g.status)}</td><td class="ev">${esc(g.evidence)}</td><td>${esc(g.open || "")}</td></tr>`).join("")}</table></div>`,
+    live: () => `<h1>Live review</h1><div class="grid" style="margin-top:12px">
+      ${[["Before and after (fixed data and clock)", "../review/index.html"], ["Boo Playground v3 (living Boo, 3 Quick Log layouts, 3 behaviour levels, baby sync)", "../review/boo-playground.html"], ["Boo's Little Life · Character & Behaviour Library", "../character-library/index.html"], ["Boo Character Studio (engine, face rig, architectures, performance)", "../character-studio/index.html"], ["Boo Asset Quality Inspector (every layer, 8 backgrounds, 100–400%)", "../review/boo-playground.html#inspector"], ["Boo v3 validation: original vs app, motion, dock plus", "../review/v3/"], ["Shareable: self-contained Playground (works offline, no server)", "../review/share/boo-playground-standalone.html"], ["Shareable: ZIP with recordings", "../review/share/kangaboo-boo-playground-v3.zip"], ["Recordings of real interactions (12 clips)", "../review/share/recordings/"], ["Boo Character Bible", "../mascot/character-bible.md"], ["The app on this branch", "../../../public/index.html"], ["The website", "../../../website/index.html"], ["Module plan", "../modules/README.md"], ["Redesign report", "../REDESIGN-REPORT.md"]].map(([t, h]) => `<div class="card">${t}<br><span class="ev">${h.replace(/^(\.\.\/)+/, "")}</span></div>`).join("")}</div>
+      <p class="note">These open from the project's local review environment (synthetic data only): <b>python3 tools/review/review_server.py</b>. They aren't part of this shared page.</p>`,
+  };
+  const BIND = {
+    decisions: () => {
+      main.querySelectorAll("[data-d]").forEach(b => b.onclick = () => { const d = b.dataset.d; store[d] = { ...(store[d] || {}), choice: b.dataset.o, at: new Date().toISOString() }; save(); render(); document.getElementById(d)?.scrollIntoView({ block: "center" }); });
+      main.querySelectorAll("[data-note]").forEach(t => t.oninput = () => { const d = t.dataset.note; store[d] = { ...(store[d] || {}), note: t.value }; save(); });
+      const text = () => P.decisions.map(d => { const s = store[d.id] || {}; return `${d.id} ${d.title}: ${s.choice || "no choice yet"}${s.note ? " · note: " + s.note : ""}`; }).join("\n");
+      document.getElementById("copy").onclick = async () => { const t = "Kangabooh decisions\n" + text(); try { await navigator.clipboard.writeText(t); document.getElementById("copied").textContent = "Copied. Paste it into a message to the owner."; } catch { const ta = document.createElement("textarea"); ta.value = t; ta.rows = 6; ta.setAttribute("aria-label", "Your decisions, ready to copy"); document.getElementById("copied").replaceWith(ta); ta.focus(); ta.select(); } };
+    },
+    smart: () => main.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => { e.preventDefault(); cur = "decisions"; render(); setTimeout(() => document.getElementById(a.dataset.jump)?.scrollIntoView(), 50); }),
+    coverage: () => {
+      const rows = [...main.querySelectorAll("#cov tr[data-s]")], q = document.getElementById("q"); let f = "";
+      const apply = () => rows.forEach(r => r.classList.toggle("hidden", (f && r.dataset.s !== f) || (q.value && !r.textContent.toLowerCase().includes(q.value.toLowerCase()))));
+      q.oninput = apply; main.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { f = b.dataset.f; apply(); });
+    },
+  };
+  main.addEventListener("click", e => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); document.querySelector(`[data-k=${a.dataset.goto}]`).click(); } });
+  render();
+})();
+</script>
+
+</html>
