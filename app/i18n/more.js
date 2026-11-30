@@ -57,9 +57,16 @@ I18N.extend({ en: {
   more_help_urgent_t: "Urgent worries:", more_help_urgent: "this app can't give medical advice. For a baby under 3 months with a temperature of 38°C or more, trouble breathing, or fewer wet diapers than usual, call your doctor or emergency services.",
   // schedule saves, log out
   more_t_no_changes: "No changes to save.", more_t_saved_from: "Saved: changes from {date} ✓", more_t_schedule_saved: "Schedule saved for both of you ✓",
-  more_q_logout_remove_1: "{n} entry hasn't synced yet.\n\nIf you log out now, it is removed from this phone and won't reach your records. Nobody else who logs in on this phone will see it. To keep it, stay logged in until you're back online.\n\nLog out anyway?",
-  more_q_logout_remove: "{n} entries haven't synced yet.\n\nIf you log out now, they are removed from this phone and won't reach your records. Nobody else who logs in on this phone will see them. To keep them, stay logged in until you're back online.\n\nLog out anyway?",
-  more_stay_logged_in: "Stay logged in",
+  // log out with entries that haven't reached the family's records (shared-device decision, 30 Nov 2026)
+  more_lo_head_1: "1 entry hasn't reached your family's records", more_lo_head: "{n} entries haven't reached your family's records",
+  more_lo_body_1: "It is saved only on this phone. When you log out it can't stay here, because the next person who uses this phone could read it.",
+  more_lo_body: "They are saved only on this phone. When you log out they can't stay here, because the next person who uses this phone could read them.",
+  more_lo_stay: "Stay logged in and send them", more_lo_stay_sub: "Recommended. They send by themselves when you're online. Entries under 'Needs attention' wait for you to send them again.",
+  more_lo_save: "Save a copy, then log out", more_lo_save_sub: "Downloads a file of these entries to this phone, then removes them from the app. They still won't be in your family's records: add them again from the file. Keep the file private.",
+  more_lo_remove: "Log out and delete them", more_lo_remove_sub: "They are deleted for good and never reach your family's records. This can't be undone.",
+  more_lo_sure_1: "Delete 1 entry for good?\n\nIt never reaches your family's records and can't be brought back.", more_lo_sure: "Delete {n} entries for good?\n\nThey never reach your family's records and can't be brought back.",
+  more_lo_sure_ok: "Delete and log out", more_lo_save_failed: "Couldn't save the file, so nothing was removed. You're still logged in.",
+  more_lo_done: "Logged out. Nothing of your account is left in the app on this phone.",
 }, hi: {
   more_title: "और", more_g_profile: "बच्चे की प्रोफ़ाइल", more_g_prefs: "पसंद", more_g_reports: "रिपोर्ट", more_g_other: "बाकी", more_h: "घंटे",
   more_notifications: "सूचनाएँ", more_unread: "{n} बिना पढ़ी",
@@ -109,7 +116,14 @@ I18N.extend({ en: {
   more_help_data_t: "आपका डेटा और निजता:", more_help_data: "इसे और › निजता और डेटा में देखें, डाउनलोड करें या मिटाएँ।",
   more_help_urgent_t: "ज़रूरी चिंता:", more_help_urgent: "यह ऐप मेडिकल सलाह नहीं दे सकता। 3 महीने से छोटे बच्चे का तापमान 38°C या ज़्यादा हो, साँस लेने में दिक़्क़त हो, या रोज़ से कम गीले डायपर हों, तो अपने डॉक्टर या इमरजेंसी सेवा को फ़ोन करें।",
   more_t_no_changes: "सेव करने के लिए कोई बदलाव नहीं।", more_t_saved_from: "सेव हो गया: {date} से बदलाव ✓", more_t_schedule_saved: "आप दोनों के लिए शेड्यूल सेव हो गया ✓",
-  more_q_logout_remove_1: "{n} एंट्री अभी सिंक नहीं हुई है।\n\nअभी लॉग आउट करने पर यह इस फ़ोन से हट जाएगी और आपके रिकॉर्ड में नहीं पहुँचेगी। इस फ़ोन पर लॉग इन करने वाला कोई और इसे नहीं देखेगा। इसे रखने के लिए इंटरनेट आने तक लॉग इन रहें।\n\nफिर भी लॉग आउट करें?",
-  more_q_logout_remove: "{n} एंट्री अभी सिंक नहीं हुई हैं।\n\nअभी लॉग आउट करने पर ये इस फ़ोन से हट जाएँगी और आपके रिकॉर्ड में नहीं पहुँचेंगी। इस फ़ोन पर लॉग इन करने वाला कोई और इन्हें नहीं देखेगा। इन्हें रखने के लिए इंटरनेट आने तक लॉग इन रहें।\n\nफिर भी लॉग आउट करें?",
-  more_stay_logged_in: "लॉग इन रहें",
+  // लॉग आउट, जब कुछ एंट्री परिवार के रिकॉर्ड तक नहीं पहुँचीं (नई, समीक्षा के लिए)
+  more_lo_head_1: "1 एंट्री आपके परिवार के रिकॉर्ड तक नहीं पहुँची है", more_lo_head: "{n} एंट्री आपके परिवार के रिकॉर्ड तक नहीं पहुँची हैं",
+  more_lo_body_1: "यह सिर्फ़ इस फ़ोन पर सेव है। लॉग आउट करने पर यह यहाँ नहीं रह सकती, क्योंकि इस फ़ोन को अगली बार इस्तेमाल करने वाला इसे पढ़ सकता है।",
+  more_lo_body: "ये सिर्फ़ इस फ़ोन पर सेव हैं। लॉग आउट करने पर ये यहाँ नहीं रह सकतीं, क्योंकि इस फ़ोन को अगली बार इस्तेमाल करने वाला इन्हें पढ़ सकता है।",
+  more_lo_stay: "लॉग इन रहें और इन्हें भेजें", more_lo_stay_sub: "यही बेहतर है। इंटरनेट मिलते ही ये अपने-आप चली जाएँगी। 'ध्यान दें' वाली एंट्री आपके दोबारा भेजने का इंतज़ार करेंगी।",
+  more_lo_save: "कॉपी सेव करें, फिर लॉग आउट करें", more_lo_save_sub: "इन एंट्री की एक फ़ाइल इस फ़ोन पर डाउनलोड होगी, फिर ये ऐप से हट जाएँगी। ये तब भी परिवार के रिकॉर्ड में नहीं होंगी: फ़ाइल देखकर इन्हें फिर से दर्ज करें। फ़ाइल को निजी रखें।",
+  more_lo_remove: "लॉग आउट करें और इन्हें मिटाएँ", more_lo_remove_sub: "ये हमेशा के लिए मिट जाएँगी और परिवार के रिकॉर्ड तक कभी नहीं पहुँचेंगी। यह वापस नहीं हो सकता।",
+  more_lo_sure_1: "1 एंट्री हमेशा के लिए मिटाएँ?\n\nयह परिवार के रिकॉर्ड तक कभी नहीं पहुँचेगी और वापस नहीं लाई जा सकती।", more_lo_sure: "{n} एंट्री हमेशा के लिए मिटाएँ?\n\nये परिवार के रिकॉर्ड तक कभी नहीं पहुँचेंगी और वापस नहीं लाई जा सकतीं।",
+  more_lo_sure_ok: "मिटाएँ और लॉग आउट करें", more_lo_save_failed: "फ़ाइल सेव नहीं हो पाई, इसलिए कुछ नहीं हटाया गया। आप अभी भी लॉग इन हैं।",
+  more_lo_done: "लॉग आउट हो गया। इस फ़ोन पर ऐप में आपके अकाउंट का कुछ नहीं बचा है।",
 } });

@@ -16,7 +16,7 @@ I18N.extend({ en: {
   log_ph_growth: "e.g. 3.4", log_ph_vax: "e.g. BCG", log_ph_memory: "e.g. First smile, rolled over", log_ph_activity: "e.g. Swimming, Library rhyme time",
   log_ml_less: "10 ml less", log_ml_more: "10 ml more", log_timer_breast: "Or start a live breastfeeding timer", log_timer_sleep: "Or start a live sleep timer now",
   // chip labels that differ from the saved value
-  log_c_breast: "Breast", log_c_expressed: "Expressed", log_c_not_yet: "Not yet", log_c_pee: "Pee", log_c_poop: "Poop", log_c_both: "Both", log_c_tried: "Tried", log_c_accident: "Accident",
+  log_c_breast: "Breast", log_c_expressed: "Expressed", log_c_not_yet: "Not yet", log_c_pee: "Pee", log_c_poop: "Poop", log_c_both: "Both", log_c_tried: "Tried", log_c_accident: "Not in the potty",
   log_c_they_asked: "They asked", log_c_we_reminded: "We reminded", log_c_night: "Night", log_c_sponge: "Sponge", log_c_med_given: "Given", log_c_skipped: "Skipped", log_c_as_needed: "As needed",
   log_c_checkup: "Check-up", log_c_head: "Head", log_c_photo: "Photo", log_c_vax_given: "Given", log_c_scheduled: "Scheduled", log_c_pending: "Pending",
   log_c_armpit: "Armpit", log_c_ear: "Ear", log_c_forehead: "Forehead", log_c_mouth: "Mouth", log_c_rectal: "Bottom (rectal)", log_c_not_sure: "Not sure",
@@ -26,7 +26,7 @@ I18N.extend({ en: {
   log_val_yes: "Yes", log_val_no: "No", log_val_breakfast: "Breakfast", log_val_lunch: "Lunch", log_val_dinner: "Dinner", log_val_snack: "Snack", log_val_water_drink: "Water / drink",
   log_val_a_taste: "A taste", log_val_a_few_spoons: "A few spoons", log_val_half_a_bowl: "Half a bowl", log_val_full_bowl: "Full bowl", log_val_loved_it: "Loved it", log_val_okay: "Okay", log_val_refused: "Refused",
   log_val_none: "None", log_val_rash: "Rash", log_val_vomiting: "Vomiting", log_val_diarrhoea: "Diarrhoea", log_val_swelling: "Swelling", log_val_other: "Other",
-  log_val_pee_in_potty: "Pee in potty", log_val_poop_in_potty: "Poop in potty", log_val_pee_poop_in_potty: "Pee + poop in potty", log_val_tried_nothing: "Tried, nothing", log_val_accident: "Accident",
+  log_val_pee_in_potty: "Pee in potty", log_val_poop_in_potty: "Poop in potty", log_val_pee_poop_in_potty: "Pee + poop in potty", log_val_tried_nothing: "Tried, nothing", log_val_accident: "Not in the potty",
   log_val_wet: "Wet", log_val_poop: "Poop", log_val_wet_poop: "Wet + poop", log_val_yellow: "Yellow", log_val_mustard: "Mustard", log_val_green: "Green", log_val_brown: "Brown",
   log_val_liquid: "Liquid", log_val_soft: "Soft", log_val_formed: "Formed", log_val_hard: "Hard", log_val_nap: "Nap", log_val_night_sleep: "Night sleep",
   log_val_full_bath: "Full bath", log_val_sponge_bath: "Sponge bath", log_val_wipe_down: "Wipe down", log_val_temperature: "Temperature", log_val_doctor_check_up: "Doctor check-up", log_val_symptom: "Symptom",

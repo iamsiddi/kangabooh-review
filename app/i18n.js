@@ -30,8 +30,8 @@
       no_feed_yet: "No feed recorded yet", sync_pending: "Saved on this phone · waiting to sync", synced: "Synced", sync_failed: "Couldn't sync", check_entry: "Check this entry",
       sleep_unknown: "No recent sleep record", woke_recorded: "Wake-up recorded {t}",
       dose_remove: "Remove this dose record", dose_remove_title: "Remove the record of this dose?",
-      dose_remove_body: "This removes the record only. It doesn't undo any medicine already given, and the dose will show as not recorded again. If the medicine was given, keep the record.",
-      dose_remove_ok: "Remove record", dose_remove_keep: "Keep record", dose_removed: "Dose record removed",
+      dose_remove_body: "This removes the record only. It doesn't undo any medicine already given. The dose will show as not recorded again, which does not mean it should be given again. If the medicine was given, keep the record.",
+      dose_remove_ok: "Remove record", dose_remove_keep: "Keep record", dose_removed: "Dose record removed. Before giving this medicine, check it wasn't already given.",
       note_today: "For today only", note_ongoing: "Until I change it", note_ack: "Got it", note_seen_by: "Seen by {name} · {time}", note_not_seen: "Not seen yet",
       send_offline: "Not sent: no internet. Your note is still here.", note_replaces: "A new note replaces the earlier one.",
       // Today (round 2, new)
@@ -69,8 +69,8 @@
       no_feed_yet: "दूध की अभी कोई एंट्री नहीं", sync_pending: "इस फ़ोन पर सेव है · सिंक बाकी है", synced: "सिंक हो गया", sync_failed: "सिंक नहीं हो पाया", check_entry: "एंट्री की जाँच करें",
       sleep_unknown: "हाल में नींद का कोई रिकॉर्ड नहीं", woke_recorded: "जागने का रिकॉर्ड: {t}",
       dose_remove: "दवा की यह एंट्री हटाएँ", dose_remove_title: "इस खुराक की एंट्री हटाएँ?",
-      dose_remove_body: "इससे सिर्फ़ एंट्री हटेगी। जो दवा दी जा चुकी है, वह वापस नहीं होती, और यह खुराक फिर से 'एंट्री नहीं है' दिखेगी। अगर दवा सच में दी गई थी, तो एंट्री रहने दें।",
-      dose_remove_ok: "एंट्री हटाएँ", dose_remove_keep: "एंट्री रहने दें", dose_removed: "दवा की एंट्री हटा दी",
+      dose_remove_body: "इससे सिर्फ़ एंट्री हटेगी। जो दवा दी जा चुकी है, वह वापस नहीं होती। यह खुराक फिर से 'एंट्री नहीं है' दिखेगी, पर इसका मतलब यह नहीं कि दवा फिर से देनी है। अगर दवा सच में दी गई थी, तो एंट्री रहने दें।",
+      dose_remove_ok: "एंट्री हटाएँ", dose_remove_keep: "एंट्री रहने दें", dose_removed: "दवा की एंट्री हटा दी। यह दवा देने से पहले पक्का करें कि वह पहले ही नहीं दी गई थी।",
       note_today: "सिर्फ़ आज के लिए", note_ongoing: "जब तक मैं न बदलूँ", note_ack: "ठीक है, देख लिया", note_seen_by: "{name} ने देखा · {time}", note_not_seen: "अभी किसी ने नहीं देखा",
       send_offline: "भेजा नहीं जा सका: इंटरनेट नहीं है। आपका संदेश यहीं है।", note_replaces: "नया संदेश पुराने की जगह ले लेगा।",
       // Today (round 2, new)

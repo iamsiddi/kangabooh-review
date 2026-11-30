@@ -198,13 +198,24 @@ async function renderHelper() {
   const mine = D.acts.filter(a => a.created_by === session.user.id && new Date(a.occurred_at) >= new Date(D.dayStart));
   const tile = (cls, obj, label, on, extra = "") => `<button class="hm-tile ${cls}" onclick="${on}">${kbObj(obj, "hm-obj", 64)}<span>${label}</span>${extra}</button>`;
   const step = helperStep;
+  // Only the tiles that fit this child now (Growing Journey): milk methods in use, food, diaper or potty by day and night
+  const HL = gjLayout(D.acts) || { helper: ["feed", "diaper", "sleep", "medicine"], feedChoices: ["bottle", "breast"] };
+  const FEED_TILE = { bottle: () => tile("tone-peach", "bottle", HT("bottle"), "helperLog('feeding','Bottle')"), breast: () => tile("tone-pink", "breastfeed", HT("breast"), "helperLog('feeding','Breastfeeding')"), cup: () => tile("tone-peach", "bottle", HT("gj_h_cup"), "helperLog('feeding','Cup')") };
+  const HTILE = {
+    feed: () => tile("tone-peach", "bottle", HT("feed"), "helperStep='feed';renderHelper()"),
+    food: () => tile("tone-butter", "food", HT("gj_h_food"), "helperStep='food';renderHelper()"),
+    diaper: () => tile("tone-blue", "diaper", HT("diaper"), "helperStep='diaper';renderHelper()"),
+    potty: () => tile("tone-blue", "potty", HT("gj_h_potty"), "helperStep='potty';renderHelper()"),
+    sleep: () => tile("tone-lilac", "moon", live ? HT("stop_sleep", { g }) : HT("start_sleep_btn", { g }), live ? `helperWake('${live.id}')` : "helperSleep()", live ? `<small>${HT("sleeping_now", { g })}</small>` : ""),
+    medicine: () => tile("tone-mint", "dropper", HT("medicine"), "helperStep='medicine';renderHelper()", D.doses.length ? `<small>${D.doses.length} · ${fmtTime(D.doses[0].due_at)}</small>` : "") };
+  const back = `<button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`;
   const body = !can ? `<p class="hm-note">${esc(HT("view_only_helper", { name: baby.name, g }))}</p>`
-    : step === "feed" ? `<p class="hm-ask">${HT("what_feed")}</p><div class="hm-choices">${tile("tone-peach", "bottle", HT("bottle"), "helperLog('feeding','Bottle')")}${tile("tone-pink", "breastfeed", HT("breast"), "helperLog('feeding','Breastfeeding')")}</div><button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
+    : step === "feed" ? `<p class="hm-ask">${HT("what_feed")}</p><div class="hm-choices${HL.feedChoices.length === 3 ? " three" : ""}">${HL.feedChoices.map(f => FEED_TILE[f]()).join("")}</div>${back}`
+    : step === "food" ? `<p class="hm-ask">${HT("gj_h_what_food")}</p><div class="hm-choices three">${tile("tone-butter", "food", HT("gj_h_meal"), "helperLog('food','Meal')")}${tile("tone-butter", "food", HT("gj_h_snack"), "helperLog('food','Snack')")}${tile("tone-blue", "bottle", HT("gj_h_drink"), "helperLog('food','Water / drink')")}</div>${back}`
+    : step === "potty" ? `<p class="hm-ask">${HT("gj_h_what_potty")}</p><div class="hm-choices">${tile("tone-blue", "potty", HT("gj_h_pee"), "helperLog('potty','Pee in potty')")}${tile("tone-blue", "potty", HT("gj_h_poop"), "helperLog('potty','Poop in potty')")}${tile("tone-blue", "potty", HT("gj_h_tried"), "helperLog('potty','Tried, nothing')")}${tile("tone-blue", "potty", HT("gj_h_not_in"), "helperLog('potty','Accident')")}</div>${back}`
     : step === "diaper" ? `<p class="hm-ask">${HT("what_diaper")}</p><div class="hm-choices three">${tile("tone-blue", "diaper", HT("wet"), "helperLog('diaper','Wet')")}${tile("tone-blue", "diaper", HT("poop"), "helperLog('diaper','Poop')")}${tile("tone-blue", "diaper", HT("both"), "helperLog('diaper','Wet + poop')")}</div><button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
-    : step === "medicine" ? `<p class="hm-ask">${HT("only_scheduled")}</p>${D.doses.length ? D.doses.map(t => `<div class="hm-dose"><span><strong>${esc(t.title)}</strong>${t.description ? ` · ${esc(t.description)}` : ""}<small>${fmt(t.due_at)}</small></span><button class="primary" onclick="helperDose('${t.id}')">✓ ${HT("given_by_you")}</button></div>`).join("") : `<p class="hm-note">${HT("no_doses")}</p>`}<button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
-    : `<div class="hm-tiles">${tile("tone-peach", "bottle", HT("feed"), "helperStep='feed';renderHelper()")}${tile("tone-blue", "diaper", HT("diaper"), "helperStep='diaper';renderHelper()")}
-      ${tile("tone-lilac", "moon", live ? HT("stop_sleep", { g }) : HT("start_sleep_btn", { g }), live ? `helperWake('${live.id}')` : "helperSleep()", live ? `<small>${HT("sleeping_now", { g })}</small>` : "")}
-      ${tile("tone-mint", "dropper", HT("medicine"), "helperStep='medicine';renderHelper()", D.doses.length ? `<small>${D.doses.length} · ${fmtTime(D.doses[0].due_at)}</small>` : "")}</div>`;
+    : step === "medicine" ? `<p class="hm-ask">${HT("only_scheduled")}</p>${D.doses.length ? D.doses.map(t => `<div class="hm-dose"><span><strong>${esc(t.title)}</strong>${t.description ? ` · ${esc(t.description)}` : ""}<small>${fmt(t.due_at)}</small>${medSyncNote(doseWaiting(t.id))}</span><button class="primary" onclick="helperDose('${t.id}')">✓ ${HT("given_by_you")}</button></div>`).join("") : `<p class="hm-note">${HT("no_doses")}</p>`}<button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
+    : `<div class="hm-tiles">${HL.helper.map(t => HTILE[t] ? HTILE[t]() : "").join("")}</div>`;
   const author = uid => uid === session.user.id ? HT("you_word") : parentName(uid);
   app.innerHTML = shell(`<header class="hm-head"><div><small>${HT("helper_title")}</small>${familyKids.length > 1 ? "" : `<h1>${esc(baby.name)}</h1>`}</div>
       <button class="hm-lang" onclick="helperLang()" aria-label="${esc(HT("lang_action"))}"><span lang="${lang === "hi" ? "en" : "hi"}">${HT("lang_toggle")}</span></button></header>
@@ -228,7 +239,8 @@ window.helperLog = (kind, title) => {
   const local = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details: "", occurred_at: new Date().toISOString() });
   helperLastId = local.id; homeAddLocal(local); haptic(10); helperStep = null;
   helperData.acts.unshift(local); renderHelper();
-  helperDone(kind === "feeding" ? HT(title === "Bottle" ? "bottle" : "breast") : HT(title === "Wet" ? "wet" : title === "Poop" ? "poop" : "wet_poop"));
+  helperDone(kind === "feeding" ? HT(title === "Bottle" ? "bottle" : title === "Cup" ? "gj_h_cup" : "breast") : kind === "food" ? HT(title === "Snack" ? "gj_h_snack" : title === "Meal" ? "gj_h_meal" : "gj_h_drink")
+    : kind === "potty" ? HT({ "Pee in potty": "gj_h_pee", "Poop in potty": "gj_h_poop", "Tried, nothing": "gj_h_tried" }[title] || "gj_h_not_in") : HT(title === "Wet" ? "wet" : title === "Poop" ? "poop" : "wet_poop"));
 };
 window.helperSleep = () => {
   if (viewOnly()) return;
@@ -271,36 +283,174 @@ window.helperHandover = async () => {
   if (error) { toast(isNetworkError(error) ? HT("send_offline") : error.message, 6000); return; } toast(HT("handover_sent")); helperData = null; renderHelper();
 };
 
-/* ---------- Growing Journey (LifeStage engine, D-029): prepare before a chapter, explain once, then adapt quietly ----------
-   Only product copy (what a feature does) shows; developmental or clinical guidance stays held until reviewed. */
+/* ---------- Growing Journey V2 (public/growing-journey.js, window.GJ): the one place the app asks "what fits this child now" ----------
+   The engine decides from the child's age, the family's care profile and what has been recorded; screens only ask it.
+   Chapter cards explain product features once (held guidance never shows). The care profile is shared per child
+   (child_care_profiles, changed through set_care_profile by owners and parents); per-person display choices stay on
+   the phone. Changes are applied on this phone at once and sent in the background; offline they wait in a small queue
+   (bc.cp.q.<user>) and are sent with their original time, so an older change never overwrites a newer one. */
 const LS_KEY = (cid, ch) => `bc.ls.${session?.user?.id || "x"}.${cid}.${ch}`;
+const CP_KEY = cid => `bc.cp.${session?.user?.id || "x"}.${cid}`, CPQ_KEY = () => `bc.cp.q.${session?.user?.id || "x"}`;
+let careProfiles = {}, careProfileSupported = true;
+const gjEver = {};   // per child: methods known to have at least one record (never inferred from a gap)
+const cpQueue = () => { try { return JSON.parse(localStorage.getItem(CPQ_KEY()) || "[]"); } catch { return []; } };
+const cpQueueWrite = q => { try { localStorage.setItem(CPQ_KEY(), JSON.stringify(q)); } catch { } };
+// The child's profile as this phone knows it: the server's copy, plus changes still waiting to be sent
+function careProfile(cid = baby?.id) {
+  if (!cid) return {};
+  if (!careProfiles[cid]) { try { careProfiles[cid] = JSON.parse(localStorage.getItem(CP_KEY(cid)) || "{}") || {}; } catch { careProfiles[cid] = {}; } }
+  let p = careProfiles[cid];
+  for (const q of cpQueue()) if (q.baby === cid) p = GJ.merge(p, Object.fromEntries(Object.entries(q.changes).map(([k, e]) => [k, { v: e.v, at: e.at, by: session?.user?.id }])));
+  return GJ.migrate(p);
+}
+async function loadCareProfile(cid = baby?.id) {
+  if (!cid || !window.GJ) return;
+  const { data, error } = await supabaseClient.from("child_care_profiles").select("baby_id,prefs,updated_at").eq("baby_id", cid);
+  if (error) { careProfileSupported = !/child_care_profiles|does not exist|schema/i.test(error.message || ""); return; }
+  careProfileSupported = true;
+  // merge, never replace: a change made on this phone and not yet sent stays (the queue is merged on read)
+  careProfiles[cid] = GJ.merge(careProfiles[cid] || {}, data?.[0]?.prefs || {});
+  try { localStorage.setItem(CP_KEY(cid), JSON.stringify(careProfiles[cid])); } catch { }
+}
+let cpBusy = false;
+async function flushCareQueue() {
+  if (cpBusy || !session || !supabaseClient || !cpQueue().length) return; cpBusy = true;
+  try {
+    for (const q of cpQueue()) {
+      const { data, error } = await supabaseClient.rpc("set_care_profile", { p_baby: q.baby, p_changes: q.changes });
+      if (error && isNetworkError(error)) break;                                       // offline: try again later
+      cpQueueWrite(cpQueue().filter(x => x.id !== q.id));
+      if (error) { toast(/parent/i.test(error.message || "") ? HT("gj_only_parents") : error.message, 6000); delete careProfiles[q.baby]; try { localStorage.removeItem(CP_KEY(q.baby)); } catch { } continue; }
+      careProfiles[q.baby] = GJ.merge(careProfiles[q.baby] || {}, data || {});
+      try { localStorage.setItem(CP_KEY(q.baby), JSON.stringify(careProfiles[q.baby])); } catch { }
+    }
+  } finally { cpBusy = false; }
+}
+window.addEventListener("online", () => flushCareQueue());
+// A parent's decision about this child: applied here at once, then shared with the family.
+window.setCare = (changes, { quiet = false } = {}) => {
+  if (!canManage()) { toast(HT("gj_only_parents"), 5000); return false; }
+  const at = new Date().toISOString(), cid = baby.id;
+  cpQueueWrite([...cpQueue(), { id: "cp" + Date.now() + Math.random().toString(36).slice(2, 6), baby: cid, changes: Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { v, at }])) }]);
+  homeCache && (homeCache.sig = "");
+  flushCareQueue().then(() => { if (!quiet && currentTab === "home") renderHome(); });
+  return true;
+};
+// The engine's view of this child right now. `acts` defaults to everything this phone holds for the child.
+function gjCtx(acts) {
+  if (!window.GJ || !baby?.date_of_birth) return null;
+  const rows = acts || childActs(), run = rows.find(a => a.kind === "feeding" && a.in_progress && !stoppedLocally(a.id));
+  return GJ.ctx({ dob: baby.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(), usage: GJ.usage(rows, Date.now(), gjEver[baby.id] || []),
+    running: { breast: !!(run && /breast/i.test(run.title || "")), bottle: !!(run && !/breast/i.test(run.title || "")) }, rules, gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true });
+}
+// Quick log cards: those with buttons inside span the row; the others sit in pairs, and one left without a partner
+// (e.g. Meal leading a toddler's day before the wide Breast card) spans the row instead of leaving a gap
+const gjPairLanes = cards => { let half = -1; const out = [...cards];
+  out.forEach((h, i) => { if (h.includes("qa-mini")) { if (half >= 0) out[half] = out[half].replace('class="qa-card ', 'class="qa-card qa-wide '); half = -1; } else half = half >= 0 ? -1 : i; });
+  if (half >= 0) out[half] = out[half].replace('class="qa-card ', 'class="qa-card qa-wide '); return out; };
+const gjLayout = acts => { const c = gjCtx(acts); return c ? GJ.layout(c) : null; };
+const gjMonths = () => window.GJ && baby?.date_of_birth ? GJ.age(baby.date_of_birth, new Date(), { gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true }).months : 0;
+// "ever recorded" for each milk method (one small query each, once per child per session): a method used long ago is
+// still a method the family uses until they say otherwise
+async function loadEver(cid = baby?.id) {
+  if (!cid || gjEver[cid]) return;
+  const one = q => q.limit(1).then(r => !r.error && (r.data || []).length > 0, () => false);
+  const base = () => supabaseClient.from("activities").select("id").eq("baby_id", cid);
+  const [br, bo, cu] = await Promise.all([one(base().eq("kind", "feeding").ilike("title", "%breast%")), one(base().eq("kind", "feeding").in("title", ["Bottle", "Formula", "Expressed milk"])), one(base().eq("kind", "feeding").eq("title", "Cup"))]);
+  gjEver[cid] = [br && "breast", bo && "bottle", cu && "cup"].filter(Boolean);
+}
+
+// The chapter card: what this stage brings (product copy only), once per person per child
 function lifeStageHTML() {
-  const L = window.LifeStage; if (!L || !baby?.date_of_birth) return "";
-  const days = L.ageDays(baby.date_of_birth, gestOf(baby)), lang = window.I18N?.lang === "hi" ? "hi" : "en";
-  const seen = k => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
-  const cur = L.chapter(days), next = L.upcoming(days, 7), all = L.config.chapters;
-  // Each introduced feature brings its own Little Thing (3D object) when it has one.
-  const LS_OBJ = { food: "food", potty: "potty", memories: "camera", milestones: "camera", play_ideas: "rings", words: "mic", doctor_questions: "stethoscope", handover: "clipboard" };
-  // A compact chapter introduction (owner: a premium experience, not a documentation card): chapter name and where it
-  // sits on the journey, the chapter's objects, one line; the detail opens on demand. Only product copy shows (held
-  // guidance never does).
-  const card = (ch, soon) => {
-    const vis = ch.introduce.filter(L.visible); if (!vis.length) return "";
-    const n = all.indexOf(ch) + 1, key = soon ? "pre-" + ch.id : ch.id, objs = [...new Set(vis.map(i => LS_OBJ[i.feature]).filter(Boolean))];
-    const rows = vis.map(i => `<li class="has-obj">${LS_OBJ[i.feature] ? kbObj(LS_OBJ[i.feature], "ls-obj", 32) : `<span class="ls-obj ls-dot" aria-hidden="true"></span>`}<span>${esc(i.text[lang] || i.text.en)}</span></li>`).join("");
-    return `<section class="ls-card ls-v2${soon ? " ls-soon" : ""}" aria-label="${esc(ch.name[lang] || ch.name.en)}">
-      <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${soon ? esc(HT("coming_up", { name: baby.name })) : `${esc(baby.name)} · ${esc(HT("ls_chapter_n", { n, m: all.length }))}`}</small>
-        <h3 class="ls-title">${esc(ch.name[lang] || ch.name.en)}</h3>
-        <span class="ls-path" aria-hidden="true">${all.map((c, k) => `<i class="${k + 1 < n ? "done" : k + 1 === n ? "here" : ""}"></i>`).join("")}</span></div>
-        ${objs.length ? `<span class="ls-objs" aria-hidden="true">${objs.slice(0, 3).map(o => kbObj(o, "ls-hero-obj", 48)).join("")}</span>` : ""}</div>
-      <details class="ls-more"><summary>${esc(HT("ls_whats_new", { n: vis.length }))}</summary><ul>${rows}</ul></details>
-      <div class="ls-actions"><button class="text-link" onclick="lsSeen('${baby.id}','${key}')">${HT("note_ack")}</button></div></section>`;
-  };
-  if (cur && !seen(LS_KEY(baby.id, cur.id))) { const h = card(cur, false); if (h) return h; }
-  if (next && !seen(LS_KEY(baby.id, "pre-" + next.id))) { const h = card(next, true); if (h) return h; }
-  return "";
+  if (!window.GJ || !baby?.date_of_birth) return "";
+  const lang = isHi() ? "hi" : "en", a = GJ.age(baby.date_of_birth, new Date(), { gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true });
+  const seen = k => { try { return localStorage.getItem(LS_KEY(baby.id, k)) === "1"; } catch { return false; } };
+  const it = GJ.chapterIntro(a, baby.date_of_birth, new Date(), seen); if (!it) return "";
+  const all = GJ.chapters.filter(c => c.n > 0 && !c.preview);
+  const LS_OBJ = { food: "food", potty: "potty", memories: "camera", milestones: "camera", play_ideas: "rings", words: "mic", doctor_questions: "stethoscope", handover: "clipboard", bedtime: "moon", care_fit: "family" };
+  const n = it.chapter.n, objs = [...new Set(it.items.map(i => LS_OBJ[i.feature]).filter(Boolean))];
+  const rows = it.items.map(i => `<li class="has-obj">${LS_OBJ[i.feature] ? kbObj(LS_OBJ[i.feature], "ls-obj", 32) : `<span class="ls-obj ls-dot" aria-hidden="true"></span>`}<span>${esc(i.text[lang] || i.text.en)}</span></li>`).join("");
+  return `<section class="ls-card ls-v2${it.soon ? " ls-soon" : ""}" aria-label="${esc(it.name[lang] || it.name.en)}">
+    <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${it.soon ? esc(HT("coming_up", { name: baby.name })) : `${esc(baby.name)} · ${esc(HT("ls_chapter_n", { n, m: all.length }))}`}</small>
+      <h3 class="ls-title">${esc(it.name[lang] || it.name.en)}</h3>
+      <span class="ls-path" aria-hidden="true">${all.map(c => `<i class="${c.n < n ? "done" : c.n === n ? "here" : ""}"></i>`).join("")}</span></div>
+      ${objs.length ? `<span class="ls-objs" aria-hidden="true">${objs.slice(0, 3).map(o => kbObj(o, "ls-hero-obj", 48)).join("")}</span>` : ""}</div>
+    <details class="ls-more"><summary>${esc(HT("ls_whats_new", { n: it.items.length }))}</summary><ul>${rows}</ul></details>
+    <div class="ls-actions"><button class="text-link" onclick="lsSeen('${baby.id}','${it.key}')">${HT("note_ack")}</button></div></section>`;
 }
 window.lsSeen = (cid, ch) => { try { localStorage.setItem(LS_KEY(cid, ch), "1"); } catch { } document.querySelector(".ls-card")?.remove(); };
+
+// One gentle question at a time, only for the people who decide (owners and parents). Never a full-screen interruption.
+function gjSuggestHTML(c) {
+  if (!c || !canManage() || !careProfileSupported) return "";
+  const s = GJ.suggestions(c)[0]; if (!s) return "";
+  const btn = (a, i) => `<button class="${i === 0 ? "primary" : "secondary"} gj-act" onclick="gjAnswer('${s.id}','${a}')">${esc(HT(`gj_s_${s.id}_${a}`, { name: baby.name }))}</button>`;
+  const never = s.actions.includes("never"), main = s.actions.filter(a => a !== "never");
+  return `<section class="gj-card" data-s="${s.id}" aria-labelledby="gj-q-${s.id}">
+    ${KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature] ? `<span class="gj-obj" aria-hidden="true">${kbObj(KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature], "", 44)}</span>` : ""}
+    <div class="gj-body"><h3 id="gj-q-${s.id}">${esc(HT(`gj_s_${s.id}_q`, { name: baby.name, g: kidG(baby) }))}</h3><p class="small muted">${esc(HT(`gj_s_${s.id}_sub`, { name: baby.name }))}</p>
+    <div class="gj-actions">${main.map(btn).join("")}</div>
+    ${never ? `<button class="text-link gj-never" onclick="gjAnswer('${s.id}','never')">${HT("gj_dont_suggest")}</button>` : ""}</div></section>`;
+}
+window.gjAnswer = (id, action) => {
+  const ch = GJ.answer(id, action); if (!ch) return;
+  if (setCare(ch, { quiet: true })) { toast(HT(action === "later" ? "gj_t_later" : action === "never" ? "gj_t_never" : "gj_t_saved", { name: baby.name })); haptic(); if (currentTab === "home") renderHome(); }
+};
+
+/* "Make Kangabooh work for your family" (per child): what's in Quick log, how the child is fed, diapers and potty by day
+   and by night, naps, optional reminders, and what moved out of daily view. Plain words; parents change, others read. */
+const GJ_FEAT_OBJ = { breast: "breastfeed", bottle: "bottle", cup: null, food: "food", diaper: "diaper", potty: "potty", sleep: "moon", activity: "rings", medicine: "dropper" };
+window.openCareFit = (section = "") => {
+  if (!window.GJ || !baby) return;
+  const c = gjCtx(), L = GJ.layout(c), p = c.profile, can = canManage() && careProfileSupported, v = k => GJ.pget(p, k), dis = can ? "" : " disabled";
+  const seg = (key, opts, cur) => `<div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_k_" + key.replace(".", "_")))}">${opts.map(o => `<button type="button" role="radio" class="chip${cur === o ? " on" : ""}" aria-checked="${cur === o}"${dis} onclick="careFitSet('${key}','${o}')">${esc(HT(`gj_o_${key.replace(".", "_")}_${o}`))}</button>`).join("")}</div>`;
+  const place = f => L.lanes.includes(f) ? "primary" : GJ.prominence(f, c) === "hidden" ? "hidden" : "secondary";
+  const lane = f => `<div class="gj-row"><span class="gj-row-name">${GJ_FEAT_OBJ[f] ? kbObj(GJ_FEAT_OBJ[f], "", 32) : `<span class="gj-dot" aria-hidden="true">🥛</span>`}<strong>${esc(HT("gj_f_" + f))}</strong></span>
+    <div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_where_f", { f: HT("gj_f_" + f) }))}">${["primary", "secondary", "hidden"].map(w => `<button type="button" role="radio" class="chip${place(f) === w ? " on" : ""}" aria-checked="${place(f) === w}"${dis || (f === "medicine" && w === "hidden" ? " disabled" : "")} onclick="careFitShow('${f}','${w}')">${HT("gj_w_" + w)}</button>`).join("")}</div></div>`;
+  const out = L.restorable;
+  const [day, night] = GJ.diaperUse(v("potty.stage") || "not_started");
+  openSheet(`<div class="sheet-head"><div><h2>${HT("gj_fit_title")}</h2><p class="sheet-sub">${esc(HT("gj_fit_sub", { name: baby.name }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    <div class="gj-fit">
+    ${can ? "" : `<p class="notice small">${esc(HT(isViewer() ? "gj_fit_viewer" : "gj_fit_caregiver", { name: baby.name }))}</p>`}
+    ${out.length ? `<section class="gj-sec gj-out"><h3>${HT("gj_sec_out")}</h3><p class="small muted">${HT("gj_sec_out_sub")}</p>${out.map(f => `<div class="gj-row"><strong>${esc(HT("gj_f_" + f))}</strong><button class="secondary small-btn"${dis} onclick="careFitShow('${f}','primary')">${HT("gj_bring_back")}</button></div>`).join("")}</section>` : ""}
+    <section class="gj-sec" data-sec="lanes"><h3>${HT("gj_sec_lanes")}</h3><p class="small muted">${HT("gj_sec_lanes_sub")}</p>
+      ${["breast", "bottle", "cup", "food", "diaper", "potty", "sleep", "activity", "medicine"].map(lane).join("")}
+      <p class="small muted">${HT("gj_always_note")}</p></section>
+    <section class="gj-sec" data-sec="feeding"><h3>${esc(HT("gj_sec_feeding", { name: baby.name }))}</h3>
+      <p class="gj-q">${HT("gj_k_feeding_breast")}</p>${seg("feeding.breast", ["yes", "no", "past"], v("feeding.breast"))}
+      ${v("feeding.breast") !== "past" && v("feeding.breast") !== "no" ? `<p class="gj-q">${HT("gj_k_breast_detail")}</p>${seg("breast.detail", ["sides", "simple"], v("breast.detail") || "sides")}` : ""}
+      <p class="gj-q">${HT("gj_k_feeding_bottle")}</p>${seg("feeding.bottle", ["yes", "no", "past"], v("feeding.bottle"))}
+      <p class="gj-q">${HT("gj_k_feeding_cup")}</p>${seg("feeding.cup", ["bottle", "both", "cup"], v("feeding.cup"))}
+      <p class="gj-q">${HT("gj_k_feeding_food")}</p>${seg("feeding.food", ["yes", "no"], v("feeding.food"))}</section>
+    <section class="gj-sec" data-sec="potty"><h3>${HT("gj_sec_potty")}</h3><p class="small muted">${esc(HT("gj_sec_potty_sub"))}</p>
+      <div class="chips gj-stages" role="radiogroup" aria-label="${HT("gj_sec_potty")}">${GJ.pottyStages.map(s => `<button type="button" role="radio" class="chip${v("potty.stage") === s ? " on" : ""}" aria-checked="${v("potty.stage") === s}"${dis} onclick="careFitSet('potty.stage','${s}')">${esc(HT("gj_stage_" + s))}</button>`).join("")}</div>
+      <p class="small gj-daynight">${esc(HT("gj_daynight", { day: HT("gj_use_" + day), night: HT("gj_use_" + night) }))}</p></section>
+    <section class="gj-sec" data-sec="sleep"><h3>${HT("gj_sec_sleep")}</h3><p class="gj-q">${esc(HT("gj_k_sleep_naps", { name: baby.name, g: kidG(baby) }))}</p>${seg("sleep.naps", ["yes", "no"], v("sleep.naps"))}</section>
+    <section class="gj-sec" data-sec="reminders"><h3>${HT("gj_sec_reminders")}</h3><p class="small muted">${HT("gj_sec_reminders_sub")}</p>
+      ${["feed_estimate", "diaper_estimate"].map(r => `<label class="toggle-row"><span><strong>${HT("gj_r_" + r)}</strong><small>${HT(L.reminders[r] ? "gj_r_in_use" : "gj_r_not_in_use")}</small></span><input type="checkbox"${L.reminders[r] ? " checked" : ""}${dis} onchange="careFitSet('reminder.${r}', this.checked ? 'on' : 'off')"></label>`).join("")}</section>
+    <button class="secondary wide" onclick="openGrowingUp()">${HT("gj_timeline_open", { name: esc(baby.name) })}</button>
+    </div>`, HT("gj_fit_title"));
+  if (section) setTimeout(() => document.querySelector(`#sheet .gj-sec[data-sec='${section}']`)?.scrollIntoView({ block: "start" }), 60);
+};
+window.careFitSet = (key, val) => { const cur = GJ.pget(careProfile(), key); if (setCare({ [key]: cur === val && key !== "potty.stage" && !key.startsWith("reminder.") ? null : val }, { quiet: true })) { haptic(); openCareFit(); } };
+window.careFitShow = (f, where) => { if (setCare(GJ.showChanges(f, where, gjCtx()), { quiet: true })) { haptic(); toast(HT(where === "hidden" ? "gj_t_moved_out" : "gj_t_back", { f: HT("gj_f_" + f) })); if (document.querySelector("#sheet .gj-fit")) openCareFit(); else if (currentTab === "home") renderHome(); } };
+
+// Growing up: a private timeline for this child from records and the family's own confirmations (never a "last" of anything)
+window.openGrowingUp = async () => {
+  if (!window.GJ || !baby) return;
+  const cid = baby.id, first = (q) => q.order("occurred_at", { ascending: true }).limit(1).then(r => r.data?.[0]?.occurred_at || null, () => null);
+  const base = () => supabaseClient.from("activities").select("occurred_at").eq("baby_id", cid).eq("in_progress", false);
+  const [feed, food, potty, cup, word] = await Promise.all([first(base().eq("kind", "feeding")), first(base().eq("kind", "food")), first(base().eq("kind", "potty")), first(base().eq("kind", "feeding").eq("title", "Cup")),
+    supabaseClient.from("baby_words").select("first_said_on,word").eq("baby_id", cid).order("first_said_on", { ascending: true }).limit(1).then(r => r.data?.[0] || null, () => null)]);
+  if (baby?.id !== cid) return;
+  const ev = GJ.timeline(baby.date_of_birth, careProfile(), { feed, food, potty, cup, word: word?.first_said_on || null }, new Date());
+  const lang = isHi() ? "hi" : "en";
+  const line = e => e.type === "born" ? HT("gj_tl_born", { name: baby.name }) : e.type === "chapter" ? HT("gj_tl_chapter", { n: e.chapter, name: e.name[lang] || e.name.en })
+    : e.type === "first" ? HT("gj_tl_first_" + e.what, { word: word?.word || "" }) : HT(`gj_tl_${e.key.replace(".", "_")}_${e.value}`);
+  openSheet(`<div class="sheet-head"><div><h2>${esc(HT("gj_tl_title", { name: baby.name }))}</h2><p class="sheet-sub">${HT("gj_tl_sub")}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    <ol class="gj-timeline">${ev.map(e => `<li class="gj-tl-${e.type}"><time datetime="${e.at}">${esc(dshort(e.at + "T12:00:00"))}</time><span>${esc(line(e))}</span></li>`).join("")}</ol>
+    <p class="small muted">${HT("gj_tl_note")}</p>`, HT("gj_tl_title", { name: baby.name }));
+};
 
 /* ---------- Children (P0-6): every child this person may see, one chosen at a time ----------
    The server decides who sees which child; the app remembers the chosen child per account and resets only the
@@ -308,8 +458,8 @@ window.lsSeen = (cid, ch) => { try { localStorage.setItem(LS_KEY(cid, ch), "1");
 const CHILD_KEY = () => `bc.child.${session?.user?.id || "x"}`;
 function pickChild(kids) { let id = null; try { id = localStorage.getItem(CHILD_KEY()); } catch {} return kids.find(k => k.id === id) || kids[0] || null; }
 const manyKids = () => familyKids.length > 1;
-const childAgeHi = b => { const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? HT("home_age_soon") : d < 14 ? HT(d === 1 ? "home_cs_day" : "home_cs_days", { n: d }) : d < 98 ? HT("home_cs_weeks", { n: Math.floor(d / 7) }) : d < 730 ? HT("home_cs_months", { n: Math.floor(d / 30.44) }) : HT("home_cs_years", { n: Math.floor(d / 365.25) }); };
-const childAge = b => { if (isHi()) return childAgeHi(b); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? "arriving soon" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : d < 98 ? `${Math.floor(d / 7)} weeks` : d < 730 ? `${Math.floor(d / 30.44)} months` : `${Math.floor(d / 365.25)} years`; };
+const childAgeHi = b => { const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? HT("home_age_soon") : d < 14 ? HT(d === 1 ? "home_cs_day" : "home_cs_days", { n: d }) : d < 98 ? HT("home_cs_weeks", { n: Math.floor(d / 7) }) : (m => m < 24 ? HT("home_cs_months", { n: m }) : HT("home_cs_years", { n: Math.floor(m / 12) }))(calMonths(b.date_of_birth, new Date(), d)); };
+const childAge = b => { if (isHi()) return childAgeHi(b); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? "arriving soon" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : d < 98 ? `${Math.floor(d / 7)} weeks` : (m => m < 24 ? `${m} months` : `${Math.floor(m / 12)} years`)(calMonths(b.date_of_birth, new Date(), d)); };
 window.switchChild = async id => {
   const next = familyKids.find(k => k.id === id); if (!next) return;
   if (currentTab === "log") { toast(HT("common_finish_entry", { name: baby.name })); return; }
@@ -319,7 +469,7 @@ window.switchChild = async id => {
   homeCache = readHomeCopy(session.user.id); tasksById = {}; medsById = {}; rules = []; myPrefs = null; ensuredFor = ""; medProfile = null;   // per-child caches
   applyTheme(); savePhoneCopy(); haptic();
   toast(HT("common_now_showing", { name: baby.name }), 1800);
-  renderApp(); Promise.all([loadRules(), loadMyPrefs()]).then(() => { if (currentTab === "home") renderHome(); });
+  renderApp(); Promise.all([loadRules(), loadMyPrefs(), loadCareProfile(), loadEver()]).then(() => { if (currentTab === "home") renderHome(); });
 };
 // Every child at a glance: what's running and when each was last fed, from one query (only children this person may see)
 let familyGlance = null;
@@ -424,13 +574,12 @@ const KINDS = {
 };
 const ACTIVITIES = ["Tummy time", "Massage", "Talking", "Reading", "Music", "Sensory play", "Outdoor", "Play time"];
 const ACTIVITY_ICONS = { "Tummy time": "🐢", "Massage": "👐", "Talking": "🗣️", "Reading": "📖", "Music": "🎵", "Sensory play": "🖐️", "Outdoor": "🌳", "Play time": "🧸" };
-// Food from about 4 months, potty from 12 months (always shown if asked for directly).
-// No kind is hidden by age (an unreviewed developmental threshold used to hide food before 4 months and potty before 12);
-// the Growing Journey only orders them: what the chapter brings forward first, what steps back last.
+// No kind is hidden by age: the Growing Journey (GJ.layout) only orders them, and Food comes forward from 6 completed
+// months (SOURCE-REGISTER Q1, pending clinical review). Anything is one tap away at any age.
 const kindForAge = () => true;
 // Gestation at birth comes from this child's medical summary; corrected age is used only when CLINICAL_RULES.corrected_age is on (E1).
 const gestOf = b => (typeof medProfile !== "undefined" && medProfile && medProfile.baby_id === b?.id ? medProfile.gestation_weeks : b?.gestation_weeks) || null;
-const kindsForChapter = kinds => window.LifeStage && baby?.date_of_birth ? LifeStage.order(kinds, LifeStage.ageDays(baby.date_of_birth, gestOf(baby))) : kinds;
+const kindsForChapter = kinds => { const L = gjLayout(); return L ? [...L.sheetMore.filter(k => kinds.includes(k)), ...kinds.filter(k => !L.sheetMore.includes(k))] : kinds; };
 const icons = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.icon]));
 const kindOf = k => KINDS[k] || { icon: "♡", label: "Entry", tone: "pink" };
 // An entry's own icon: breastfeeding shows a breastfeeding icon, not the bottle used for feeds in general.
@@ -1058,6 +1207,14 @@ function readHomeCopy(uid) { try { const h = JSON.parse(localStorage.getItem(HOM
 function forgetPhoneCopies() {
   try { Object.keys(localStorage).filter(k => k.startsWith("bc.ws.") || k.startsWith("bc.home.")).forEach(k => localStorage.removeItem(k)); } catch {}
 }
+// No longer in that family (removed while offline, or left elsewhere): its copies on this phone go at the next check.
+function forgetFamilyCopies(uid) {
+  forgetPhoneCopies(); helperData = null;
+  try { Object.keys(localStorage).filter(k => k === `bc.child.${uid}` || k.startsWith(`bc.ls.${uid}.`) || k.startsWith("bc.reminders.") || k.startsWith("bc.ideaFavs.") || k === "bc.toasted" || k === "bc.tasks.ensured").forEach(k => localStorage.removeItem(k)); } catch {}
+}
+function forgetChildCopies(uid, cid) {
+  try { Object.keys(localStorage).filter(k => k.startsWith(`bc.ls.${uid}.${cid}.`) || k === `bc.ideaFavs.${cid}` || k.endsWith(`.${cid}`) && k.startsWith("bc.reminders.")).forEach(k => localStorage.removeItem(k)); } catch {}
+}
 // Family, baby, members and profiles in one round of requests sent together (they used to go one after another).
 async function fetchWorkspace() {
   const [mem0, bab, prof] = await Promise.all([
@@ -1112,7 +1269,14 @@ function openFirstScreen() {
 async function refreshWorkspace() {
   const uid = session?.user.id, w = await fetchWorkspace();
   if (!session || session.user.id !== uid || w.error) return; // offline or signed out meanwhile: keep the copy
-  if (w.noFamily || !w.baby || w.familyId !== familyId) { forgetPhoneCopies(); resetWorkspaceKeepSession(); loadedUserId = uid; loadWorkspace(); return; }
+  if (w.noFamily || !w.baby || w.familyId !== familyId) { forgetFamilyCopies(uid); resetWorkspaceKeepSession(); loadedUserId = uid; loadWorkspace(); return; }
+  // Access narrowed while this phone was offline (a child or medical records taken away): what this phone kept from
+  // before goes now, not at the next save (shared-device audit). Unsent entries stay; the server decides on them.
+  const was = members.find(m => m.user_id === uid), now = w.members.find(m => m.user_id === uid), gone = familyKids.filter(k => !(w.kids || []).some(x => x.id === k.id));
+  if (gone.length || (was && now && ((was.health_access && !now.health_access) || (was.all_children && !now.all_children) || was.role !== now.role))) {
+    gone.forEach(k => forgetChildCopies(uid, k.id)); homeCache = null; helperData = null;
+    try { localStorage.removeItem(HOME_KEY(uid)); } catch { }
+  }
   const changed = JSON.stringify([w.baby, w.members, w.profiles]) !== JSON.stringify([baby, members, profiles]);
   familyKids = w.kids || []; baby = familyKids.find(k => k.id === baby?.id) || w.baby; members = w.members; profiles = w.profiles; profilesSupported = w.profilesSupported; savePhoneCopy(); applyRole();
   if (profilesSupported && !profiles[uid]) { renderParentSetup(); return; }
@@ -1225,6 +1389,8 @@ function subscribeRealtime() {
   ch.on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, async () => { await loadProfiles(); refreshSoon(); });
   ch.on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${session.user.id}` }, () => refreshNotifications(false));
   ch.on("postgres_changes", { event: "*", schema: "public", table: "reminder_rules", filter: `family_id=eq.${familyId}` }, async () => { await loadRules(); refreshSoon(); });
+  // the family's care choices for a child, changed on another phone
+  ch.on("postgres_changes", { event: "*", schema: "public", table: "child_care_profiles", filter: `family_id=eq.${familyId}` }, async p => { const id = p.new?.baby_id || p.old?.baby_id; if (id) { await loadCareProfile(id); if (id === baby?.id) refreshSoon(); } });
   realtimeChannel = ch.subscribe();
 }
 // Re-draws the current screen after the other parent changes something,
@@ -1377,13 +1543,14 @@ const QUICK_ACTIONS = [
   { icon: "✓", label: "Task", tone: "butter", run: "closeSheet();openTask()" }
 ];
 // Small icon tiles, four to a row, with a short name under each (phones have no hover, so the name stays visible).
-window.openQuickMenu = () => { if (viewOnly()) return; openSheet(`<div class="pouch-rim" aria-hidden="true"><div class="pr-mouth"></div><div class="pr-boo"></div>
+window.openQuickMenu = () => { if (viewOnly()) return; const QL = gjLayout(); openSheet(`<div class="pouch-rim" aria-hidden="true"><div class="pr-mouth"></div><div class="pr-boo"></div>
     <svg class="pr-lip" viewBox="0 0 220 40" preserveAspectRatio="none"><defs><linearGradient id="kbLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF3E6"/><stop offset="1" stop-color="#F8ECDA"/></linearGradient></defs>
       <path class="lip-fill" d="M0 26 C40 26 62 6 110 6 C158 6 180 26 220 26 Z"/><path class="lip-stitch" d="M46 22 C66 17 80 11 110 11 C140 11 154 17 174 22"/></svg></div>
   <div class="sheet-head"><div><h2>${HT("qm_title")}</h2><p class="sheet-sub">${esc(HT("qm_sub", { name: baby?.name || "baby" }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="Close">×</button></div>
-  <div class="add-grid"><div class="kind-grid">${QUICK_ACTIONS.map(q => { const o = KB_QA_OBJ[q.label]; return `<button class="kind-tile tone-${q.tone}${o ? " has-obj" : ""}" onclick="${q.run}" title="${esc(qaLabel(q))}"><span class="kt-art">${o ? kbObj(o, "", 64) : q.icon}</span><span class="kt-label">${esc(qaLabel(q))}</span></button>`; }).join("")}</div>
+  <div class="add-grid"><div class="kind-grid">${QUICK_ACTIONS.filter(q => !QL || QL.sheetTop.includes(q.label.toLowerCase())).map(q => { const o = KB_QA_OBJ[q.label]; return `<button class="kind-tile tone-${q.tone}${o ? " has-obj" : ""}" onclick="${q.run}" title="${esc(qaLabel(q))}"><span class="kt-art">${o ? kbObj(o, "", 64) : q.icon}</span><span class="kt-label">${esc(qaLabel(q))}</span></button>`; }).join("")}</div>
   <p class="qm-label">${HT("more_to_log")}</p>
-  <div class="kind-grid more-kinds">${kindsForChapter(["food", "potty", "bath", "growth", "health", "vaccine", "note"]).map(k => `<button class="kind-tile tone-${kindOf(k).tone}${KB_OBJ_OF[k] ? " has-obj" : ""}" onclick="quickLog('${k}')" title="${esc(kindLabel(k))}"><span class="kt-art">${KB_OBJ_OF[k] ? kbObj(KB_OBJ_OF[k], "", 44) : kindOf(k).icon}</span><span class="kt-label">${esc(kindLabel(k))}</span></button>`).join("")}</div></div>
+  <div class="kind-grid more-kinds">${(QL ? QL.sheetMore : ["food", "potty", "bath", "growth", "health", "vaccine", "note"]).map(k => `<button class="kind-tile tone-${kindOf(k).tone}${KB_OBJ_OF[k] ? " has-obj" : ""}" onclick="quickLog('${k}')" title="${esc(kindLabel(k))}"><span class="kt-art">${KB_OBJ_OF[k] ? kbObj(KB_OBJ_OF[k], "", 44) : kindOf(k).icon}</span><span class="kt-label">${esc(kindLabel(k))}</span></button>`).join("")}</div>
+  ${QL && QL.restorable.length ? `<div class="qm-out"><p class="qm-label">${HT("gj_qm_out")}</p><div class="qm-out-row">${QL.restorable.map(f => `<button class="chip qm-back" onclick="${canManage() ? `closeSheet();careFitShow('${f}','primary')` : `closeSheet();quickLog('${({ breast: "feeding", bottle: "feeding", cup: "feeding" })[f] || f}'${({ breast: ",'Breastfeeding'", bottle: ",'Bottle'", cup: ",'Cup'" })[f] || ""})`}" aria-label="${esc(HT(canManage() ? "gj_bring_back_f" : "gj_log_f", { f: HT("gj_f_" + f) }))}">↺ ${esc(HT("gj_f_" + f))}</button>`).join("")}</div></div>` : ""}</div>
   <button class="voice-entry" onclick="openVoice()">${kbObj("mic", "ve-obj", 40)}<span class="t-body"><strong>${HT("speak_log")}</strong><small>${HT("speak_sub")}</small></span></button>`, "Add"); kbPouchOpened(); };
 const KB_LANE_OBJ = { Breast: "breastfeed", Bottle: "bottle", Diaper: "diaper", Sleep: "moon", Activity: "rings", Medicine: "dropper", Food: "food", Potty: "potty" };
 const KB_QA_OBJ = { Feed: "bottle", Diaper: "diaper", Sleep: "moon", Activity: "rings", Medicine: "dropper", Task: "clipboard" };
@@ -1595,7 +1762,10 @@ window.setGrowthTab = t => { growthTab = t; renderApp(); };
 /* ---------- Home ---------- */
 const ageText = () => ageAt(new Date());
 // Ages in Hindi use the neutral "उम्र: 4 महीने" form (no gender agreement needed); same steps as the English ageAt.
-const ageWordsHi = days => days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 90 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : days < 730 ? HT("home_age_months", { n: Math.floor(days / 30.44) }) : HT("home_age_years", { n: Math.floor(days / 365.25) });
+const ageWordsHi = (days, months = Math.floor(days / 30.44)) => days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 90 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : months < 24 ? HT("home_age_months", { n: months }) : HT("home_age_years", { n: Math.floor(months / 12) });
+// Months and years by the calendar (GJ.age): a child is 12 months on the first birthday and 2 years on the second (counting
+// 30.44-day months used to say "11 months" and "1 years" on those days); `days` is the fallback if the engine is missing.
+const calMonths = (dob, at, days) => window.GJ && dob ? GJ.age(dob, at).months : Math.floor(days / 30.44);
 const ageTextL = () => ageAt(new Date());
 function dayLabel(d) {
   const diff = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000);
@@ -1697,16 +1867,20 @@ function paintHome(H) {
   const last = k => done.find(a => a.kind === k);
   const runSleep = running.find(a => a.kind === "sleep"), runFeed = running.find(a => a.kind === "feeding");
   const todayDone = today.filter(a => !a.in_progress), count = k => todayDone.filter(a => a.kind === k).length;
+  // a "Water / drink" entry is a food-kind record but not a meal: it never counts as a meal or as the last meal
+  const isMeal = a => a.kind === "food" && !/water|drink/i.test(a.title || ""), meals = todayDone.filter(isMeal).length;
 
-  const lf = last("feeding"), ld = last("diaper"), lm = last("food"), lp = last("potty");
-  // From 12 months the day is meals, potty and naps: Right Now and the first tile follow them, not a feed clock
-  // (milk feeds still count as a record, and a running feed timer still shows as it is).
-  const toddlerDay = ageMonths(new Date()) >= 12 && !runFeed;
-  // Feed estimates are for babies: from 12 months there is no feed countdown unless the family set a feed reminder itself.
-  const firstBirthday = baby.date_of_birth ? new Date(new Date(baby.date_of_birth + "T00:00:00").setFullYear(new Date(baby.date_of_birth + "T00:00:00").getFullYear() + 1)) : null;
-  const feedEstimate = ageMonths(new Date()) < 12 || rules.some(x => x.kind === "feeding" && firstBirthday && new Date(x.effective_from) >= firstBirthday);   // a feed rule set after the first birthday
+  const lf = last("feeding"), ld = last("diaper"), lm = done.find(isMeal), lp = last("potty");
+  // Growing Journey: lanes, tiles and optional estimates for THIS child come from one place (GJ), from age, the family's
+  // care profile and what was recorded. When meals lead (from the first birthday, food in use) Right Now and the first
+  // tile follow them, not a feed clock; a running feed timer still shows as it is.
+  const GC = gjCtx(), GL = GC ? GJ.layout(GC) : null;
+  const toddlerDay = !!(GL && GL.toddlerDay && !runFeed);
+  // Optional estimates: feed (the first-birthday rule, or the family's own choice) and diaper (retired only once the
+  // family said diapers are night-only or no longer in regular use)
+  const feedEstimate = GL ? GL.reminders.feed_estimate : true, diaperEstimate = GL ? GL.reminders.diaper_estimate : true;
   const nextFeed = lf && feedEstimate ? new Date(lf.occurred_at).getTime() + ruleMinutes("feeding", lf.occurred_at) * 60000 : null;
-  const nextDiaper = ld ? new Date(ld.occurred_at).getTime() + ruleMinutes("diaper", ld.occurred_at) * 60000 : null;
+  const nextDiaper = ld && diaperEstimate ? new Date(ld.occurred_at).getTime() + ruleMinutes("diaper", ld.occurred_at) * 60000 : null;
   const lastSide = (done.find(a => a.kind === "feeding" && /Side:\s*(Left|Right)/.test(a.details || ""))?.details || "").match(/Side:\s*(Left|Right)/)?.[1];
   const suggestSide = lastSide === "Left" ? "Right" : lastSide === "Right" ? "Left" : null;
 
@@ -1716,7 +1890,7 @@ function paintHome(H) {
     const K = kindOf(k), at = a ? (k === "sleep" ? new Date(Math.min(+new Date(sleepEnd(a)), Date.now())) : k === "feeding" ? a.occurred_at : (a.ended_at || a.occurred_at)) : null;
     // sleep: a recorded wake-up older than 12 hours says nothing about now ("no recent sleep record", never "Awake 2d")
     if (k === "sleep" && !runningAct && a && Date.now() - new Date(at) > 12 * 3600000) a = null;
-    const label = runningAct ? HT(k === "sleep" ? "today_sleeping" : "today_feeding", { g: kidG(baby) }) : { feeding: HT("today_fed"), diaper: HT("diaper"), sleep: HT("today_woke"), food: HT("today_meal") }[k];
+    const label = runningAct ? HT(k === "sleep" ? "today_sleeping" : "today_feeding", { g: kidG(baby) }) : { feeding: HT("today_fed"), diaper: HT("diaper"), sleep: HT("today_woke"), food: HT("today_meal"), potty: HT("gj_tile_potty") }[k];
     const main = runningAct ? `<strong class="live" data-since="${new Date(runningAct.occurred_at).getTime()}">${clock(Date.now() - new Date(runningAct.occurred_at))}</strong>`
       : a ? `<strong><span data-ago-short="${new Date(at).getTime()}">${agoShort(at)}</span> <em>${HT("ago_word")}</em></strong>` : `<strong class="muted">—</strong>`;
     // One number and one line: who/when details live in the log (tap the tile).
@@ -1742,7 +1916,7 @@ function paintHome(H) {
     <button class="icon-btn" onclick="go('more')" aria-label="${HT("home_profile_settings")}">${navIco("profile", SVG.user, "control", 26)}</button></div></header>
     ${familyStripHTML()}
     <nav class="kb-spaces" aria-label="${HT("home_spaces")}">
-      <button class="kb-space sp-dream" data-go="sounds" onclick="go('sounds')"><span class="sp-art ni-vec" aria-hidden="true"></span><span class="sp-ico has-obj ni-3d-wrap" aria-hidden="true">${kbObj("dreamland", "", 34)}</span><span><strong>${HT("home_sp_dream")}</strong><small>${HT("home_sp_dream_sub")}</small></span></button>
+      <button class="kb-space sp-dream" data-go="sounds" onclick="go('sounds')"><span class="sp-art ni-vec" aria-hidden="true"></span><span class="sp-ico has-obj ni-3d-wrap" aria-hidden="true">${kbObj("dreamland", "", 34)}</span><span><strong>${HT("home_sp_dream")}</strong><small>${HT(gjMonths() >= 12 ? "gj_dream_sub_bedtime" : "home_sp_dream_sub")}</small></span></button>
       <button class="kb-space sp-mem" data-go="memories" onclick="go('memories')"><span class="sp-ico has-obj" aria-hidden="true">${kbObj("camera", "", 34)}</span><span><strong>${HT("home_sp_mem")}</strong><small>${HT("home_sp_mem_sub")}</small></span></button>
       <button class="kb-space sp-fam" data-go="more" onclick="openFamilySpace()"><span class="sp-ico ni-vec" aria-hidden="true">👨‍👩‍👧</span><span class="sp-ico has-obj ni-3d-wrap" aria-hidden="true">${kbObj("family", "", 34)}</span><span><strong>${HT("home_sp_fam")}</strong><small>${HT("home_sp_fam_sub")}</small></span></button>
     </nav>`;
@@ -1780,7 +1954,7 @@ function paintHome(H) {
     : awakeAt && !feedNewer ? [HT("today_lbl_woke"), agoSpan(awakeAt)]
     : lf ? [HT("today_lbl_fed"), agoSpan(lf.occurred_at)]
     : ["", HT("rn_hello", { name: esc(baby.name) })];
-  const nowSub = tNewest && !runSleep ? HT("today_day_line", { meals: count("food"), sleeps: count("sleep") })
+  const nowSub = tNewest && !runSleep ? HT("today_day_line", { meals, sleeps: count("sleep") })
     : runSleep ? `${HT("rn_since", { time: fmtTime(runSleep.occurred_at) })}${lf ? ` · ${HT("rn_fed_at", { time: fmtTime(lf.occurred_at) })}` : ""}`
     : runFeed ? (byWho(runFeed) ? HT("rn_started_by", { time: fmtTime(runFeed.occurred_at), who: esc(byWho(runFeed) === "You" ? HT("you_word") : byWho(runFeed)) }) : HT("rn_started", { time: fmtTime(runFeed.occurred_at) }))
     : lf && (feedNewer || !awakeAt) ? `${clockAt(lf.occurred_at)}${suggestSide ? ` · ${HT("rn_side_next", { side: sideWord(suggestSide) })}` : ""}`
@@ -1797,8 +1971,8 @@ function paintHome(H) {
       ${nowLabel ? `<p class="now-label">${nowLabel}</p>` : ""}<p class="now-main${nowMain.replace(/<[^>]+>/g, "").length > 12 ? " is-long" : ""}">${nowMain}</p><p class="now-sub">${nowSub}</p></div>
     ${fev ? "" : useEmbrace ? `<div class="now-boo now-embrace" aria-hidden="true"></div>` : `<div class="now-boo now-figure is-${heroState}" aria-hidden="true"><img class="kb-state" src="${heroState === "calm" ? "kangaboo/boo-front.webp?v=k1" : KB_STATE(heroState)}" alt="" decoding="async"></div>`}
     <section class="since-grid">
-    ${toddlerDay ? sinceTile("food", lm, HT("today_meals_n", { n: count("food") })) : sinceTile("feeding", lf, feedSub, runFeed)}
-    ${sinceTile("diaper", ld, nextDiaper ? dueSpan(nextDiaper, true, true) : HT(count("diaper") === 1 ? "home_changes_1" : "home_changes_n", { n: count("diaper") }))}
+    ${toddlerDay ? sinceTile("food", lm, HT("today_meals_n", { n: meals })) : sinceTile("feeding", lf, feedSub, runFeed)}
+    ${GL?.toiletTile === "potty" ? sinceTile("potty", lp, HT("gj_potty_today_n", { n: count("potty") })) : sinceTile("diaper", ld, nextDiaper ? dueSpan(nextDiaper, true, true) : HT(count("diaper") === 1 ? "home_changes_1" : "home_changes_n", { n: count("diaper") }))}
     ${sinceTile("sleep", last("sleep"), HT(count("sleep") === 1 ? "home_sleeps_1" : "home_sleeps_n", { n: count("sleep") }), runSleep)}
     </section>
   </section>`;
@@ -1850,7 +2024,7 @@ function paintHome(H) {
 
 
   // One-tap logs: saved instantly with the current time, with Undo.
-  const lastBottle = done.find(a => a.kind === "feeding" && a.title !== "Breastfeeding");
+  const lastBottle = done.find(a => a.kind === "feeding" && a.title !== "Breastfeeding" && a.title !== "Cup");   // the Bottle lane repeats a bottle, never a cup
   quickPresets = [
     { kind: "diaper", title: "Wet", details: "", label: "💧 Wet" },
     { kind: "diaper", title: "Poop", details: "", label: "💩 Poop" },
@@ -1866,32 +2040,32 @@ function paintHome(H) {
   const act = (tone, icon, lane, sub, open, extra = "", on = false) => { const label = HT("home_qa_" + lane.toLowerCase()); return `<div class="qa-card tone-${tone}${on ? " active" : ""}" data-tone="${tone}">
       <button class="qa-main" onclick="${open}" aria-label="${esc(HT("home_qa_log", { label }))}"><span class="qa-icon${KB_LANE_OBJ[lane] ? " has-obj" : ""}">${KB_LANE_OBJ[lane] ? kbObj(KB_LANE_OBJ[lane], "", 44) : icon}</span><span class="qa-text"><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span><span class="qa-plus" aria-hidden="true">＋</span></button>${extra}</div>`; };
   const liveMini = a => `<div class="qa-mini qa-live"><span class="live-dot" aria-hidden="true"></span><b data-since="${new Date(a.occurred_at).getTime()}">${clock(Date.now() - new Date(a.occurred_at))}</b><button class="timer-stop" onclick="stopTimer('${a.id}')" aria-label="${HT(a.kind === "sleep" ? "home_stop_sleep_aria" : "home_stop_feed_aria")}">■ ${HT("home_stop")}</button></div>`;
-  // Breastfeeding lane: always for babies under 12 months; for older children only while it is still being recorded (last 14 days)
-  const showBreast = !!runFeed || ageMonths(new Date()) < 12 || childActs().some(a => a.kind === "feeding" && /breast/i.test(a.title || "") && Date.now() - new Date(a.occurred_at) < 14 * 86400000);
   const breastTimers = !timersSupported ? "" : runFeed ? liveMini(runFeed) : `<div class="qa-mini">${["Left", "Right"].map(sd => `<button class="timer-start${suggestSide === sd ? " suggest" : ""}" onclick="startTimer('feeding','${sd}')" aria-label="${HT(sd === "Left" ? "home_start_left_aria" : "home_start_right_aria")}"><span>▶ ${lv(sd)}</span>${suggestSide === sd ? `<small>${HT("home_next_short")}</small>` : ""}</button>`).join("")}</div>`;
   const sleepTimer = !timersSupported ? "" : runSleep ? liveMini(runSleep) : `<div class="qa-mini"><button class="timer-start" onclick="startTimer('sleep')" aria-label="${HT("home_start_sleep_aria")}"><span>▶ ${HT("home_start_sleep")}</span></button></div>`;
   const diaperMini = `<div class="qa-mini qa-chips" aria-label="${HT("home_one_tap_diaper")}">${quickPresets.slice(0, 3).map((q, i) => `<button class="quick-chip" onclick="quickSave(${i})" aria-label="${HT(["home_qd_wet_aria", "home_qd_poop_aria", "home_qd_both_aria"][i])}"><span>${q.label.split(" ")[0]}</span><small>${HT(["wet", "poop", "both"][i])}</small></button>`).join("")}</div>`;
   const bottleMini = quickPresets[3] ? `<div class="qa-mini qa-chips"><button class="quick-chip" onclick="quickSave(3)" aria-label="${esc(HT("home_same_again_aria", { title: recTitle(quickPresets[3].title) }))}"><span>↻ ${HT("home_same_again")}</span><small>${/Amount:\s*(\d+)/.test(quickPresets[3].details || "") ? quickPresets[3].details.match(/Amount:\s*(\d+)/)[1] + " ml" : esc(recTitle(quickPresets[3].title))}</small></button></div>` : "";
-  // Age-adaptive Quick log: first foods from 6 months; from 12 months meals and potty lead, and bottle/breast lanes stay
-  // only while they are still being recorded (last 14 days). Viewers see a read-only note instead of buttons.
-  const ageM = ageMonths(new Date()), recentKind = rx => childActs().some(a => a.kind === "feeding" && rx.test(a.title || "") && Date.now() - new Date(a.occurred_at) < 14 * 86400000);
-  const showBottle = ageM < 12 || recentKind(/bottle|formula|expressed/i) || !!(runFeed && !/breast/i.test(runFeed.title || ""));
+  // Quick log lanes come from the Growing Journey (GJ.layout): age only reorders; a lane leaves only on the family's word.
+  const breastSub = runFeed ? ((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || !isHi() ? HT("home_side_since", { side: esc(lv((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || "")), time: fmtTime(runFeed.occurred_at) }) : HT("rn_since", { time: fmtTime(runFeed.occurred_at) })) : "";
+  const LANE = {
+    food: () => act("peach", "🥣", "Food", "", "quickLog('food')"),
+    breast: () => act("pink", "🤱", "Breast", breastSub, "quickLog('feeding','Breastfeeding')", GL?.breastDetail === "simple" && !runFeed ? "" : breastTimers, !!runFeed),
+    bottle: () => act("peach", "🍼", "Bottle", "", "quickLog('feeding','Bottle')", bottleMini),
+    cup: () => act("peach", "🥛", "Cup", "", "quickLog('feeding','Cup')"),
+    diaper: () => act("blue", "🧷", "Diaper", "", "quickLog('diaper')", diaperMini),
+    potty: () => act("blue", "🚽", "Potty", "", "quickLog('potty')"),
+    sleep: () => act("lilac", "🌙", "Sleep", runSleep ? HT("rn_since", { time: fmtTime(runSleep.occurred_at) }) : GL && !GL.naps ? HT("gj_sleep_sub_bedtime") : "", "quickLog('sleep')", sleepTimer, !!runSleep),
+    activity: () => act("mint", "🧸", "Activity", "", "quickLog('activity')"),
+    medicine: () => act("butter", "💊", "Medicine", "", "quickLog('medicine')") };
+  const lanes = GL ? GL.lanes : ["breast", "bottle", "diaper", "sleep", "activity", "medicine"];
   if (isViewer()) html += `<p class="view-only-note">${HT("view_only_helper", { name: esc(baby.name) })}</p>`; else
   html += `<div class="qc-head qc-out"><h2>${HT("home_quick_log")}</h2><div class="qc-actions"><button class="quick-speak voice-chip" onclick="openVoice()" aria-label="${HT("speak_log")}">🎙️ ${HT("home_speak")}</button></div></div>
   <section class="quick-card" aria-label="${HT("home_quick_log")}">
     ${!timersSupported ? timersHTML : ""}
     <div class="qa-grid">
-      ${ageM >= 12 ? act("peach", "🥣", "Food", "", "quickLog('food')") : ""}
-      ${showBreast ? act("pink", "🤱", "Breast", runFeed ? ((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || !isHi() ? HT("home_side_since", { side: esc(lv((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || "")), time: fmtTime(runFeed.occurred_at) }) : HT("rn_since", { time: fmtTime(runFeed.occurred_at) })) : "", "quickLog('feeding','Breastfeeding')", breastTimers, !!runFeed) : ""}
-      ${showBottle ? act("peach", "🍼", "Bottle", "", "quickLog('feeding','Bottle')", bottleMini) : ""}
-      ${ageM >= 6 && ageM < 12 ? act("peach", "🥣", "Food", "", "quickLog('food')") : ""}
-      ${act("blue", "🧷", "Diaper", "", "quickLog('diaper')", diaperMini)}
-      ${ageM >= 12 ? act("blue", "🚽", "Potty", "", "quickLog('potty')") : ""}
-      ${act("lilac", "🌙", "Sleep", runSleep ? HT("rn_since", { time: fmtTime(runSleep.occurred_at) }) : "", "quickLog('sleep')", sleepTimer, !!runSleep)}
-      ${act("mint", "🧸", "Activity", "", "quickLog('activity')")}
-      ${act("butter", "💊", "Medicine", "", "quickLog('medicine')")}
+      ${gjPairLanes(lanes.map(f => LANE[f] ? LANE[f]() : "").filter(Boolean)).join("")}
     </div>
   </section>`;
+  if (!isViewer()) html += gjSuggestHTML(GC);   // one gentle question at a time (parents only), never a full-screen interruption
   html += lsHTML;   // Growing Journey: after the main action, before the day's summary
   const doneTitles = [...today.filter(a => ["activity", "bath"].includes(a.kind) && !a.in_progress).map(a => a.title), ...(doneRes.data || []).filter(t => !t.skipped_at).map(t => t.title || "")];
   const { idea, skipped, allDone } = nextIdea(doneTitles);
@@ -1907,7 +2081,7 @@ function paintHome(H) {
   if (nextFeed && !runFeed) nextItems.push({ icon: "🍼", tone: "pink", title: HT("home_next_feed"), feed: true, at: nextFeed, gap: true, note: lastNote(lf, "feed"), go: "quickLog('feeding')" });
   if (nextDiaper) nextItems.push({ icon: "🧷", tone: "blue", title: HT("home_diaper_check"), at: nextDiaper, gap: true, note: lastNote(ld, "diaper"), go: "quickLog('diaper')" });
   tasks.filter(t => t.due_at && !isSugg(t)).slice(0, 4).forEach(t => {
-    nextItems.push({ icon: t.category === "medicine" ? "💊" : "✓", tone: t.category === "medicine" ? "peach" : "mint", title: t.title, at: new Date(t.due_at).getTime(), go: "go('tasks')" });
+    nextItems.push({ icon: t.category === "medicine" ? "💊" : "✓", tone: t.category === "medicine" ? "peach" : "mint", title: t.title, at: new Date(t.due_at).getTime(), go: "go('tasks')", sync: t.category === "medicine" && doseWaiting(t.id) });
   });
   const suggToday = tasks.filter(t => isSugg(t) && notVax(t) && t.due_at && new Date(t.due_at) < tomorrow);
   if (suggToday.length) nextItems.push({ icon: "🧸", tone: "mint", title: HT(suggToday.length === 1 ? "home_sugg_1" : "home_sugg_n", { n: suggToday.length }), at: Math.max(+todayStart, Math.min(...suggToday.map(t => +new Date(t.due_at)))), go: "go('tasks')", soft: true });
@@ -1918,7 +2092,7 @@ function paintHome(H) {
   { const seen = new Set(); for (let i = nextItems.length - 1; i >= 0; i--) { const k = nextItems[i].title + "|" + Math.round(nextItems[i].at / 60000); if (seen.has(k)) nextItems.splice(i, 1); else seen.add(k); } }
   html += todayHTML;
   if (nextItems.length) html += `<div class="section-head"><h2>${HT("home_next_up")}</h2></div>
-    <section class="list next-list">${nextTop(nextItems).map(n => `<button class="list-row${n.at < Date.now() - 60000 && !n.soft && !(n.gap && isLogGap(n.at)) ? (n.gap ? " due-later" : " overdue") : ""}" onclick="${n.go}"><span class="t-icon tone-${n.tone}">${n.icon}</span><span class="t-body"><strong>${esc(n.title)}</strong><small>${n.soft ? HT("home_any_time") : dueSpan(n.at, false, !!n.gap)}</small>${n.note ? `<small class="muted">${esc(n.note)}</small>` : ""}</span><span class="chev">${SVG.right}</span></button>`).join("")}</section>`;
+    <section class="list next-list">${nextTop(nextItems).map(n => `<button class="list-row${n.at < Date.now() - 60000 && !n.soft && !(n.gap && isLogGap(n.at)) ? (n.gap ? " due-later" : " overdue") : ""}" onclick="${n.go}"><span class="t-icon tone-${n.tone}">${n.icon}</span><span class="t-body"><strong>${esc(n.title)}</strong><small>${n.soft ? HT("home_any_time") : dueSpan(n.at, false, !!n.gap)}</small>${n.note ? `<small class="muted">${esc(n.note)}</small>` : ""}${medSyncNote(n.sync)}</span><span class="chev">${SVG.right}</span></button>`).join("")}</section>`;
 
   else html += `<div class="section-head"><h2>${HT("home_next_up")}</h2></div><div class="empty small"><span>🌤️</span>${HT("home_nothing_due")}</div>`;
   html += extrasHTML;
@@ -1997,7 +2171,7 @@ function weekStrip(day) {
 function timelineRow(a) {
   const K = kindOfAct(a), det = stripPhoto(a.details);
   return `<button class="t-row" data-tone="${K.tone}" data-kind="${a.kind}" onclick="openEntry('${a.id}')" aria-label="${esc(HT("sh_at", { what: a.title ? recTitle(a.title) : K.label, time: fmtTime(a.occurred_at) }))}${a.created_by ? ", " + esc(HT("sh_logged_by", { who: whoRole(a.created_by) })) : ""}. Tap to edit or delete"><span class="t-icon tone-${K.tone}">${K.icon}</span>
-    <span class="t-body"><strong>${esc(a.title ? recTitle(a.title) : K.label)}${a.in_progress ? ' <i class="live-pill">${HT("sh_live")}</i>' : ""}${photoPath(a.details) ? " 📷" : ""}</strong>${a.data?.possible_repeat ? `<small class="repeat-pill">${HT("sh_repeat")}</small>` : ""}${det ? `<small>${esc(detailsText(det))}</small>` : ""}</span>
+    <span class="t-body"><strong>${esc(a.title ? recTitle(a.title) : K.label)}${a.in_progress ? ' <i class="live-pill">${HT("sh_live")}</i>' : ""}${photoPath(a.details) ? " 📷" : ""}</strong>${a.data?.possible_repeat ? `<small class="repeat-pill">${HT("sh_repeat")}</small>` : ""}${det ? `<small>${esc(detailsText(det))}</small>` : ""}${medSyncNote(unsyncedMedEntry(a))}</span>
     <span class="t-meta"><time>${fmtTime(a.occurred_at)}</time>${a.created_by ? `<small class="who tone-${roleTone(a.created_by)}" title="${esc(whoRole(a.created_by))}">${esc(whoTag(a.created_by))}</small>` : ""}</span><span class="t-edit" aria-hidden="true">${SVG.right}</span></button>`;
 }
 
@@ -2175,11 +2349,12 @@ window.pickDay = ms => { viewDate = startOfDay(new Date(ms)); closeSheet(); rout
 function ageAt(at) {
   if (!baby.date_of_birth) return "";
   const days = Math.max(0, Math.floor((startOfDay(new Date(at)) - new Date(baby.date_of_birth + "T00:00:00")) / 86400000));
-  if (isHi()) return ageWordsHi(days);
+  const months = calMonths(baby.date_of_birth, at instanceof Date ? at : new Date(at), days);
+  if (isHi()) return ageWordsHi(days, months);
   if (days < 14) return days + (days === 1 ? " day old" : " days old");
   if (days < 90) return Math.floor(days / 7) + " weeks old";
-  if (days < 730) return Math.floor(days / 30.44) + " months old";
-  return Math.floor(days / 365.25) + " years old";
+  if (months < 24) return months + " months old";
+  return Math.floor(months / 12) + " years old";
 }
 
 window.shiftDay = n => {
@@ -2620,7 +2795,7 @@ const minOf = a => a?.data?.duration_min ?? minutesFrom(a?.details);
 const LOG_TITLES = { feeding: "Log a feed", food: "Log a meal", diaper: "Log a diaper change", potty: "Log potty time", sleep: "Log a sleep", bath: "Log a bath", medicine: "Log a medicine", health: "Log a health check", growth: "Log a measurement", vaccine: "Log a vaccine", note: "Save a memory", activity: "Log an activity" };
 // Saved values (record titles, chip values, "Side: Left") stay English: totals, charts, reminders and the other parent's
 // phone read them. Only what is shown is translated: lv("Wet") reads "गीला" in Hindi. Custom names stay as typed.
-const LV_KEYS = Object.fromEntries(["Breastfeeding", "Bottle", "Formula", "Expressed milk", "Left", "Right", "Both", "Yes", "No", "Breakfast", "Lunch", "Dinner", "Snack", "Water / drink",
+const LV_KEYS = Object.fromEntries(["Breastfeeding", "Bottle", "Formula", "Expressed milk", "Left", "Right", "Both", "Yes", "No", "Cup", "Breakfast", "Lunch", "Dinner", "Snack", "Water / drink",
   "A taste", "A few spoons", "Half a bowl", "Full bowl", "Loved it", "Okay", "Refused", "None", "Rash", "Vomiting", "Diarrhoea", "Swelling", "Other",
   "Pee in potty", "Poop in potty", "Pee + poop in potty", "Tried, nothing", "Accident", "Wet", "Poop", "Wet + poop", "Yellow", "Mustard", "Green", "Brown", "Liquid", "Soft", "Formed", "Hard",
   "Nap", "Night sleep", "Full bath", "Sponge bath", "Wipe down", "Temperature", "Doctor check-up", "Symptom", "Weight", "Height", "Head circumference", "Milestone", "Photo memory", "First time",
@@ -2686,7 +2861,7 @@ function renderLogFields() {
   // Chip values stay English (they are what is saved and read back); labels and questions come from i18n/log.js.
   const D = ["5 min", "10 min", "15 min", "20 min", "30 min", "45 min", "60 min"].map(v => [v, lvDur(v)]), L = k => HT("log_" + k);
   const T = {
-    feeding: `${chips("feed-type", L("q_feed_type"), [["Breastfeeding", "🤱 " + L("c_breast")], ["Bottle", "🍼 " + lv("Bottle")], ["Formula", "🥛 " + lv("Formula")], ["Expressed milk", `${SVG_JAR} ${L("c_expressed")}`]], { tiles: true })}
+    feeding: `${chips("feed-type", L("q_feed_type"), [["Breastfeeding", "🤱 " + L("c_breast")], ["Bottle", "🍼 " + lv("Bottle")], ["Formula", "🥛 " + lv("Formula")], ["Expressed milk", `${SVG_JAR} ${L("c_expressed")}`], ...(gjLayout()?.cupChip ? [["Cup", "🥛 " + lv("Cup")]] : [])], { tiles: true })}
       ${chips("feed-side", L("q_side"), ["Left", "Right", "Both"].map(v => [v, lv(v)]), { optional: true })}
       <div class="field inline-field"><label>${L("f_amount")} <em>${HT("optional")}</em></label>
         <div class="stepper"><button type="button" class="step" onclick="stepMl(-10)" aria-label="${L("ml_less")}">−</button><label class="step-val"><input id="feed-ml" type="number" min="0" max="400" inputmode="numeric" placeholder="0" oninput="paintMl()"><span>ml</span></label><button type="button" class="step" onclick="stepMl(10)" aria-label="${L("ml_more")}">＋</button></div>
@@ -2695,7 +2870,7 @@ function renderLogFields() {
       ${chips("feed-burped", L("q_burped"), [["Yes", "😮‍💨 " + lv("Yes")], ["No", L("c_not_yet")]], { optional: true })}
       ${timerHint("feeding", L("timer_breast"))}`,
     // Clinical / nutrition guidance stays in English until a qualified review approves a translation (standard, rule 5).
-    food: `${ageMonths(new Date()) < 6 ? `<p class="notice small" lang="en">Check with your paediatrician before starting solid food.</p>` : ""}
+    food: `${gjMonths() < 6 ? `<p class="notice small" lang="en">Check with your paediatrician before starting solid food.</p>` : ""}
       ${chips("food-meal", L("q_meal"), [["Breakfast", "🌅 "], ["Lunch", "☀️ "], ["Dinner", "🌙 "], ["Snack", "🍎 "], ["Water / drink", "💧 "]].map(([v, i]) => [v, i + lv(v)]), { tiles: true })}
       <div class="field"><label for="food-items">${L("f_foods")} <em>${L("f_foods_hint")}</em></label><input id="food-items" placeholder="${L("ph_foods")}"><div class="chips food-recent" id="food-recent"></div></div>
       ${chips("food-amount", L("q_how_much"), ["A taste", "A few spoons", "Half a bowl", "Full bowl"].map(v => [v, lv(v)]), { optional: true })}
@@ -2705,7 +2880,7 @@ function renderLogFields() {
       <div class="field"><label for="food-water">${L("f_water_drunk")} <em>${HT("optional")}</em></label><input id="food-water" type="number" min="0" inputmode="numeric" placeholder="${L("ph_60")}"></div>`,
     potty: `${chips("potty-result", L("q_potty"), [["Pee in potty", "💧 " + L("c_pee")], ["Poop in potty", "💩 " + L("c_poop")], ["Pee + poop in potty", "💧💩 " + L("c_both")], ["Tried, nothing", "🙂 " + L("c_tried")], ["Accident", "😬 " + L("c_accident")]], { tiles: true })}
       ${chips("potty-prompt", L("q_who_asked"), [["Asked by themselves", "🙋 " + L("c_they_asked")], ["We reminded", "⏰ " + L("c_we_reminded")]], { optional: true })}
-      <p class="small muted" lang="en">Praise the try, not just the result. Accidents are normal while learning.</p>`,
+      `,
     diaper: `${chips("diaper-type", L("q_diaper"), [["Wet", "💧 " + lv("Wet")], ["Poop", "💩 " + lv("Poop")], ["Wet + poop", "💧💩 " + L("c_both")]], { tiles: true })}
       ${chips("diaper-colour", L("q_colour"), ["Yellow", "Mustard", "Green", "Brown", "Other"].map(v => [v, lv(v)]), { optional: true })}
       ${chips("diaper-consistency", L("q_consistency"), ["Liquid", "Soft", "Formed", "Hard"].map(v => [v, lv(v)]), { optional: true })}`,
@@ -3016,7 +3191,7 @@ async function renderTasks() {
     <span class="t-body tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${badge(t)}${who(t)}</span></span></div>`;
   // Medicine rows: the buttons RECORD a dose (Given / Skip); they never say the medicine was given by the app.
   const medRow = t => `<div class="list-row rt-med"><span class="t-icon tone-peach" aria-hidden="true">💊</span>
-    <span class="t-body"><span class="tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${who(t)}</span></span>
+    <span class="t-body"><span class="tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${who(t)}</span></span>${medSyncNote(doseWaiting(t.id))}
       <span class="row-actions"><button class="primary small-btn" onclick="doseTask('${t.id}','Given')" aria-label="${esc(HT("routine_t_given_aria", { med: t.title }))}">✓ ${HT("routine_t_given")}</button><button class="text-link" onclick="doseTask('${t.id}','Skipped')" aria-label="${esc(HT("routine_t_skip_aria", { med: t.title }))}">${HT("routine_t_skip")}</button></span></span></div>`;
   const doneRow = t => isMedicine(t) ? `<div class="list-row done"><span class="t-icon tone-peach" aria-hidden="true">💊</span><span class="t-body"><strong>${esc(t.title)}</strong><small>${doneLine(t)}</small></span></div>`
     : `<div class="list-row done"><button class="check on" onclick="toggleTask('${t.id}',false)" aria-label="${esc(HT("routine_t_mark_not_done"))}: ${esc(t.title)}">✓</button><span class="t-body"><strong>${esc(t.title)}</strong><small class="done-by">${doneLine(t)}</small></span></div>`;
@@ -3099,8 +3274,8 @@ const AGE_GROUPS = [
   { key: "0-3m", max: 3 }, { key: "3-6m", max: 6 }, { key: "6-12m", max: 12 }, { key: "1-2y", max: 24 }, { key: "2-3y", max: 36 }, { key: "3-5y", max: 61 }
 ].map(g => Object.defineProperty(g, "label", { get: () => HT("sh_age_" + g.key.replace("-", "_")), enumerable: true }));
 function ageGroup(at = new Date()) {
-  const months = baby?.date_of_birth ? (startOfDay(at) - new Date(baby.date_of_birth + "T00:00:00")) / (86400000 * 30.4375) : 0;
-  return AGE_GROUPS.find(g => months < g.max) || AGE_GROUPS[AGE_GROUPS.length - 1];
+  const key = window.GJ && baby?.date_of_birth ? GJ.ageGroupKey(GJ.age(baby.date_of_birth, at).months) : "0-3m";
+  return AGE_GROUPS.find(g => g.key === key) || AGE_GROUPS[0];
 }
 // Gentle, non-medical daily suggestions by age group. [key, title, hour due, groups]
 const AGE_TASKS = [
@@ -3128,7 +3303,8 @@ async function ensureAgeTasks() {
   if (!ensuredFor) try { ensuredFor = localStorage.getItem("bc.tasks.ensured") || ""; } catch {}
   if (ensuredFor === stamp) return false;
   const g = ageGroup(), hidden = new Set(baby.hidden_suggestions || []);
-  const rows = AGE_TASKS.filter(([k, , , groups]) => groups.includes(g.key) && !hidden.has(k)).map(([k, title, hour]) => {
+  const gc = gjCtx([]);
+  const rows = AGE_TASKS.filter(([k, , , groups]) => groups.includes(g.key) && !hidden.has(k) && (!gc || GJ.suggestionFits(k, gc))).map(([k, title, hour]) => {
     const due = startOfDay(new Date()); due.setHours(hour);
     return { family_id: familyId, baby_id: baby.id, title, due_at: due.toISOString(), source: "age_based", template_key: `${k}:${day}` };
   });
@@ -3192,6 +3368,11 @@ window.completeTask = id => window.toggleTask(id, true);
    the tables directly: if the server can't take it yet, it stays saved on this phone and is retried. */
 const doseWaiting = taskId => outboxRead().some(r => r.op === "dose" && r.task_id === taskId);
 const giveWaiting = medId => outboxRead().some(r => r.op === "give" && r.medication_id === medId);
+// A dose recorded on this phone without a connection is not the family's record yet, and not proof of anything: another
+// caregiver may already have recorded this dose. Every place that shows the dose says so until the server has it
+// (Today, Routine, Health, Helper, the day's timeline). Wording in i18n/health.js (med_sync_uncertain).
+const medSyncNote = waiting => waiting ? `<small class="med-sync" role="note">⏳ ${HT("med_sync_uncertain")}</small>` : "";
+const unsyncedMedEntry = a => a?.kind === "medicine" && outboxRead().some(r => !r.op && r.id === a.id);
 const whoDid = uid => !uid ? "" : uid === session.user.id ? "you" : parentName(uid);
 const missingFn = e => e && (e.code === "PGRST202" || e.code === "42883" || /could not find the function|function .* does not exist/i.test(e.message || ""));
 // Returns true when the request has left the outbox (done, already done, or answered); false to keep it waiting.
@@ -3651,7 +3832,7 @@ async function renderMeds(head) {
     const recent = last && Date.now() - new Date(last.occurred_at) < (m.repeat_hours || 1) * 3600000;
     return `<div class="med-course"><div class="mc-top"><span class="kind-badge ${m.kind}">${medKind(m.kind)}</span><button class="text-link" onclick="openCourse('${m.id}')">${HT("health_edit")}</button></div>
       <strong>${esc(m.name)}</strong><small>${[m.dose ? esc(m.dose) : "", m.repeat_hours ? hRepeat(m.repeat_hours) : HT("health_as_needed"), m.end_on ? HT("health_until", { date: dshort(m.end_on + "T12:00:00") }) : HT("health_ongoing")].filter(Boolean).join(" · ")}</small>
-      ${last ? `<small class="mc-given">✓ ${HT(g > 1 ? "health_dose_recorded_at_n" : "health_dose_recorded_at", { time: fmtTime(last.occurred_at), n: g })}</small>` : `<small>${HT("health_no_dose_today")}</small>`}${sk ? `<small>${HT("health_skipped_today", { n: sk })}</small>` : ""}${nextDose ? `<small>${HT("health_next_dose_at", { when: fmt(nextDose.due_at) })}</small>` : ""}
+      ${last ? `<small class="mc-given">✓ ${HT(g > 1 ? "health_dose_recorded_at_n" : "health_dose_recorded_at", { time: fmtTime(last.occurred_at), n: g })}</small>` : `<small>${HT("health_no_dose_today")}</small>`}${sk ? `<small>${HT("health_skipped_today", { n: sk })}</small>` : ""}${nextDose ? `<small>${HT("health_next_dose_at", { when: fmt(nextDose.due_at) })}</small>` : ""}${medSyncNote((nextDose && doseWaiting(nextDose.id)) || giveWaiting(m.id))}
       <div class="row-actions">${nextDose ? `<button class="primary small-btn" onclick="doseTask('${nextDose.id}','Given')">✓ ${HT("health_med_given")}</button><button class="text-link" onclick="doseTask('${nextDose.id}','Skipped')">${HT("health_med_skip")}</button>` : recent ? `<button class="text-link" onclick="giveNow('${m.id}')">${HT("health_record_another")}</button>` : `<button class="primary small-btn" onclick="giveNow('${m.id}')">✓ ${HT("health_given_now")}</button>`}
         <button class="text-link muted" onclick="stopCourse('${m.id}')">${HT("health_stop")}</button></div></div>`;
   };
@@ -4087,6 +4268,7 @@ async function refreshNotifications(generate = true) {
 function scheduleLocalReminders() { setTimeout(() => refreshNotifications(), 300); }
 async function startReminderEngine() {
   await Promise.all([loadRules(), loadMyPrefs()]);
+  flushCareQueue().then(() => Promise.all([loadCareProfile(), loadEver()])).then(() => { if (currentTab === "home" && document.querySelector("#app .since-grid")) refreshSoon(); });   // never over a setup or privacy step
   if (engineTimer) clearInterval(engineTimer);
   refreshNotifications(); engineTimer = setInterval(refreshNotifications, 60000);
   setTimeout(() => syncPush(), 2000);   // make sure the server still has this phone for lock-screen reminders
@@ -4183,27 +4365,61 @@ const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").mat
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 async function currentSubscription() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
 const sameKey = (a, b) => { if (!a || !b) return true; const x = new Uint8Array(a), y = new Uint8Array(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
-const saveSubscription = sub => { const j = sub.toJSON();
-  return supabaseClient.from("push_subscriptions").upsert({ user_id: session.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200) }, { onConflict: "endpoint" }); };
+/* Moving address (docs/kangaboo/ops/DOMAINS-AND-MIGRATION.md §3a): each subscription says which app address made it
+   (app_host) and which install (install_id: a random id kept per address on this phone; it identifies nothing and
+   can't be read from another address). The move banner opens the new address with #handoff=<old install id>; the
+   new address records it as replaces_install, the push function then stops sending to the old one, and the old
+   address unsubscribes itself the next time it opens. */
+const installId = () => { try { let v = localStorage.getItem("bc.install"); if (!/^[0-9a-f-]{36}$/.test(v || "")) { v = newId(); localStorage.setItem("bc.install", v); } return v; } catch { return null; } };
+{ const h = /^#handoff=([0-9a-f-]{36})$/.exec(location.hash); if (h) { try { localStorage.setItem("bc.replaces", h[1]); } catch { } history.replaceState(null, "", location.pathname + location.search); } }
+const pushFlag = () => `kb.push.${session?.user?.id || "x"}`;   // this person turned lock-screen reminders on, on this phone
+const saveSubscription = async sub => { const j = sub.toJSON();
+  const base = { user_id: session.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: navigator.userAgent.slice(0, 200) };
+  let rep = null; try { rep = localStorage.getItem("bc.replaces"); } catch { }
+  const res = await supabaseClient.from("push_subscriptions").upsert({ ...base, app_host: location.host || null, install_id: installId(), replaces_install: rep || null, updated_at: new Date().toISOString() }, { onConflict: "endpoint" });
+  // a server without the address columns yet: register the basic way
+  return res.error && /app_host|install_id|replaces_install|updated_at|column/i.test(res.error.message || "") ? supabaseClient.from("push_subscriptions").upsert(base, { onConflict: "endpoint" }) : res; };
+// This phone's registration still belongs to someone else's account (they didn't log out here, e.g. their sign-in
+// expired): row-level security refuses to hand it over. A fresh registration gets a new address; the old one is
+// refused by Apple/Google at the next send and the server deletes it, so the other account's reminders stop here.
+const takenByOther = e => e && (e.code === "42501" || /row-level security|permission denied/i.test(e.message || ""));
+async function freshSubscription(sub, key) {
+  try { await sub?.unsubscribe(); } catch { }
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+// The old address, after the same phone confirmed reminders on the new one: stop here so nothing arrives twice.
+async function retireIfReplaced(sub) {
+  const me = installId(); if (!me || !sub) return false;
+  const { data, error } = await supabaseClient.from("push_subscriptions").select("app_host,replaces_install").eq("replaces_install", me);
+  const by = !error && (data || []).find(r => r.app_host && r.app_host !== location.host);
+  if (!by) return false;
+  try { await supabaseClient.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } catch { }
+  try { localStorage.setItem("bc.pushMoved", by.app_host); localStorage.removeItem(pushFlag()); } catch { }
+  return true;
+}
 // Keeps this phone registered with the server. The phone can believe notifications are on while the server has
 // dropped it (Apple said the old registration expired) or the server's key changed: then nothing arrives.
 // Runs when the app opens and on the Notifications screen; re-registers quietly when needed.
 let pushSynced = false;
 async function syncPush(force = false) {
   if ((pushSynced && !force) || !pushCapable() || Notification.permission !== "granted" || isOffline()) return null;
-  let sub = await currentSubscription(); if (!sub) return null;
+  let sub = await currentSubscription(), wasOn = false; try { wasOn = localStorage.getItem(pushFlag()) === "1"; } catch { }
+  // Log out stops this person's lock-screen reminders on this phone; when the same person signs in again they come back.
+  if (!sub && !wasOn) return null;
   try {
+    if (sub && await retireIfReplaced(sub)) return null;
     const { data } = await supabaseClient.functions.invoke("push", { method: "GET" });
     const key = data?.publicKey ? b64ToBytes(data.publicKey) : null;
-    if (key && !sameKey(sub.options?.applicationServerKey, key)) {   // the server's key changed: register again with the new one
-      await sub.unsubscribe(); const reg = await navigator.serviceWorker.ready;
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-    }
-    const { error } = await saveSubscription(sub);
-    if (!error) pushSynced = true;
+    if (!sub) { if (!key) return null; sub = await freshSubscription(null, key); }
+    else if (key && !sameKey(sub.options?.applicationServerKey, key)) sub = await freshSubscription(sub, key);   // the server's key changed: register again with the new one
+    let { error } = await saveSubscription(sub);
+    if (takenByOther(error) && key) { sub = await freshSubscription(sub, key); ({ error } = await saveSubscription(sub)); }
+    if (!error) { pushSynced = true; try { localStorage.setItem(pushFlag(), "1"); } catch { } }
     return sub;
   } catch { return null; }
 }
+const pushMovedTo = () => { try { return localStorage.getItem("bc.pushMoved"); } catch { return null; } };
 let pushPaint = 0, pushTestHTML = "";   // the last test result survives the panel being redrawn
 async function paintPushStatus() {
   const st = document.getElementById("push-status"), act = document.getElementById("push-actions"); if (!st) return;
@@ -4216,11 +4432,13 @@ async function paintPushStatus() {
   if (token !== pushPaint || !document.getElementById("push-status")) return;   // a newer redraw took over
   if (sub && Notification.permission === "granted") {
     st.textContent = HT("notif_push_on");
-    act.innerHTML = `<button class="secondary small-btn" onclick="testPush()">${HT("notif_push_test")}</button><button class="text-link muted" onclick="disablePush()">${HT("notif_push_off_btn")}</button>`;
+    act.innerHTML = `<button class="secondary small-btn" onclick="testPush()">${HT("notif_push_test")}</button><button class="text-link muted" onclick="disablePush()">${HT("notif_push_off_btn")}</button>
+      <label class="check-row push-hide"><input type="checkbox" id="push-hide"${pushHidden() ? " checked" : ""} onchange="setPushHide(this.checked)"> <span>${HT("notif_hide_details")}<small class="muted">${HT("notif_hide_details_help")}</small></span></label>`;
     const q = myPrefs?.quiet_start && myPrefs?.quiet_end ? `<p class="small muted push-note">${HT("notif_push_quiet", { from: esc(myPrefs.quiet_start.slice(0, 5)), to: esc(myPrefs.quiet_end.slice(0, 5)) })}</p>` : "";
     act.insertAdjacentHTML("beforeend", q + `<div id="push-test" class="push-test" aria-live="polite">${pushTestHTML}</div>`);
   }
   else if (Notification.permission === "denied") { st.textContent = HT("notif_push_blocked"); act.innerHTML = ""; }
+  else if (pushMovedTo()) { st.textContent = HT("notif_push_moved", { host: pushMovedTo() }); act.innerHTML = `<button class="secondary small-btn" onclick="enablePush()">${HT("notif_push_turn_on")}</button>`; }
   else { st.textContent = HT("notif_push_pitch"); act.innerHTML = `<button class="primary small-btn" onclick="enablePush()">${HT("notif_push_turn_on")}</button>`; }
 }
 window.enablePush = async () => {
@@ -4232,9 +4450,10 @@ window.enablePush = async () => {
     let sub = await reg.pushManager.getSubscription();
     if (sub && !sameKey(sub.options?.applicationServerKey, b64ToBytes(data.publicKey))) { await sub.unsubscribe(); sub = null; }
     sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) });
-    const { error } = await saveSubscription(sub);
+    let { error } = await saveSubscription(sub);
+    if (takenByOther(error)) { sub = await freshSubscription(sub, b64ToBytes(data.publicKey)); ({ error } = await saveSubscription(sub)); }
     if (error) { toast(error.message); return; }
-    pushSynced = true;
+    pushSynced = true; try { localStorage.setItem(pushFlag(), "1"); localStorage.removeItem("bc.pushMoved"); } catch { }
     toast(HT("notif_push_enabled")); paintPushStatus();
   } catch (e) { toast(HT("notif_push_fail", { why: e.message || e })); }
 };
@@ -4268,7 +4487,18 @@ window.testPush = async () => {
 window.disablePush = async () => {
   const sub = await currentSubscription();
   if (sub) { await supabaseClient.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  try { localStorage.removeItem(pushFlag()); } catch { }
   toast(HT("notif_push_disabled")); paintPushStatus();
+};
+// Lock-screen privacy (per person, saved on the server so it applies to every phone): reminders show only "Kangabooh ·
+// You have a reminder" on the lock screen, without the child's name or the medicine. Off by default (unchanged
+// behaviour) until the legal review says otherwise; the in-app list always shows the details.
+const pushHidden = () => profiles[session?.user?.id]?.hide_push_details === true;
+window.setPushHide = async on => {
+  const { error } = await supabaseClient.from("profiles").update({ hide_push_details: !!on }).eq("user_id", session.user.id);
+  if (error) { toast(isNetworkError(error) ? NEEDS_NET : HT("notif_hide_needs_update")); paintPushStatus(); return; }
+  if (profiles[session.user.id]) profiles[session.user.id].hide_push_details = !!on; savePhoneCopy();
+  toast(HT(on ? "notif_hide_on" : "notif_hide_off"));
 };
 
 /* ---------- numbers from logs ---------- */
@@ -4367,7 +4597,7 @@ async function renderMilestones() {
   // Grouped by area, never by age: no "usual age" is claimed. Each area lists its skills in the order they often come.
   // For older children, much earlier skills that weren't ticked fold away ("Earlier skills"), so a toddler's list never
   // reads as a row of missed baby milestones. Nothing is claimed about ages; the fold opens with one tap.
-  const early = x => !msRows[x[2]] && x[0] <= age - 6;
+  const early = x => !msRows[x[2]] && x[0] <= (window.GJ ? GJ.earlierCutoff(age) : age - 6);
   const areas = MS_AREAS.filter(show).map(d => {
     const items = MILESTONES.filter(x => x[1] === d && open(x[0])); if (!items.length) return "";
     const done = items.filter(x => msRows[x[2]]).length;
@@ -5612,6 +5842,7 @@ function renderMore() {
       <label class="toggle-row helper-toggle"><span><strong>${HT("helper_view")}</strong><small>${HT("helper_view_help")}</small></span><input type="checkbox" ${helperOn() ? "checked" : ""} onchange="setHelperView(this.checked)"></label>
     </div>
     <section class="list menu">
+      ${window.GJ ? mrow("mint", "✨", esc(HT("gj_fit_title")), esc(HT("gj_fit_row_sub", { name: baby.name })), "openCareFit()") : ""}
       ${mrow("peach", "🔔", HT("more_notifications"), unread ? HT("more_unread", { n: unread }) : "", "go('notifications')")}
     </section>
     ${fold("schedule", HT("more_schedule"), `<p class="small muted">${HT(canManage() ? "more_schedule_intro" : "more_schedule_intro_viewer")}</p>
@@ -5758,9 +5989,11 @@ window.deleteMyAccount = async () => {
   let code = res?.data?.error || null; try { if (!code && res?.error?.context?.json) code = (await res.error.context.json())?.error || null; } catch { }
   if (code === "transfer_ownership_first") { toast(HT("more_t_owner_first"), 8000); return; }
   if (res?.error || !res?.data?.ok) { toast(HT("more_t_delete_failed")); return; }
-  forgetPhoneCopies(); clearJoin();
-  // Nothing of a deleted account stays on this phone (security audit P3): unsent entries, chosen child, reminders, helper view.
-  try { const me = session.user.id; Object.keys(localStorage).filter(k => k.startsWith("bc.") && (k.includes(me) || ["bc.toasted"].includes(k))).forEach(k => localStorage.removeItem(k)); } catch { }
+  clearJoin();
+  // Nothing of a deleted account stays on this phone (security audit P3): unsent entries, chosen child, reminders, helper
+  // view, lock-screen registration (the server row went with the account).
+  const me = session.user.id; await forgetPushOnLogout(); forgetAccountOnPhone(me);
+  try { localStorage.removeItem("kb.welcome." + me); localStorage.removeItem("kb.push." + me); } catch { }
   try { await supabaseClient.auth.signOut(); } catch { }
   resetWorkspace(); session = null; renderAuth(); toast(HT("more_t_deleted"));
 };
@@ -5781,10 +6014,16 @@ async function readAll(table, filter) {
     rows.push(...(data || [])); if (!data || data.length < 1000) return { data: rows };
   }
 }
+// Saves a JSON file to the phone (the export and the log-out copy of unsent entries).
+function downloadJSON(obj, name) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" })), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 window.runExport = async onlyKid => {
   toast(HT("more_t_preparing"));
   const kids = onlyKid ? familyKids.filter(k => k.id === onlyKid) : familyKids, ids = kids.map(k => k.id), me = session.user.id;
-  const perChild = ["activities", "growth_records", "tasks", "vaccinations", "medications", "illnesses", "appointments", "medical_profiles", "documents", "baby_milestones", "baby_foods", "baby_words", "albums", "reminder_rules", "care_notes", "dose_record_corrections", "medicine_duplicates_held", "activity_duplicates_held"];
+  const perChild = ["child_care_profiles", "activities", "growth_records", "tasks", "vaccinations", "medications", "illnesses", "appointments", "medical_profiles", "documents", "baby_milestones", "baby_foods", "baby_words", "albums", "reminder_rules", "care_notes", "dose_record_corrections", "medicine_duplicates_held", "activity_duplicates_held"];
   const out = { exported_at: new Date().toISOString(), scope: onlyKid ? "one child" : "all children you can see", children: kids, family: { id: familyId, members: members.map(m => ({ user_id: m.user_id, role: m.role, name: parentName(m.user_id) })) }, yours: {}, incomplete: [] };
   for (const t of perChild) { const r = await readAll(t, q => q.in("baby_id", ids)); if (r.error) out.incomplete.push({ table: t, reason: r.error.message }); else out[t] = r.data; }
   if (!onlyKid) { const r = await readAll("care_notes", q => q.eq("family_id", familyId).is("baby_id", null)); if (!r.error) out.care_notes = [...(out.care_notes || []), ...r.data]; }
@@ -5797,9 +6036,7 @@ window.runExport = async onlyKid => {
   for (const [k, t, f] of own) { const r = await readAll(t, f); if (r.error) out.incomplete.push({ table: t, reason: r.error.message }); else out.yours[k] = r.data; }
   out.yours.account = { email: session.user.email, privacy_consent: session.user.user_metadata?.privacy_consent_version || null, ai_consent: session.user.user_metadata?.ai_consent === true };
   out.files_note = "Photos and documents are listed by path in the records; the files themselves aren't inside this file. Open them in the app to save them.";
-  const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" })), a = document.createElement("a");
-  a.href = url; a.download = `${onlyKid ? (kids[0]?.name || "child").replace(/[^a-z0-9]+/gi, "-").toLowerCase() : "kangaboo-family"}-records-${localDate(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  downloadJSON(out, `${onlyKid ? (kids[0]?.name || "child").replace(/[^a-z0-9]+/gi, "-").toLowerCase() : "kangaboo-family"}-records-${localDate(new Date())}.json`);
   toast(out.incomplete.length ? HT(out.incomplete.length > 1 ? "more_t_export_parts" : "more_t_export_part", { n: out.incomplete.length, list: out.incomplete.map(x => x.table).join(", ") }) : HT("more_t_downloaded"), out.incomplete.length ? 8000 : undefined);
 };
 window.openHelp = () => openSheet(`<div class="sheet-head"><h2>${HT("more_help")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
@@ -5953,15 +6190,81 @@ window.shareInvite = async (role = "parent") => {
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast(HT("family_t_link_copied")); booMoment("invite"); }
   catch { toast(url); }
 };
-// Entries waiting to sync belong to this account: they stay on this phone, are never shown to another account, and send
-// the next time this account logs in here. Try to send them first; if some can't go, say so before logging out.
+/* ---------- Log out on a shared phone (owner decision 30 Nov 2026, mandate V3 WS4) ----------
+   Entries that haven't reached the server belong to this account, and log out must neither leave them readable by the
+   next person on this phone nor lose them without saying so. With anything unsent or under "Needs attention", log out
+   offers three choices: stay signed in and send them (the default), save a copy as a file and then sign out, or sign
+   out and delete them (said to be permanent, asked twice). An encrypted copy kept on the phone was considered and not
+   built: after sign-out there is no account secret left on the phone to derive a key from, and a key the phone keeps
+   for itself would be usable by the next person on the same phone (docs/kangaboo/security/shared-device.md). */
+function askLogoutChoice(n) {
+  const head = HT(n === 1 ? "more_lo_head_1" : "more_lo_head", { n });
+  return new Promise(resolve => {
+    document.getElementById("ask-confirm")?.remove();
+    const opener = document.activeElement !== document.body ? document.activeElement : null;
+    if (!kbConfirmBehind) { const bh = document.getElementById("sheet") || document.getElementById("app"); if (bh && !bh.hasAttribute("inert")) { bh.setAttribute("inert", ""); kbConfirmBehind = bh; } }
+    const wrap = document.createElement("div"); wrap.id = "ask-confirm"; wrap.className = "sheet-backdrop confirm-backdrop logout-choice";
+    const opt = (c, cls, t, s) => `<button type="button" class="${cls} lc-opt" data-choice="${c}"><span>${esc(HT(t))}</span><small>${esc(HT(s))}</small></button>`;
+    wrap.innerHTML = `<section class="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-label="${esc(head)}"><div class="sheet-grabber"></div>
+      <h2>${esc(head)}</h2><p>${esc(HT(n === 1 ? "more_lo_body_1" : "more_lo_body"))}</p>
+      <div class="confirm-actions lc-actions">${opt("stay", "primary", "more_lo_stay", "more_lo_stay_sub")}${opt("save", "secondary", "more_lo_save", "more_lo_save_sub")}${opt("remove", "danger-solid", "more_lo_remove", "more_lo_remove_sub")}</div></section>`;
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done("stay"); } };
+    const done = v => { wrap.remove(); document.removeEventListener("keydown", key, true);
+      if (kbConfirmBehind && !document.getElementById("ask-confirm")) { kbConfirmBehind.removeAttribute("inert"); kbConfirmBehind = null; }
+      kbRestoreFocus(opener); resolve(v); };
+    wrap.addEventListener("click", e => { if (e.target === wrap) return done("stay"); const b = e.target.closest("button[data-choice]"); if (b) done(b.dataset.choice); });
+    document.addEventListener("keydown", key, true);
+    document.body.append(wrap); wrap.querySelector('[data-choice="stay"]')?.focus();   // staying is the default
+  });
+}
+// The copy: exactly the entries that would otherwise be lost (unsent + "Needs attention"), readable and as sent.
+function saveUnsentCopy(unsent, attention) {
+  const kid = id => familyKids.find(k => k.id === id)?.name || baby?.name || "";
+  const line = (r, why) => ({ child: kid(r.baby_id || tasksById[r.task_id]?.baby_id), what: r.title || r.base?.title || r.kind || r.op || "",
+    details: r.details || r.note || "", when: r.occurred_at || null, change: r.op || "new entry", why_not_saved: why });
+  const out = { file: "Kangabooh entries that did not reach your family's records", exported_at: new Date().toISOString(), account: session?.user?.email || "",
+    important: "These entries are NOT in your family's records. To keep them there, add them again in the app. This file holds your child's care details: keep it private and delete it when you no longer need it.",
+    entries: [...unsent.map(r => line(r, "waiting to sync")), ...attention.map(it => line(it.row, it.why === "held" ? "held as a duplicate" : it.why === "missing" ? "the entry it changes was not found" : "refused by the server: " + (it.error || "")))],
+    raw: { unsent, needs_attention: attention } };
+  try { downloadJSON(out, `kangabooh-unsent-entries-${localDate(new Date())}.json`); return true; } catch { toast(HT("more_lo_save_failed"), 8000); return false; }
+}
+// Everything on this phone that belongs to one account or its family. Device settings stay (theme, night mode, language,
+// sounds, temperature unit, open sections, navigation, the animation tier, backend config); so do other accounts' unsent
+// entries (never deleted for someone who isn't here) and kb.welcome.<id> (only "the welcome was seen").
+function forgetAccountOnPhone(uid) {
+  forgetPhoneCopies();
+  const family = ["bc.toasted", "bc.tasks.ensured", "bc.join", "bc.install", "bc.replaces", "bc.pushMoved"];
+  try { Object.keys(localStorage).forEach(k => {
+    if (k.startsWith("kb.welcome.") || k.startsWith("kb.push.")) return;   // "seen the welcome", "had reminders on": no records
+    if (family.includes(k) || k.startsWith("bc.reminders.") || k.startsWith("bc.ideaFavs.") || (uid && k.includes(uid))) localStorage.removeItem(k);
+  }); } catch { }
+  try { sessionStorage.clear(); } catch { }
+}
+// Lock-screen notifications for this account stop on this phone at log out (the next person must not get them). Online,
+// the server's row goes too; offline, the phone's registration is dropped and the server removes its row at the next
+// send (410 Gone). Reminders come back by themselves when the same person signs in here again (kb.push.<id>).
+async function forgetPushOnLogout() {
+  if (!pushCapable() || Notification.permission !== "granted") return;
+  const sub = await Promise.race([currentSubscription(), new Promise(r => setTimeout(() => r(null), 1500))]); if (!sub) return;
+  if (!isOffline()) try { await supabaseClient.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } catch { }
+  try { await sub.unsubscribe(); } catch { }
+  pushSynced = false;
+}
 window.logout = async () => {
   closeSheet();
   if (outboxRead().length && !isOffline()) await flushOutbox();
-  const waiting = outboxRead().length + attnRead().length;
-  if (waiting && !await askConfirm(HT(waiting === 1 ? "more_q_logout_remove_1" : "more_q_logout_remove", { n: waiting }), { ok: HT("more_logout"), cancel: HT("more_stay_logged_in"), danger: true, safe: true })) return;
-  // confirmed: on a shared phone nothing of this account's unsent entries stays behind (audit P2); the warning said so
-  if (waiting) { try { localStorage.removeItem(OUTBOX_KEY()); localStorage.removeItem(ATTN_KEY()); } catch { } pendingIds.clear(); }
-  await supabaseClient.auth.signOut(); resetWorkspace(); renderAuth();
+  const unsent = outboxRead(), attention = attnRead(), waiting = unsent.length + attention.length;
+  if (waiting) {
+    const pick = await askLogoutChoice(waiting);
+    if (pick === "save") { if (!saveUnsentCopy(unsent, attention)) return; }
+    else if (pick === "remove") { if (!await askConfirm(HT(waiting === 1 ? "more_lo_sure_1" : "more_lo_sure", { n: waiting }), { ok: HT("more_lo_sure_ok"), cancel: HT("common_go_back"), danger: true, safe: true })) return; }
+    else { if (!isOffline()) flushOutbox(); if (attention.length) openAttention(); return; }
+  }
+  const uid = session?.user?.id;
+  await forgetPushOnLogout();
+  // Offline, the server can't be told: the session is still removed from this phone (scope "local").
+  try { const r = await supabaseClient.auth.signOut(); if (r?.error) await supabaseClient.auth.signOut({ scope: "local" }); } catch { try { await supabaseClient.auth.signOut({ scope: "local" }); } catch { } }
+  forgetAccountOnPhone(uid); pendingIds.clear(); resetWorkspace(); renderAuth();
+  if (waiting) toast(HT("more_lo_done"));
 };
 init();

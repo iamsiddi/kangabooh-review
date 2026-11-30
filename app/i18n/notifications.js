@@ -24,6 +24,11 @@ I18N.extend({ en: {
   notif_push_setup: "Lock-screen notifications are still being set up. Try again in a few minutes.", notif_push_denied: "Notifications weren't allowed.",
   notif_push_enabled: "Lock-screen notifications on 🔔", notif_push_fail: "Couldn't turn on notifications: {why}", notif_push_disabled: "Lock-screen notifications off for this phone.",
   notif_push_sending: "Sending…",
+  // lock-screen privacy (per person; default: details shown, as before)
+  notif_hide_details: "Hide details on the lock screen", notif_hide_details_help: "Reminders then show only “You have a reminder”, without your child's name or the medicine. Open the app to see the details. Applies to all your phones.",
+  notif_hide_on: "Lock-screen reminders will hide the details.", notif_hide_off: "Lock-screen reminders will show the details.",
+  notif_hide_needs_update: "This setting needs the latest server update. Nothing changed.",
+  notif_push_moved: "Reminders now come through {host} on this phone. Open the app there; turn them on here only if you use this address instead.",
 }, hi: {
   notif_fresh_n: "{n} नए रिमाइंडर", notif_title: "सूचनाएँ", notif_need_db: "रिमाइंडर के लिए डेटाबेस का नया अपडेट चाहिए, जो अभी लगा नहीं है।",
   notif_inbox: "इनबॉक्स", notif_mark_read: "सब पढ़ लिया", notif_empty: "अभी कोई रिमाइंडर नहीं। सब शांत है।", notif_snoozed_n: "बाद में ({n})",
@@ -45,4 +50,9 @@ I18N.extend({ en: {
   notif_push_setup: "लॉक-स्क्रीन सूचनाएँ अभी तैयार हो रही हैं। कुछ मिनट बाद फिर कोशिश करें।", notif_push_denied: "सूचनाओं की अनुमति नहीं मिली।",
   notif_push_enabled: "लॉक-स्क्रीन सूचनाएँ चालू 🔔", notif_push_fail: "सूचनाएँ चालू नहीं हो सकीं: {why}", notif_push_disabled: "इस फ़ोन पर लॉक-स्क्रीन सूचनाएँ बंद।",
   notif_push_sending: "भेज रहे हैं…",
+  // लॉक स्क्रीन पर निजता (नई, समीक्षा के लिए)
+  notif_hide_details: "लॉक स्क्रीन पर जानकारी छिपाएँ", notif_hide_details_help: "तब रिमाइंडर में सिर्फ़ “आपके लिए एक रिमाइंडर है” दिखेगा, बच्चे का नाम या दवा नहीं। जानकारी देखने के लिए ऐप खोलें। यह आपके सभी फ़ोन पर लागू होगा।",
+  notif_hide_on: "लॉक स्क्रीन के रिमाइंडर में जानकारी छिपी रहेगी।", notif_hide_off: "लॉक स्क्रीन के रिमाइंडर में जानकारी दिखेगी।",
+  notif_hide_needs_update: "इस सेटिंग के लिए सर्वर का नया अपडेट चाहिए। कुछ नहीं बदला।",
+  notif_push_moved: "इस फ़ोन पर रिमाइंडर अब {host} से आते हैं। ऐप वहीं खोलें; यहाँ सिर्फ़ तब चालू करें जब आप यही पता इस्तेमाल करते हों।",
 } });

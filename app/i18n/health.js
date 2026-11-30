@@ -157,6 +157,8 @@ I18N.extend({ en: {
   med_safety_q_early_slot: "The next dose is scheduled for {time}. Recording now marks that scheduled dose as given.",
   med_safety_q_anyway: "Record another dose anyway?", med_safety_q_now: "Record a dose now anyway?", med_safety_record_anyway: "Record anyway",
   med_safety_managers_only: "Only the owner or a parent can change or delete a medicine schedule. Record doses with Given or Skip.",
+  // a dose recorded offline is not the family's record yet (mandate V3 WS4)
+  med_sync_uncertain: "Saved on this phone, waiting to sync. Another caregiver may already have recorded this dose.",
 }, hi: {
   health_title: "सेहत", health_tab_overview: "एक नज़र में", health_tab_vaccines: "टीके", health_tab_meds: "दवाएँ", health_tab_visits: "डॉक्टर विज़िट",
   health_illness_history: "बीमारी का रिकॉर्ड", health_close: "बंद करें", health_edit: "बदलें", health_delete: "मिटाएँ", health_remove: "हटाएँ", health_confirm: "पक्का करें", health_ok: "ठीक है",
@@ -298,4 +300,5 @@ I18N.extend({ en: {
   med_safety_q_early_slot: "अगली खुराक {time} पर तय है। अभी एंट्री करने पर वही तय खुराक 'दी गई' रिकॉर्ड हो जाएगी।",
   med_safety_q_anyway: "फिर भी एक और खुराक की एंट्री करें?", med_safety_q_now: "फिर भी अभी खुराक की एंट्री करें?", med_safety_record_anyway: "फिर भी एंट्री करें",
   med_safety_managers_only: "दवा का शेड्यूल सिर्फ़ मालिक या माता-पिता बदल या हटा सकते हैं। खुराक की एंट्री 'दी गई' या 'छोड़ें' से करें।",
+  med_sync_uncertain: "इस फ़ोन पर सेव है, सिंक होना बाकी है। हो सकता है किसी और ने यह खुराक पहले ही दर्ज कर दी हो।",
 } });

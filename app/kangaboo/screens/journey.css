@@ -1,0 +1,49 @@
+/* Growing Journey V2: Today's gentle question card, "Make Kangabooh work for your family", the Quick log
+   "brought back any time" row and the growing-up timeline. Compact, warm, no full-screen interruption.
+   Tap targets 44 px; long English and Hindi labels wrap. */
+.gj-card { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0; padding: 14px 16px; border-radius: 22px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--kb-mint, #cfe9dc) 22%, var(--card, #fff)), var(--card, #fff) 70%);
+  border: 1px solid color-mix(in srgb, var(--kb-teal, #2f7f78) 14%, transparent); }
+.gj-card .gj-obj { flex: 0 0 44px; }
+.gj-card .gj-body { flex: 1; min-width: 0; }
+.gj-card h3 { margin: 0 0 4px; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.gj-card p { margin: 0 0 10px; }
+.gj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gj-actions .gj-act { min-height: 44px; padding: 8px 14px; border-radius: 14px; font-size: .92rem; flex: 1 1 auto; white-space: normal; }
+.gj-never { display: inline-block; min-height: 44px; margin-top: 4px; }
+body[data-mode="dark"] .gj-card { background: linear-gradient(135deg, rgba(128, 203, 180, .08), rgba(255, 255, 255, .02) 70%); border-color: rgba(128, 203, 180, .16); }
+
+.gj-fit { display: grid; gap: 14px; }
+.gj-sec { padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--kb-cream, #fbf3e6) 60%, var(--card, #fff)); }
+body[data-mode="dark"] .gj-sec { background: rgba(255, 255, 255, .04); }
+.gj-sec h3 { margin: 0 0 4px; font-size: 1rem; }
+.gj-sec .gj-q { margin: 10px 0 4px; font-weight: 600; font-size: .92rem; }
+.gj-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.gj-row:first-of-type { border-top: 0; }
+.gj-row-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.gj-row-name .kb-obj, .gj-dot { width: 32px; height: 32px; display: inline-grid; place-items: center; }
+.gj-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.gj-seg .chip, .gj-stages .chip, .qm-back { min-height: 44px; white-space: normal; text-align: center; }
+.gj-seg .chip[disabled], .gj-stages .chip[disabled] { opacity: .55; }
+.gj-stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.gj-daynight { margin: 8px 0 0; }
+.gj-out .gj-row strong { flex: 1; }
+.gj-fit .toggle-row { min-height: 44px; }
+
+.qm-out { margin-top: 10px; }
+.qm-out-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.gj-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid color-mix(in srgb, var(--kb-teal, #2f7f78) 25%, transparent); }
+.gj-timeline li { position: relative; display: grid; gap: 2px; padding: 8px 0 8px 12px; }
+.gj-timeline li::before { content: ""; position: absolute; left: -21px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--card, #fff); border: 2px solid var(--kb-teal, #2f7f78); }
+.gj-timeline li.gj-tl-chapter::before { background: var(--kb-teal, #2f7f78); }
+.gj-timeline time { font-size: .8rem; opacity: .75; }
+.gj-timeline span { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .gj-card, .gj-sec { transition: none; } }
+
+/* The chapter path has 8 steps now: it wraps on very narrow screens (200% text) instead of pushing the page sideways */
+.ls-v2 .ls-path { flex-wrap: wrap; max-width: 100%; }
+.ls-v2 .ls-eyebrow, .ls-v2 .ls-title { overflow-wrap: anywhere; }
+
+/* Quick log: a card without a partner spans the row (no gap beside it) */
+.qa-grid > .qa-card.qa-wide { grid-column: 1 / -1; }

@@ -84,6 +84,127 @@ I18N.extend({ en: {
   home_cs_day: "{n} दिन", home_cs_days: "{n} दिन", home_cs_weeks: "{n} हफ़्ते", home_cs_months: "{n} महीने", home_cs_years: "{n} साल",
 } });
 
+// ===== i18n/journey.js =====
+;/* Strings for the Growing Journey V2 (English and Hindi). Standard: docs/kangaboo/localization-standard.md
+ * Today's gentle questions, "Make Kangabooh work for your family", the Quick log "brought back any time" row, Helper Mode
+ * tiles for food and potty, and the growing-up timeline. Plain words, no system words ("lifecycle", "deprecated").
+ * Records, not care: nothing here says care happened or stopped; a question never concludes, it asks.
+ * No feeding, weaning, potty-readiness or sleep advice (SOURCE-REGISTER Q1–Q35): labels and questions only.
+ * Avoided on purpose: "accident", "regression", "failure", "wean", "stop" (Q22).
+ * ALL Hindi in this file is NEW (first draft, 1 Dec 2026) and needs the native review round. */
+I18N.extend({ en: {
+  home_qa_cup: "Cup", log_val_cup: "Cup",
+  gj_tile_potty: "Potty", gj_potty_today_n: "{n} today", gj_sleep_sub_bedtime: "Bedtime and wake-up", gj_dream_sub_bedtime: "Sounds & bedtime",
+  gj_only_parents: "Only a parent can change this child's care choices.",
+  // questions on Today (one at a time; parents only)
+  gj_dont_suggest: "Don't suggest this again",
+  gj_t_saved: "Saved for {name} ♡", gj_t_later: "Okay, not now.", gj_t_never: "We won't ask about this again.",
+  gj_t_moved_out: "{f} moved out of daily view. Bring it back any time.", gj_t_back: "{f} is back in Quick log.",
+  gj_s_feeding_methods_q: "How is {name} fed these days?", gj_s_feeding_methods_sub: "Quick log will show what you use. You can change it any time.",
+  gj_s_feeding_methods_breast: "Breastfeeding", gj_s_feeding_methods_bottle: "Bottle", gj_s_feeding_methods_both: "Both", gj_s_feeding_methods_later: "Not now",
+  gj_s_cup_check_q: "You've been logging a cup as well as a bottle.", gj_s_cup_check_sub: "Want both in Quick log? Nothing else changes.",
+  gj_s_cup_check_both: "Show both", gj_s_cup_check_cup: "Cup first", gj_s_cup_check_bottle: "Keep bottle only", gj_s_cup_check_later: "Not now",
+  gj_s_potty_start_q: "Potty is now in Quick log, beside Diaper.", gj_s_potty_start_sub: "Diapers stay exactly where they are. Tell us how it's going whenever you like.",
+  gj_s_potty_start_both: "Keep both", gj_s_potty_start_exploring: "Just exploring", gj_s_potty_start_later: "Not now",
+  gj_s_potty_progress_q: "Lots of potty entries lately. How are diapers these days?", gj_s_potty_progress_sub: "We only change Quick log when you say so.",
+  gj_s_potty_progress_night_only: "Only at night", gj_s_potty_progress_mostly_day: "Mostly potty by day", gj_s_potty_progress_both: "Keep both",
+  gj_s_breast_quiet_q: "Keep Breast in Quick log for {name}?", gj_s_breast_quiet_sub: "There haven't been breastfeeding entries for a few weeks. It stays unless you choose otherwise.",
+  gj_s_breast_quiet_keep: "Keep it here", gj_s_breast_quiet_move: "Move out of daily view",
+  gj_s_naps_check_q: "Does {name} still nap?", gj_s_naps_check_sub: "Recent sleep entries are all night sleep. Sleep stays in Quick log either way.",
+  gj_s_feed_estimates_q: "Would you like to keep feed time estimates for {name}?", gj_s_feed_estimates_sub: "Until you choose, Next up keeps showing them. Medicine and vaccine reminders aren't affected.",
+  gj_s_feed_estimates_keep: "Keep them", gj_s_feed_estimates_off: "Turn them off", gj_s_feed_estimates_later: "Not now",
+  gj_s_naps_check_still: "Still naps", gj_s_naps_check_no_naps: "No naps now", gj_s_naps_check_later: "Not now",
+  // Quick log sheet
+  gj_qm_out: "Brought back any time", gj_bring_back_f: "Bring {f} back to Quick log", gj_log_f: "Log {f}",
+  // settings
+  gj_fit_title: "Make Kangabooh work for your family", gj_fit_row_sub: "What {name}'s Quick log shows, feeding, diapers and potty, reminders",
+  gj_fit_sub: "For {name}. Shared with your family. Change anything, any time.",
+  gj_fit_viewer: "You can see {name}'s choices. A parent can change them.", gj_fit_caregiver: "These are the family's choices for {name}. A parent can change them.",
+  gj_sec_out: "Moved out of daily view", gj_sec_out_sub: "Their history is kept. Bring any of them back in one tap.", gj_bring_back: "Bring back",
+  gj_sec_lanes: "What's in Quick log", gj_sec_lanes_sub: "Quick log is the row on Today. Everything else is in the + button.",
+  gj_where_f: "Where {f} appears", gj_w_primary: "Quick log", gj_w_secondary: "+ button", gj_w_hidden: "Moved out",
+  gj_f_breast: "Breast", gj_f_bottle: "Bottle", gj_f_cup: "Cup", gj_f_food: "Food", gj_f_diaper: "Diaper", gj_f_potty: "Potty", gj_f_sleep: "Sleep", gj_f_activity: "Activity", gj_f_medicine: "Medicine",
+  gj_always_note: "Medicines, vaccines, doctor visits, health records, growth and memories are always there.",
+  gj_sec_feeding: "How {name} is fed",
+  gj_k_feeding_breast: "Breastfeeding", gj_o_feeding_breast_yes: "Yes", gj_o_feeding_breast_no: "No", gj_o_feeding_breast_past: "Not any more",
+  gj_k_breast_detail: "How to record breastfeeding", gj_o_breast_detail_sides: "With side and timer", gj_o_breast_detail_simple: "Just the time",
+  gj_k_feeding_bottle: "Bottle (breast milk or formula)", gj_o_feeding_bottle_yes: "Yes", gj_o_feeding_bottle_no: "No", gj_o_feeding_bottle_past: "Not any more",
+  gj_k_feeding_cup: "Drinks from", gj_o_feeding_cup_bottle: "Bottle", gj_o_feeding_cup_both: "Bottle and cup", gj_o_feeding_cup_cup: "Mostly cup",
+  gj_k_feeding_food: "Food (meals and snacks)", gj_o_feeding_food_yes: "Started", gj_o_feeding_food_no: "Not yet",
+  gj_sec_potty: "Diapers and potty", gj_sec_potty_sub: "Pick what fits today. You can change it back any time.",
+  gj_stage_not_started: "Diapers, no potty yet", gj_stage_exploring: "Exploring the potty", gj_stage_both: "Diapers and potty",
+  gj_stage_mostly_potty_day: "Mostly potty by day", gj_stage_night_only: "Diapers only at night", gj_stage_no_diapers: "No regular diapers", gj_stage_diaper_back: "Diapers again for now",
+  gj_daynight: "By day: {day} · At night: {night}", gj_use_yes: "diapers", gj_use_sometimes: "diapers sometimes", gj_use_no: "no diapers",
+  gj_sec_sleep: "Sleep", gj_k_sleep_naps: "Does {name} nap?", gj_o_sleep_naps_yes: "Yes", gj_o_sleep_naps_no: "No naps now",
+  gj_sec_reminders: "Optional reminders", gj_sec_reminders_sub: "Medicine, vaccine and appointment reminders are separate and always stay on.",
+  gj_r_feed_estimate: "Next feed estimate", gj_r_diaper_estimate: "Diaper check estimate", gj_r_in_use: "In use", gj_r_not_in_use: "Not in use",
+  gj_timeline_open: "{name}'s growing-up timeline",
+  // helper mode
+  gj_h_food: "Food", gj_h_potty: "Potty", gj_h_cup: "Cup", gj_h_what_food: "What was it?", gj_h_meal: "Meal", gj_h_snack: "Snack", gj_h_drink: "Drink",
+  gj_h_what_potty: "What happened?", gj_h_pee: "Pee in potty", gj_h_poop: "Poop in potty", gj_h_tried: "Tried", gj_h_not_in: "Not in the potty",
+  // timeline
+  gj_tl_title: "{name} growing up", gj_tl_sub: "From your entries and your family's own choices. Only your family sees this.",
+  gj_tl_note: "Firsts come from the first entry of each kind. Nothing here is a test or a deadline.",
+  gj_tl_born: "{name} was born", gj_tl_chapter: "Chapter {n}: {name}",
+  gj_tl_first_feed: "First feed recorded", gj_tl_first_food: "First food recorded", gj_tl_first_potty: "First potty entry", gj_tl_first_cup: "First cup recorded", gj_tl_first_word: "First word recorded: {word}",
+  gj_tl_feeding_food_yes: "Your family started food", gj_tl_feeding_cup_both: "A cup alongside the bottle", gj_tl_feeding_cup_cup: "Mostly a cup now",
+  gj_tl_potty_stage_exploring: "Started exploring the potty", gj_tl_potty_stage_both: "Diapers and potty together", gj_tl_potty_stage_mostly_potty_day: "Mostly potty by day",
+  gj_tl_potty_stage_night_only: "Diapers only at night", gj_tl_potty_stage_no_diapers: "No regular diapers", gj_tl_sleep_naps_no: "Days without naps",
+}, hi: {
+  home_qa_cup: "कप", log_val_cup: "कप",
+  gj_tile_potty: "पॉटी", gj_potty_today_n: "आज {n}", gj_sleep_sub_bedtime: "सोना और जागना", gj_dream_sub_bedtime: "आवाज़ें और सोने का समय",
+  gj_only_parents: "बच्चे की देखभाल से जुड़ी पसंद सिर्फ़ माता-पिता बदल सकते हैं।",
+  gj_dont_suggest: "यह दोबारा न पूछें",
+  gj_t_saved: "{name} के लिए सेव हो गया ♡", gj_t_later: "ठीक है, अभी नहीं।", gj_t_never: "हम इस बारे में दोबारा नहीं पूछेंगे।",
+  gj_t_moved_out: "{f} रोज़ की सूची से हटा दिया। कभी भी वापस लाएँ।", gj_t_back: "{f} फिर से Quick log में है।",
+  gj_s_feeding_methods_q: "आजकल {name} को दूध कैसे पिलाते हैं?", gj_s_feeding_methods_sub: "Quick log में वही दिखेगा जो आप इस्तेमाल करते हैं। कभी भी बदल सकते हैं।",
+  gj_s_feeding_methods_breast: "माँ का दूध", gj_s_feeding_methods_bottle: "बोतल", gj_s_feeding_methods_both: "दोनों", gj_s_feeding_methods_later: "अभी नहीं",
+  gj_s_cup_check_q: "आप बोतल के साथ कप की एंट्री भी कर रहे हैं।", gj_s_cup_check_sub: "क्या Quick log में दोनों दिखाएँ? और कुछ नहीं बदलेगा।",
+  gj_s_cup_check_both: "दोनों दिखाएँ", gj_s_cup_check_cup: "पहले कप", gj_s_cup_check_bottle: "सिर्फ़ बोतल", gj_s_cup_check_later: "अभी नहीं",
+  gj_s_potty_start_q: "पॉटी अब Quick log में है, डायपर के साथ।", gj_s_potty_start_sub: "डायपर अपनी जगह पर ही रहेगा। जब चाहें, बताइए कैसा चल रहा है।",
+  gj_s_potty_start_both: "दोनों रखें", gj_s_potty_start_exploring: "अभी बस शुरुआत है", gj_s_potty_start_later: "अभी नहीं",
+  gj_s_potty_progress_q: "हाल में पॉटी की कई एंट्री हैं। आजकल डायपर कब लगता है?", gj_s_potty_progress_sub: "Quick log तभी बदलेगा जब आप कहेंगे।",
+  gj_s_potty_progress_night_only: "सिर्फ़ रात में", gj_s_potty_progress_mostly_day: "दिन में ज़्यादातर पॉटी", gj_s_potty_progress_both: "दोनों रखें",
+  gj_s_breast_quiet_q: "क्या {name} के लिए 'माँ का दूध' Quick log में रखें?", gj_s_breast_quiet_sub: "कुछ हफ़्तों से माँ के दूध की कोई एंट्री नहीं है। जब तक आप न बदलें, यह यहीं रहेगा।",
+  gj_s_breast_quiet_keep: "यहीं रखें", gj_s_breast_quiet_move: "रोज़ की सूची से हटाएँ",
+  gj_s_naps_check_q: "क्या {name} अब भी दिन में सोता है?", gj_s_naps_check_q_f: "क्या {name} अब भी दिन में सोती है?", gj_s_naps_check_sub: "हाल की नींद की सारी एंट्री रात की हैं। नींद Quick log में रहेगी।",
+  gj_s_feed_estimates_q: "क्या {name} के लिए अगले दूध के समय का अंदाज़ा दिखाते रहें?", gj_s_feed_estimates_sub: "जब तक आप न चुनें, 'आगे क्या है' में यह दिखता रहेगा। दवा और टीके के रिमाइंडर पर कोई असर नहीं।",
+  gj_s_feed_estimates_keep: "हाँ, दिखाते रहें", gj_s_feed_estimates_off: "बंद करें", gj_s_feed_estimates_later: "अभी नहीं",
+  gj_s_naps_check_still: "हाँ, अब भी", gj_s_naps_check_no_naps: "अब दिन में नहीं", gj_s_naps_check_later: "अभी नहीं",
+  gj_qm_out: "कभी भी वापस लाएँ", gj_bring_back_f: "{f} को Quick log में वापस लाएँ", gj_log_f: "{f} की एंट्री करें",
+  gj_fit_title: "Kangabooh को अपने परिवार के हिसाब से बनाएँ", gj_fit_row_sub: "{name} के Quick log में क्या दिखे, दूध, डायपर और पॉटी, रिमाइंडर",
+  gj_fit_sub: "{name} के लिए। पूरा परिवार देखता है। कभी भी बदलें।",
+  gj_fit_viewer: "आप {name} की पसंद देख सकते हैं। इन्हें माता-पिता बदल सकते हैं।", gj_fit_caregiver: "ये {name} के लिए परिवार की पसंद हैं। इन्हें माता-पिता बदल सकते हैं।",
+  gj_sec_out: "रोज़ की सूची से हटाए गए", gj_sec_out_sub: "इनकी पुरानी एंट्री रहती हैं। एक टैप में वापस लाएँ।", gj_bring_back: "वापस लाएँ",
+  gj_sec_lanes: "Quick log में क्या है", gj_sec_lanes_sub: "Quick log, Today पर बटनों की पंक्ति है। बाकी सब + बटन में है।",
+  gj_where_f: "{f} कहाँ दिखे", gj_w_primary: "Quick log", gj_w_secondary: "+ बटन", gj_w_hidden: "हटाया गया",
+  gj_f_breast: "माँ का दूध", gj_f_bottle: "बोतल", gj_f_cup: "कप", gj_f_food: "खाना", gj_f_diaper: "डायपर", gj_f_potty: "पॉटी", gj_f_sleep: "नींद", gj_f_activity: "गतिविधि", gj_f_medicine: "दवा",
+  gj_always_note: "दवाएँ, टीके, डॉक्टर की विज़िट, सेहत के रिकॉर्ड, ग्रोथ और यादें हमेशा रहती हैं।",
+  gj_sec_feeding: "{name} को क्या खिलाते-पिलाते हैं",
+  gj_k_feeding_breast: "माँ का दूध", gj_o_feeding_breast_yes: "हाँ", gj_o_feeding_breast_no: "नहीं", gj_o_feeding_breast_past: "अब नहीं",
+  gj_k_breast_detail: "माँ के दूध की एंट्री कैसे करें", gj_o_breast_detail_sides: "साइड और टाइमर के साथ", gj_o_breast_detail_simple: "सिर्फ़ समय",
+  gj_k_feeding_bottle: "बोतल (माँ का दूध या फ़ॉर्मूला)", gj_o_feeding_bottle_yes: "हाँ", gj_o_feeding_bottle_no: "नहीं", gj_o_feeding_bottle_past: "अब नहीं",
+  gj_k_feeding_cup: "किससे पीते हैं", gj_o_feeding_cup_bottle: "बोतल", gj_o_feeding_cup_both: "बोतल और कप", gj_o_feeding_cup_cup: "ज़्यादातर कप",
+  gj_k_feeding_food: "खाना (मील और स्नैक)", gj_o_feeding_food_yes: "शुरू हो गया", gj_o_feeding_food_no: "अभी नहीं",
+  gj_sec_potty: "डायपर और पॉटी", gj_sec_potty_sub: "जो आज सही लगे, वह चुनें। कभी भी वापस बदल सकते हैं।",
+  gj_stage_not_started: "डायपर, पॉटी अभी नहीं", gj_stage_exploring: "पॉटी से जान-पहचान", gj_stage_both: "डायपर और पॉटी दोनों",
+  gj_stage_mostly_potty_day: "दिन में ज़्यादातर पॉटी", gj_stage_night_only: "डायपर सिर्फ़ रात में", gj_stage_no_diapers: "आमतौर पर डायपर नहीं", gj_stage_diaper_back: "अभी फिर से डायपर",
+  gj_daynight: "दिन में: {day} · रात में: {night}", gj_use_yes: "डायपर", gj_use_sometimes: "कभी-कभी डायपर", gj_use_no: "डायपर नहीं",
+  gj_sec_sleep: "नींद", gj_k_sleep_naps: "क्या {name} दिन में सोता है?", gj_k_sleep_naps_f: "क्या {name} दिन में सोती है?", gj_o_sleep_naps_yes: "हाँ", gj_o_sleep_naps_no: "अब दिन में नहीं",
+  gj_sec_reminders: "अपनी पसंद के रिमाइंडर", gj_sec_reminders_sub: "दवा, टीके और डॉक्टर की विज़िट के रिमाइंडर अलग हैं और हमेशा चालू रहते हैं।",
+  gj_r_feed_estimate: "अगले दूध का अंदाज़ा", gj_r_diaper_estimate: "डायपर देखने का अंदाज़ा", gj_r_in_use: "चालू", gj_r_not_in_use: "बंद",
+  gj_timeline_open: "{name} के बड़े होने की कहानी",
+  gj_h_food: "खाना", gj_h_potty: "पॉटी", gj_h_cup: "कप", gj_h_what_food: "क्या था?", gj_h_meal: "खाना", gj_h_snack: "स्नैक", gj_h_drink: "पीने को कुछ",
+  gj_h_what_potty: "क्या हुआ?", gj_h_pee: "पॉटी में सू-सू", gj_h_poop: "पॉटी में पॉटी", gj_h_tried: "कोशिश की", gj_h_not_in: "पॉटी में नहीं",
+  gj_tl_title: "{name} बड़े हो रहे हैं", gj_tl_sub: "आपकी एंट्री और परिवार की अपनी पसंद से। इसे सिर्फ़ आपका परिवार देखता है।",
+  gj_tl_note: "हर तरह की पहली एंट्री से 'पहली बार' बनता है। यहाँ कुछ भी परीक्षा या समय-सीमा नहीं है।",
+  gj_tl_born: "{name} का जन्म", gj_tl_chapter: "अध्याय {n}: {name}",
+  gj_tl_first_feed: "दूध की पहली एंट्री", gj_tl_first_food: "खाने की पहली एंट्री", gj_tl_first_potty: "पॉटी की पहली एंट्री", gj_tl_first_cup: "कप की पहली एंट्री", gj_tl_first_word: "पहला शब्द रिकॉर्ड हुआ: {word}",
+  gj_tl_feeding_food_yes: "परिवार ने खाना शुरू किया", gj_tl_feeding_cup_both: "बोतल के साथ कप", gj_tl_feeding_cup_cup: "अब ज़्यादातर कप",
+  gj_tl_potty_stage_exploring: "पॉटी से जान-पहचान शुरू", gj_tl_potty_stage_both: "डायपर और पॉटी साथ-साथ", gj_tl_potty_stage_mostly_potty_day: "दिन में ज़्यादातर पॉटी",
+  gj_tl_potty_stage_night_only: "डायपर सिर्फ़ रात में", gj_tl_potty_stage_no_diapers: "आमतौर पर डायपर नहीं", gj_tl_sleep_naps_no: "दिन में बिना झपकी के",
+} });
+
 // ===== i18n/routine.js =====
 ;/* Strings for the routine screen (English and Hindi). Standard: docs/kangaboo/localization-standard.md
  * Routine = the day's log, Tasks and History. Every count describes RECORDS ("logged", "entries"), never care itself:
@@ -106,7 +227,7 @@ I18N.extend({ en: {
   routine_h_avg_note: "Averages use the {n} days with entries. Tap a day to open its log.", routine_h_avg_note_one: "Averages use the {n} day with entries. Tap a day to open its log.",
   routine_th_day: "Day", routine_th_feeds: "Feeds", routine_th_bottle: "Bottle", routine_th_breast: "Breast", routine_th_lr: "L / R", routine_th_total: "Total", routine_th_wet: "Wet", routine_th_poop: "Poop",
   routine_th_colours: "Colours", routine_th_naps: "Naps", routine_th_night: "Night", routine_th_meals: "Meals", routine_th_foods: "Foods", routine_th_water: "Water", routine_th_in_potty: "In potty",
-  routine_th_tries: "Tries", routine_th_accidents: "Accidents", routine_th_doses: "Doses", routine_th_activities: "Activities",
+  routine_th_tries: "Tries", routine_th_accidents: "Not in potty", routine_th_doses: "Doses", routine_th_activities: "Activities",
   routine_s_feeds_day: "feeds / day", routine_s_bottle_day: "bottle milk / day", routine_s_between: "between feeds", routine_s_burped: "burped",
   routine_s_diapers_day: "diapers / day", routine_s_wet_day: "wet / day", routine_s_poop_day: "poop / day", routine_s_total: "total",
   routine_s_sleep_day: "sleep / day", routine_s_naps_day: "naps / day", routine_s_night_day: "night / day", routine_s_naps_count: "naps (count)",
@@ -161,7 +282,7 @@ I18N.extend({ en: {
   routine_h_avg_note: "औसत उन {n} दिनों से है जिनमें एंट्री हैं। किसी दिन की एंट्री देखने के लिए उस पर दबाएँ।", routine_h_avg_note_one: "औसत उस {n} दिन से है जिसमें एंट्री हैं। किसी दिन की एंट्री देखने के लिए उस पर दबाएँ।",
   routine_th_day: "दिन", routine_th_feeds: "दूध", routine_th_bottle: "बोतल", routine_th_breast: "माँ का दूध", routine_th_lr: "बा / दा", routine_th_total: "कुल", routine_th_wet: "गीले", routine_th_poop: "पॉटी",
   routine_th_colours: "रंग", routine_th_naps: "झपकी", routine_th_night: "रात", routine_th_meals: "खाना", routine_th_foods: "क्या खाया", routine_th_water: "पानी", routine_th_in_potty: "पॉटी में",
-  routine_th_tries: "कोशिश", routine_th_accidents: "चूक", routine_th_doses: "खुराक", routine_th_activities: "गतिविधियाँ",
+  routine_th_tries: "कोशिश", routine_th_accidents: "पॉटी में नहीं", routine_th_doses: "खुराक", routine_th_activities: "गतिविधियाँ",
   routine_s_feeds_day: "दूध की एंट्री / दिन", routine_s_bottle_day: "बोतल का दूध / दिन", routine_s_between: "दो दूध के बीच", routine_s_burped: "डकार",
   routine_s_diapers_day: "डायपर / दिन", routine_s_wet_day: "गीले / दिन", routine_s_poop_day: "पॉटी / दिन", routine_s_total: "कुल",
   routine_s_sleep_day: "नींद / दिन", routine_s_naps_day: "झपकी / दिन", routine_s_night_day: "रात की नींद / दिन", routine_s_naps_count: "झपकी (गिनती)",
@@ -228,6 +349,11 @@ I18N.extend({ en: {
   notif_push_setup: "Lock-screen notifications are still being set up. Try again in a few minutes.", notif_push_denied: "Notifications weren't allowed.",
   notif_push_enabled: "Lock-screen notifications on 🔔", notif_push_fail: "Couldn't turn on notifications: {why}", notif_push_disabled: "Lock-screen notifications off for this phone.",
   notif_push_sending: "Sending…",
+  // lock-screen privacy (per person; default: details shown, as before)
+  notif_hide_details: "Hide details on the lock screen", notif_hide_details_help: "Reminders then show only “You have a reminder”, without your child's name or the medicine. Open the app to see the details. Applies to all your phones.",
+  notif_hide_on: "Lock-screen reminders will hide the details.", notif_hide_off: "Lock-screen reminders will show the details.",
+  notif_hide_needs_update: "This setting needs the latest server update. Nothing changed.",
+  notif_push_moved: "Reminders now come through {host} on this phone. Open the app there; turn them on here only if you use this address instead.",
 }, hi: {
   notif_fresh_n: "{n} नए रिमाइंडर", notif_title: "सूचनाएँ", notif_need_db: "रिमाइंडर के लिए डेटाबेस का नया अपडेट चाहिए, जो अभी लगा नहीं है।",
   notif_inbox: "इनबॉक्स", notif_mark_read: "सब पढ़ लिया", notif_empty: "अभी कोई रिमाइंडर नहीं। सब शांत है।", notif_snoozed_n: "बाद में ({n})",
@@ -249,6 +375,11 @@ I18N.extend({ en: {
   notif_push_setup: "लॉक-स्क्रीन सूचनाएँ अभी तैयार हो रही हैं। कुछ मिनट बाद फिर कोशिश करें।", notif_push_denied: "सूचनाओं की अनुमति नहीं मिली।",
   notif_push_enabled: "लॉक-स्क्रीन सूचनाएँ चालू 🔔", notif_push_fail: "सूचनाएँ चालू नहीं हो सकीं: {why}", notif_push_disabled: "इस फ़ोन पर लॉक-स्क्रीन सूचनाएँ बंद।",
   notif_push_sending: "भेज रहे हैं…",
+  // लॉक स्क्रीन पर निजता (नई, समीक्षा के लिए)
+  notif_hide_details: "लॉक स्क्रीन पर जानकारी छिपाएँ", notif_hide_details_help: "तब रिमाइंडर में सिर्फ़ “आपके लिए एक रिमाइंडर है” दिखेगा, बच्चे का नाम या दवा नहीं। जानकारी देखने के लिए ऐप खोलें। यह आपके सभी फ़ोन पर लागू होगा।",
+  notif_hide_on: "लॉक स्क्रीन के रिमाइंडर में जानकारी छिपी रहेगी।", notif_hide_off: "लॉक स्क्रीन के रिमाइंडर में जानकारी दिखेगी।",
+  notif_hide_needs_update: "इस सेटिंग के लिए सर्वर का नया अपडेट चाहिए। कुछ नहीं बदला।",
+  notif_push_moved: "इस फ़ोन पर रिमाइंडर अब {host} से आते हैं। ऐप वहीं खोलें; यहाँ सिर्फ़ तब चालू करें जब आप यही पता इस्तेमाल करते हों।",
 } });
 
 // ===== i18n/assistant.js =====
@@ -678,6 +809,8 @@ I18N.extend({ en: {
   med_safety_q_early_slot: "The next dose is scheduled for {time}. Recording now marks that scheduled dose as given.",
   med_safety_q_anyway: "Record another dose anyway?", med_safety_q_now: "Record a dose now anyway?", med_safety_record_anyway: "Record anyway",
   med_safety_managers_only: "Only the owner or a parent can change or delete a medicine schedule. Record doses with Given or Skip.",
+  // a dose recorded offline is not the family's record yet (mandate V3 WS4)
+  med_sync_uncertain: "Saved on this phone, waiting to sync. Another caregiver may already have recorded this dose.",
 }, hi: {
   health_title: "सेहत", health_tab_overview: "एक नज़र में", health_tab_vaccines: "टीके", health_tab_meds: "दवाएँ", health_tab_visits: "डॉक्टर विज़िट",
   health_illness_history: "बीमारी का रिकॉर्ड", health_close: "बंद करें", health_edit: "बदलें", health_delete: "मिटाएँ", health_remove: "हटाएँ", health_confirm: "पक्का करें", health_ok: "ठीक है",
@@ -819,6 +952,7 @@ I18N.extend({ en: {
   med_safety_q_early_slot: "अगली खुराक {time} पर तय है। अभी एंट्री करने पर वही तय खुराक 'दी गई' रिकॉर्ड हो जाएगी।",
   med_safety_q_anyway: "फिर भी एक और खुराक की एंट्री करें?", med_safety_q_now: "फिर भी अभी खुराक की एंट्री करें?", med_safety_record_anyway: "फिर भी एंट्री करें",
   med_safety_managers_only: "दवा का शेड्यूल सिर्फ़ मालिक या माता-पिता बदल या हटा सकते हैं। खुराक की एंट्री 'दी गई' या 'छोड़ें' से करें।",
+  med_sync_uncertain: "इस फ़ोन पर सेव है, सिंक होना बाकी है। हो सकता है किसी और ने यह खुराक पहले ही दर्ज कर दी हो।",
 } });
 
 // ===== i18n/family.js =====
@@ -984,9 +1118,16 @@ I18N.extend({ en: {
   more_help_urgent_t: "Urgent worries:", more_help_urgent: "this app can't give medical advice. For a baby under 3 months with a temperature of 38°C or more, trouble breathing, or fewer wet diapers than usual, call your doctor or emergency services.",
   // schedule saves, log out
   more_t_no_changes: "No changes to save.", more_t_saved_from: "Saved: changes from {date} ✓", more_t_schedule_saved: "Schedule saved for both of you ✓",
-  more_q_logout_remove_1: "{n} entry hasn't synced yet.\n\nIf you log out now, it is removed from this phone and won't reach your records. Nobody else who logs in on this phone will see it. To keep it, stay logged in until you're back online.\n\nLog out anyway?",
-  more_q_logout_remove: "{n} entries haven't synced yet.\n\nIf you log out now, they are removed from this phone and won't reach your records. Nobody else who logs in on this phone will see them. To keep them, stay logged in until you're back online.\n\nLog out anyway?",
-  more_stay_logged_in: "Stay logged in",
+  // log out with entries that haven't reached the family's records (shared-device decision, 30 Nov 2026)
+  more_lo_head_1: "1 entry hasn't reached your family's records", more_lo_head: "{n} entries haven't reached your family's records",
+  more_lo_body_1: "It is saved only on this phone. When you log out it can't stay here, because the next person who uses this phone could read it.",
+  more_lo_body: "They are saved only on this phone. When you log out they can't stay here, because the next person who uses this phone could read them.",
+  more_lo_stay: "Stay logged in and send them", more_lo_stay_sub: "Recommended. They send by themselves when you're online. Entries under 'Needs attention' wait for you to send them again.",
+  more_lo_save: "Save a copy, then log out", more_lo_save_sub: "Downloads a file of these entries to this phone, then removes them from the app. They still won't be in your family's records: add them again from the file. Keep the file private.",
+  more_lo_remove: "Log out and delete them", more_lo_remove_sub: "They are deleted for good and never reach your family's records. This can't be undone.",
+  more_lo_sure_1: "Delete 1 entry for good?\n\nIt never reaches your family's records and can't be brought back.", more_lo_sure: "Delete {n} entries for good?\n\nThey never reach your family's records and can't be brought back.",
+  more_lo_sure_ok: "Delete and log out", more_lo_save_failed: "Couldn't save the file, so nothing was removed. You're still logged in.",
+  more_lo_done: "Logged out. Nothing of your account is left in the app on this phone.",
 }, hi: {
   more_title: "और", more_g_profile: "बच्चे की प्रोफ़ाइल", more_g_prefs: "पसंद", more_g_reports: "रिपोर्ट", more_g_other: "बाकी", more_h: "घंटे",
   more_notifications: "सूचनाएँ", more_unread: "{n} बिना पढ़ी",
@@ -1036,9 +1177,16 @@ I18N.extend({ en: {
   more_help_data_t: "आपका डेटा और निजता:", more_help_data: "इसे और › निजता और डेटा में देखें, डाउनलोड करें या मिटाएँ।",
   more_help_urgent_t: "ज़रूरी चिंता:", more_help_urgent: "यह ऐप मेडिकल सलाह नहीं दे सकता। 3 महीने से छोटे बच्चे का तापमान 38°C या ज़्यादा हो, साँस लेने में दिक़्क़त हो, या रोज़ से कम गीले डायपर हों, तो अपने डॉक्टर या इमरजेंसी सेवा को फ़ोन करें।",
   more_t_no_changes: "सेव करने के लिए कोई बदलाव नहीं।", more_t_saved_from: "सेव हो गया: {date} से बदलाव ✓", more_t_schedule_saved: "आप दोनों के लिए शेड्यूल सेव हो गया ✓",
-  more_q_logout_remove_1: "{n} एंट्री अभी सिंक नहीं हुई है।\n\nअभी लॉग आउट करने पर यह इस फ़ोन से हट जाएगी और आपके रिकॉर्ड में नहीं पहुँचेगी। इस फ़ोन पर लॉग इन करने वाला कोई और इसे नहीं देखेगा। इसे रखने के लिए इंटरनेट आने तक लॉग इन रहें।\n\nफिर भी लॉग आउट करें?",
-  more_q_logout_remove: "{n} एंट्री अभी सिंक नहीं हुई हैं।\n\nअभी लॉग आउट करने पर ये इस फ़ोन से हट जाएँगी और आपके रिकॉर्ड में नहीं पहुँचेंगी। इस फ़ोन पर लॉग इन करने वाला कोई और इन्हें नहीं देखेगा। इन्हें रखने के लिए इंटरनेट आने तक लॉग इन रहें।\n\nफिर भी लॉग आउट करें?",
-  more_stay_logged_in: "लॉग इन रहें",
+  // लॉग आउट, जब कुछ एंट्री परिवार के रिकॉर्ड तक नहीं पहुँचीं (नई, समीक्षा के लिए)
+  more_lo_head_1: "1 एंट्री आपके परिवार के रिकॉर्ड तक नहीं पहुँची है", more_lo_head: "{n} एंट्री आपके परिवार के रिकॉर्ड तक नहीं पहुँची हैं",
+  more_lo_body_1: "यह सिर्फ़ इस फ़ोन पर सेव है। लॉग आउट करने पर यह यहाँ नहीं रह सकती, क्योंकि इस फ़ोन को अगली बार इस्तेमाल करने वाला इसे पढ़ सकता है।",
+  more_lo_body: "ये सिर्फ़ इस फ़ोन पर सेव हैं। लॉग आउट करने पर ये यहाँ नहीं रह सकतीं, क्योंकि इस फ़ोन को अगली बार इस्तेमाल करने वाला इन्हें पढ़ सकता है।",
+  more_lo_stay: "लॉग इन रहें और इन्हें भेजें", more_lo_stay_sub: "यही बेहतर है। इंटरनेट मिलते ही ये अपने-आप चली जाएँगी। 'ध्यान दें' वाली एंट्री आपके दोबारा भेजने का इंतज़ार करेंगी।",
+  more_lo_save: "कॉपी सेव करें, फिर लॉग आउट करें", more_lo_save_sub: "इन एंट्री की एक फ़ाइल इस फ़ोन पर डाउनलोड होगी, फिर ये ऐप से हट जाएँगी। ये तब भी परिवार के रिकॉर्ड में नहीं होंगी: फ़ाइल देखकर इन्हें फिर से दर्ज करें। फ़ाइल को निजी रखें।",
+  more_lo_remove: "लॉग आउट करें और इन्हें मिटाएँ", more_lo_remove_sub: "ये हमेशा के लिए मिट जाएँगी और परिवार के रिकॉर्ड तक कभी नहीं पहुँचेंगी। यह वापस नहीं हो सकता।",
+  more_lo_sure_1: "1 एंट्री हमेशा के लिए मिटाएँ?\n\nयह परिवार के रिकॉर्ड तक कभी नहीं पहुँचेगी और वापस नहीं लाई जा सकती।", more_lo_sure: "{n} एंट्री हमेशा के लिए मिटाएँ?\n\nये परिवार के रिकॉर्ड तक कभी नहीं पहुँचेंगी और वापस नहीं लाई जा सकतीं।",
+  more_lo_sure_ok: "मिटाएँ और लॉग आउट करें", more_lo_save_failed: "फ़ाइल सेव नहीं हो पाई, इसलिए कुछ नहीं हटाया गया। आप अभी भी लॉग इन हैं।",
+  more_lo_done: "लॉग आउट हो गया। इस फ़ोन पर ऐप में आपके अकाउंट का कुछ नहीं बचा है।",
 } });
 
 // ===== i18n/forms.js =====
@@ -1126,7 +1274,7 @@ I18N.extend({ en: {
   log_ph_growth: "e.g. 3.4", log_ph_vax: "e.g. BCG", log_ph_memory: "e.g. First smile, rolled over", log_ph_activity: "e.g. Swimming, Library rhyme time",
   log_ml_less: "10 ml less", log_ml_more: "10 ml more", log_timer_breast: "Or start a live breastfeeding timer", log_timer_sleep: "Or start a live sleep timer now",
   // chip labels that differ from the saved value
-  log_c_breast: "Breast", log_c_expressed: "Expressed", log_c_not_yet: "Not yet", log_c_pee: "Pee", log_c_poop: "Poop", log_c_both: "Both", log_c_tried: "Tried", log_c_accident: "Accident",
+  log_c_breast: "Breast", log_c_expressed: "Expressed", log_c_not_yet: "Not yet", log_c_pee: "Pee", log_c_poop: "Poop", log_c_both: "Both", log_c_tried: "Tried", log_c_accident: "Not in the potty",
   log_c_they_asked: "They asked", log_c_we_reminded: "We reminded", log_c_night: "Night", log_c_sponge: "Sponge", log_c_med_given: "Given", log_c_skipped: "Skipped", log_c_as_needed: "As needed",
   log_c_checkup: "Check-up", log_c_head: "Head", log_c_photo: "Photo", log_c_vax_given: "Given", log_c_scheduled: "Scheduled", log_c_pending: "Pending",
   log_c_armpit: "Armpit", log_c_ear: "Ear", log_c_forehead: "Forehead", log_c_mouth: "Mouth", log_c_rectal: "Bottom (rectal)", log_c_not_sure: "Not sure",
@@ -1136,7 +1284,7 @@ I18N.extend({ en: {
   log_val_yes: "Yes", log_val_no: "No", log_val_breakfast: "Breakfast", log_val_lunch: "Lunch", log_val_dinner: "Dinner", log_val_snack: "Snack", log_val_water_drink: "Water / drink",
   log_val_a_taste: "A taste", log_val_a_few_spoons: "A few spoons", log_val_half_a_bowl: "Half a bowl", log_val_full_bowl: "Full bowl", log_val_loved_it: "Loved it", log_val_okay: "Okay", log_val_refused: "Refused",
   log_val_none: "None", log_val_rash: "Rash", log_val_vomiting: "Vomiting", log_val_diarrhoea: "Diarrhoea", log_val_swelling: "Swelling", log_val_other: "Other",
-  log_val_pee_in_potty: "Pee in potty", log_val_poop_in_potty: "Poop in potty", log_val_pee_poop_in_potty: "Pee + poop in potty", log_val_tried_nothing: "Tried, nothing", log_val_accident: "Accident",
+  log_val_pee_in_potty: "Pee in potty", log_val_poop_in_potty: "Poop in potty", log_val_pee_poop_in_potty: "Pee + poop in potty", log_val_tried_nothing: "Tried, nothing", log_val_accident: "Not in the potty",
   log_val_wet: "Wet", log_val_poop: "Poop", log_val_wet_poop: "Wet + poop", log_val_yellow: "Yellow", log_val_mustard: "Mustard", log_val_green: "Green", log_val_brown: "Brown",
   log_val_liquid: "Liquid", log_val_soft: "Soft", log_val_formed: "Formed", log_val_hard: "Hard", log_val_nap: "Nap", log_val_night_sleep: "Night sleep",
   log_val_full_bath: "Full bath", log_val_sponge_bath: "Sponge bath", log_val_wipe_down: "Wipe down", log_val_temperature: "Temperature", log_val_doctor_check_up: "Doctor check-up", log_val_symptom: "Symptom",

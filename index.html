@@ -10,24 +10,28 @@
   @font-face { font-family: "Bricolage Grotesque"; src: url("app/fonts/bricolage-grotesque/bricolage-grotesque-latin-var.woff2?v=f1") format("woff2"); font-weight: 600 800; font-display: swap; }
   :root {
     --bg: #FBF8F2; --card: #FFFFFF; --ink: #0B3536; --ink-2: #3B5C5C; --muted: #4E6B6A; --line: #E6DED0; --soft: #F3EEE4;
-    --teal: #12615F; --teal-2: #1C7C76; --mint: #DDF3EC; --peach: #FBE2D2; --butter: #FBEFC9; --frame: #1F2A2A;
+    --teal: #12615F; --teal-2: #1C7C76; --mint: #DDF3EC; --peach: #FBE2D2; --butter: #FBEFC9; --frame: #1F2A2A; --warn-ink: #5A3A0A;
     --ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
   }
-  @media (prefers-color-scheme: dark) { :root { --bg: #121A1A; --card: #1A2424; --ink: #EAF4F1; --ink-2: #BFD3CF; --muted: #9DB5B1; --line: #2C3A3A; --soft: #1F2B2B; --teal: #7FD1C3; --teal-2: #9ADCCF; --mint: #1E3833; --peach: #3A2A22; --butter: #3A3220; --frame: #050909; } }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121A1A; --card: #1A2424; --ink: #EAF4F1; --ink-2: #BFD3CF; --muted: #9DB5B1; --line: #2C3A3A; --soft: #1F2B2B; --teal: #7FD1C3; --teal-2: #9ADCCF; --mint: #1E3833; --peach: #3A2A22; --butter: #3A3220; --frame: #050909; --warn-ink: #F5DDB0; } }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); }
   a { color: var(--teal); }
-  header.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header.top { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
   header.top img { height: 30px; width: auto; }
   header.top h1 { font: 700 1.15rem/1.2 var(--display); margin: 0; letter-spacing: -.01em; }
   header.top .safe { color: var(--muted); font-size: .85rem; flex: 1 1 260px; }
-  nav.tabs { display: flex; gap: 4px; background: var(--soft); padding: 4px; border-radius: 999px; }
-  nav.tabs button { font: 600 .9rem var(--ui); border: 0; background: transparent; color: var(--ink-2); padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+  nav.tabs { display: flex; gap: 4px; background: var(--soft); padding: 4px; border-radius: 999px; overflow-x: auto; max-width: 100%; }
+  nav.tabs button { font: 600 .9rem var(--ui); border: 0; background: transparent; color: var(--ink-2); padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
   nav.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  .wrap { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 24px; padding: 20px; max-width: 1280px; margin: 0 auto; }
-  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; padding: 16px; } }
+  .sim { margin: 12px auto 0; max-width: 1280px; padding: 0 20px; }
+  .sim p { margin: 0; background: var(--butter); color: var(--warn-ink); border-radius: 14px; padding: 9px 14px; font-size: .86rem; }
+  .wrap { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 24px; padding: 16px 20px 20px; max-width: 1280px; margin: 0 auto; }
+  .wrap.wide { max-width: 1680px; grid-template-columns: minmax(300px, 400px) 1fr; }
+  @media (max-width: 860px) { .wrap, .wrap.wide { grid-template-columns: 1fr; padding: 12px 16px; } .sim { padding: 0 16px; } }
   aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+  .card h3 { font: 700 .95rem/1.3 var(--ui); margin: 0 0 8px; }
   .ctl { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px 12px; }
   .ctl > span { color: var(--muted); font-size: .85rem; }
   .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--soft); padding: 3px; border-radius: 12px; }
@@ -45,17 +49,51 @@
   .now h3 { font: 700 1.2rem/1.25 var(--display); margin: 0; }
   .now p { margin: 0; color: var(--ink-2); flex-basis: 100%; }
   .now .links { display: flex; gap: 14px; font-weight: 600; font-size: .9rem; }
-  .now button.link { font: inherit; border: 0; background: none; color: var(--teal); cursor: pointer; padding: 0; }
+  .now button.link, button.link { font: inherit; border: 0; background: none; color: var(--teal); cursor: pointer; padding: 0; font-weight: 600; }
   .phone { --w: 390px; --h: 844px; --s: 1; width: calc((var(--w) + 24px) * var(--s)); height: calc((var(--h) + 24px) * var(--s)); }
   .phone .bezel { width: calc(var(--w) + 24px); height: calc(var(--h) + 24px); padding: 12px; border-radius: 54px; background: var(--frame); box-shadow: 0 18px 50px rgba(11,53,54,.18), inset 0 0 0 2px rgba(255,255,255,.06); transform: scale(var(--s)); transform-origin: 0 0; }
   .phone iframe { width: var(--w); height: var(--h); border: 0; border-radius: 42px; background: #fff; display: block; }
   .phone.desk { --w: 1200px; --h: 760px; }
   .phone.desk .bezel { border-radius: 16px; padding: 8px; }
   .phone.desk iframe { border-radius: 10px; }
+  /* phones: the app itself fills the width, no frame (it is the full-screen app) */
+  @media (max-width: 600px) {
+    .stage { position: static; }
+    .phone:not(.desk) { width: 100% !important; height: auto !important; }
+    .phone:not(.desk) .bezel { transform: none; width: 100%; height: calc(100svh - 150px); min-height: 520px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    .phone:not(.desk) iframe { width: 100%; height: 100%; border-radius: 16px; border: 1px solid var(--line); }
+  }
   .note { color: var(--muted); font-size: .85rem; margin: 0; }
   .pages { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .hidden { display: none !important; }
   footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 0 16px 24px; }
+  /* ---- Growing Journey playground ---- */
+  .age-row { display: flex; align-items: center; gap: 10px; }
+  .age-row input[type=range] { flex: 1; accent-color: var(--teal); }
+  .age-out { font: 700 1.05rem/1.2 var(--display); }
+  .age-out small { display: block; font: 500 .82rem/1.3 var(--ui); color: var(--muted); margin-top: 2px; }
+  .pv { display: inline-block; font: 700 .7rem/1 var(--ui); letter-spacing: .05em; text-transform: uppercase; background: var(--butter); color: var(--warn-ink); border-radius: 99px; padding: 3px 7px; vertical-align: middle; margin-left: 6px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .steps button, .chipb { font: 600 .8rem var(--ui); border: 1px solid var(--line); background: var(--card); color: var(--ink-2); padding: 5px 10px; border-radius: 99px; cursor: pointer; }
+  .steps button[aria-pressed="true"], .chipb[aria-pressed="true"] { background: var(--mint); border-color: var(--teal); color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .dec { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: .86rem; }
+  .dec label { color: var(--ink-2); }
+  .dec select { font: 500 .84rem var(--ui); padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 190px; }
+  .dec .since { grid-column: 1 / -1; margin: -4px 0 2px; color: var(--muted); font-size: .76rem; }
+  .jstage { align-items: stretch; position: static; }
+  .jhead { width: 100%; }
+  .jhead h3 { font: 700 1.2rem/1.25 var(--display); margin: 0; }
+  .jhead p { margin: 4px 0 0; color: var(--ink-2); }
+  .jhead .decided { margin-top: 6px; font-size: .84rem; color: var(--muted); }
+  .kidrow { width: 100%; }
+  .kidrow h4 { margin: 10px 2px 6px; font: 700 .95rem var(--ui); }
+  .panes { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pw, 230px), 1fr)); gap: 16px 14px; width: 100%; }
+  .pane { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pane .pl { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; font-size: .82rem; font-weight: 650; }
+  .pane .pl a { font-weight: 600; font-size: .78rem; white-space: nowrap; }
+  .pane .phone .bezel { border-radius: 40px; }
+  @media (max-width: 860px) { .stage { position: static; order: -1; } .to-list { display: inline !important; } }
 </style>
 <header class="top">
   <img src="app/kangaboo/logo.webp?v=k2" alt="Kangabooh" width="488" height="153">
@@ -63,11 +101,15 @@
   <span class="safe">Synthetic families only. Nothing here connects to a real database, and changes vanish when a page reloads.</span>
   <nav class="tabs" role="tablist" aria-label="What to review">
     <button role="tab" data-tab="app" aria-selected="true">App</button>
+    <button role="tab" data-tab="journey" aria-selected="false">Growing Journey</button>
     <button role="tab" data-tab="website" aria-selected="false">Website</button>
     <button role="tab" data-tab="boo" aria-selected="false">Boo</button>
   </nav>
 </header>
-<div class="wrap">
+<div class="sim" id="sim"><p><strong>Everything here is simulated.</strong> The real app runs against a fake database that lives in this browser tab, with invented families.
+  There is no sync between phones, no push notifications, no installable app (PWA) and no real sign-in or permission checks by a server: those are tested
+  separately on staging. Nothing here connects to production.</p></div>
+<div class="wrap" id="wrap">
   <aside>
     <section class="card ctl" id="controls" aria-label="Settings for the app preview">
       <span>Language</span><div class="seg" data-key="lang"><button data-v="en">English</button><button data-v="hi" lang="hi">हिंदी</button></div>
@@ -75,6 +117,33 @@
       <span>Living Embrace</span><div class="seg" data-key="emb"><button data-v="">Still (as in app)</button><button data-v="motion">Motion preview</button></div>
     </section>
     <div id="pane-app"></div>
+    <div id="pane-journey" class="hidden">
+      <section class="card" aria-label="The child">
+        <h3>Child's age</h3>
+        <div class="age-row"><input type="range" id="j-age" min="0" max="40" step="1" aria-label="Child's age"><span class="age-out" id="j-age-out"></span></div>
+        <p class="note" id="j-dob"></p>
+        <div class="steps" id="j-steps"></div>
+      </section>
+      <section class="card" aria-label="Family profile">
+        <h3>How this family does things</h3>
+        <div class="chips" id="j-profiles"></div>
+        <p class="note" id="j-profile-note" style="margin-top:6px"></p>
+      </section>
+      <section class="card" aria-label="Parent decisions">
+        <h3>Parent decisions <small class="note">(the child's care profile)</small></h3>
+        <p class="note" style="margin-bottom:8px">What the family has told the app. Change one to see the screens follow; "Not answered" means the family hasn't said.</p>
+        <div class="dec" id="j-dec"></div>
+      </section>
+      <section class="card ctl" aria-label="More settings">
+        <span>Children</span><div class="seg" data-jkey="kids"><button data-v="one">One</button><button data-v="twins">Twins</button><button data-v="sibling">+ baby sibling</button></div>
+        <span>Clock</span><div class="seg" data-jkey="clock"><button data-v="day">2:30 pm</button><button data-v="night">11:20 pm</button></div>
+      </section>
+      <section class="card" aria-label="Screens">
+        <h3>Screens side by side</h3>
+        <div class="chips" id="j-panes"></div>
+      </section>
+      <div id="j-presets"></div>
+    </div>
     <div id="pane-website" class="hidden">
       <div class="card"><p class="note">The public website, page by page. Its "Open the app" buttons open the review copy here (new account), never the live app.</p></div>
       <div class="seg" data-key="dev" style="margin-top:12px"><button data-v="phone">Phone width</button><button data-v="desk">Desktop width</button></div>
@@ -82,28 +151,43 @@
     </div>
     <div id="pane-boo" class="hidden"><div class="list" id="boo-pages"></div></div>
   </aside>
-  <main class="stage">
+  <main class="stage" id="stage-one">
     <div class="now">
       <h3 id="now-title">…</h3>
-      <span class="links"><a id="now-open" href="#" target="_blank" rel="noopener">Open full size ↗</a><button class="link" id="now-reload" type="button">Start again</button></span>
+      <span class="links"><a id="now-open" href="#" target="_blank" rel="noopener">Open full size ↗</a><button class="link" id="now-reload" type="button">Start again</button><button class="link to-list" type="button" style="display:none">All scenarios ↓</button></span>
       <p id="now-try"></p>
     </div>
     <div class="phone" id="phone"><div class="bezel"><iframe id="frame" title="Preview"></iframe></div></div>
   </main>
+  <main class="stage jstage hidden" id="stage-journey">
+    <div class="jhead"><h3 id="j-title">…</h3><p id="j-try"></p><p class="decided" id="j-decided"></p>
+      <p class="links" style="margin:6px 0 0;display:flex;gap:14px"><button class="link" id="j-reload" type="button">Start again</button><button class="link" id="j-copy" type="button">Copy link to this set-up</button><button class="link to-list" type="button" style="display:none">Controls and presets ↓</button></p></div>
+    <div id="j-grid" style="width:100%"></div>
+  </main>
 </div>
-<footer>Runs on this computer only (127.0.0.1). The app is the real one from <code>public/</code>; only its database is a fake. <code>noindex</code>.</footer>
+<footer>Runs on this computer only (127.0.0.1) or as a private, unlisted review copy. The app is the real one from <code>public/</code>; only its database is a fake. <code>noindex</code>.</footer>
 <script>
 (async function () {
-  const data = await (await fetch("scenarios.json")).json(), S = data.scenarios;
+  const data = await (await fetch("scenarios.json")).json(), S = data.scenarios, JC = data.journey;
   const PAGE_NAMES = { "index.html": "Home", "features.html": "Features", "families.html": "Families & twins", "growing-journey.html": "Growing journey", "boo.html": "Meet Boo",
     "why.html": "Why Kangabooh", "about.html": "About", "screens.html": "Screens tour", "trust.html": "Trust centre", "help.html": "Help & FAQ", "try.html": "Open Kangabooh",
     "baby-age-calculator.html": "Baby age calculator", "corrected-age-calculator.html": "Corrected age calculator", "privacy.html": "Privacy (draft)", "terms.html": "Terms (draft)" };
-  const st = { tab: "app", s: "infant", lang: "en", mode: "light", emb: "", dev: "phone", page: "index.html", boo: 0 };
+  const TABS = ["app", "journey", "website", "boo"];
+  const st = { tab: "app", s: "infant", lang: "en", mode: "light", emb: "", dev: "phone", page: "index.html", boo: 0, jp: "journey-24m", j: "" };
   try { Object.assign(st, JSON.parse(localStorage.getItem("rv.hub") || "{}")); } catch (e) {}
-  new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in st) st[k] = v; });
-  { const n = location.hash.slice(1); if (/^[a-z0-9-]+$/.test(n)) { if (["app", "website", "boo"].includes(n)) st.tab = n; else if (n in S) { st.tab = "app"; st.s = n; } } }
-  addEventListener("hashchange", () => { if (/^#[a-z0-9-]+$/.test(location.hash)) location.reload(); });   // a shared #name opened in a tab that is already open
-  if (!S[st.s]) st.s = "infant";
+  // ---- links: a plain #name opens a tab, a scenario or a Growing Journey preset (#journey, #infant, #journey-24m,
+  // #twins-different); the long form #tab=…&s=… is what the hub writes as you click around
+  function route() {
+    const h = location.hash.slice(1);
+    if (/^[a-z0-9-]+$/.test(h)) {
+      if (TABS.includes(h)) st.tab = h;
+      else if (S[h] && S[h].jtab) { st.tab = "journey"; st.jp = h; st.j = ""; }
+      else if (S[h]) { st.tab = "app"; st.s = h; }
+    } else new URLSearchParams(h).forEach((v, k) => { if (k in st) st[k] = v; });
+    if (!S[st.s] || S[st.s].jtab && !S[st.s].app) st.s = "infant";
+    if (!S[st.jp] || !S[st.jp].jtab) st.jp = "journey-24m";
+  }
+  route();
   const $ = id => document.getElementById(id), frame = $("frame"), phone = $("phone");
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const appUrl = id => `app/index.html?s=${id}&lang=${st.lang}&mode=${st.mode}&fresh=1${st.emb ? "&embrace=" + st.emb : ""}`;
@@ -117,8 +201,9 @@
     ...data.lab.map(l => ({ label: l.label + " (design lab)", sub: "Living Boo review page", href: () => l.href, phone: false }))
   ];
 
-  // ---- the App pane: scenarios by group
-  const groups = {}; Object.entries(S).forEach(([id, sc]) => (groups[sc.group] = groups[sc.group] || []).push([id, sc]));
+  // ---- the App pane: scenarios by group (the Growing Journey presets live in their own tab; the same child at
+  // 0, 6, 12, 24 and 36 months is listed in both)
+  const groups = {}; Object.entries(S).forEach(([id, sc]) => { if (!sc.jtab || sc.app) (groups[sc.group] = groups[sc.group] || []).push([id, sc]); });
   $("pane-app").innerHTML = Object.entries(groups).map(([g, items]) => `<h2 class="grp">${esc(g)}</h2><div class="list">${items.map(([id, sc]) =>
     `<button class="item" data-s="${id}"><strong>${esc(sc.label)}</strong><small>${esc(sc.try)}</small></button>`).join("")}</div>`).join("");
   $("site-pages").innerHTML = data.website.sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : (PAGE_NAMES[a] || a).localeCompare(PAGE_NAMES[b] || b)))
@@ -126,42 +211,142 @@
   $("boo-pages").innerHTML = BOO.map((b, i) => `<button class="item" data-boo="${i}"><strong>${esc(b.label)}</strong><small>${esc(b.sub)}</small></button>`).join("")
     + (data.lab.length ? "" : `<p class="note" style="margin:8px 4px">The design-lab Boo pages appear here when the <code>design-lab/</code> folder is present in this checkout.</p>`);
 
+  /* ---------------- Growing Journey playground ----------------
+     One child (or twins / a baby sibling) at a calendar age. The family profile gives the decisions the family made, month
+     by month; each can be changed here. Every pane is the real app (its own fake database, the same family) opened on a
+     different screen, so the same child is seen everywhere at once. */
+  const AGE_AT = i => i <= 36 ? i : [42, 48, 54, 60][i - 37], IDX_OF = m => m <= 36 ? m : 36 + [42, 48, 54, 60].indexOf(m) + 1;
+  const ageWords = (m, d) => m === 0 ? `${d || 10} days` : m < 24 ? `${m} month${m === 1 ? "" : "s"}` : m % 12 ? `${Math.floor(m / 12)} years ${m % 12} months` : `${m / 12} years`;
+  const PRETTY = { "feeding.breast": "Breastfeeding", "feeding.bottle": "Bottle (breast milk or formula)", "feeding.cup": "Drinks from", "feeding.food": "Food (meals and snacks)",
+    "potty.stage": "Diapers and potty", "sleep.naps": "Naps", "reminder.feed_estimate": "Feed time estimates", "reminder.diaper_estimate": "Diaper check estimates" };
+  const VAL = { "feeding.breast": { yes: "Yes", no: "No", past: "Not any more (moved out)" }, "feeding.bottle": { yes: "Yes", no: "No", past: "Not any more (moved out)" },
+    "feeding.cup": { bottle: "Bottle", both: "Bottle and cup", cup: "Mostly cup" }, "feeding.food": { yes: "Started", no: "Not yet" },
+    "potty.stage": { not_started: "Diapers, no potty yet", exploring: "Exploring the potty", both: "Diapers and potty", mostly_potty_day: "Mostly potty by day", night_only: "Diapers only at night", no_diapers: "No regular diapers", diaper_back: "Diapers again for now" },
+    "sleep.naps": { yes: "Still naps", no: "No regular naps" }, "reminder.feed_estimate": { on: "Keep them", off: "Turned off" }, "reminder.diaper_estimate": { on: "On", off: "Off" } };
+  const DEFAULT_PANES = ["today", "quicklog", "routine", "nextup", "inbox", "helper", "carefit"], MULTI_PANES = ["today", "quicklog", "helper", "carefit"];
+  let J = null;   // the playground: { m, d, profile, over: {key: value | null}, kids, clock, panes, name, gender } or null while a preset is shown as is
+  try { if (st.j) J = JSON.parse(st.j); } catch (e) { J = null; }
+  const resolve = (profile, m, over) => {
+    const out = {};
+    for (const [frm, dec] of JC.profiles[profile].rows) if (frm <= m) for (const [k, v] of Object.entries(dec)) out[k] = { v, sinceM: frm };
+    for (const [k, v] of Object.entries(over || {})) { if (v === null) delete out[k]; else out[k] = { v, sinceM: Math.max(0, m - 0.5) }; }
+    return out;
+  };
+  const mkKid = (name, gender, m, profile, over, d) => { const p = JC.profiles[profile], k = { name, gender, m, d: d || 0, profile, dec: resolve(profile, m, over) };
+    ["milk", "gest", "nightFeed"].forEach(x => { if (x in p) k[x] = p[x]; }); return k; };
+  // the playground as a journey (what the app pages receive in ?j=)
+  function journey() {
+    if (!J) return JSON.parse(JSON.stringify(S[st.jp].journey));
+    const kids = [mkKid(J.name || "Aarav", J.gender || "boy", J.m, J.profile, J.over, J.m === 0 ? 10 : 0)];
+    if (J.kids === "twins") { const twin = J.m < 12 ? "formula" : "bottle_and_cup"; kids.push(mkKid("Anaya", "girl", J.m, twin, J.m >= 18 ? { "potty.stage": "exploring" } : {}, J.m === 0 ? 10 : 0)); }
+    if (J.kids === "sibling") kids.push(mkKid("Meera", "girl", 2, "breast_excl", {}, 0));
+    return { kids, pane: "today", clock: J.clock || "day" };
+  }
+  function fromPreset() {   // the controls start from the chosen preset
+    const P = S[st.jp].journey, k = P.kids[0];
+    return { m: k.m, profile: k.profile, over: {}, kids: P.kids.length === 1 ? "one" : P.kids[1].m === k.m ? "twins" : "sibling", clock: P.clock || "day", panes: (J && J.panes) || (P.kids.length > 1 ? MULTI_PANES : DEFAULT_PANES).slice(), name: k.name, gender: k.gender };
+  }
+  const ctl = () => J || fromPreset();
+  const jUrl = (pane, child) => `app/index.html?s=journey&lang=${st.lang}&mode=${st.mode === "night" ? "light" : st.mode}&fresh=1&pane=${pane}${child ? "&child=" + child : ""}&j=${encodeURIComponent(JSON.stringify(journey()))}`;
+  // presets list
+  const jgroups = {}; Object.entries(S).forEach(([id, sc]) => { if (sc.jtab) (jgroups[sc.group] = jgroups[sc.group] || []).push([id, sc]); });
+  $("j-presets").innerHTML = Object.entries(jgroups).map(([g, items]) => `<h2 class="grp">${esc(g)}</h2><div class="list">${items.map(([id, sc]) =>
+    `<button class="item" data-jp="${id}"><strong>${esc(sc.label)}</strong><small>${esc(sc.try)}</small></button>`).join("")}</div>`).join("");
+  $("j-steps").innerHTML = [[0, "Newborn"], [6, "6 m"], [12, "1 y"], [24, "2 y"], [36, "3 y"], [48, "4 y · preview"], [60, "5 y · preview"]].map(([m, l]) => `<button type="button" data-jm="${m}">${l}</button>`).join("");
+  $("j-profiles").innerHTML = Object.entries(JC.profiles).map(([id, p]) => `<button type="button" class="chipb" data-jprof="${id}">${esc(p.label)}</button>`).join("");
+  $("j-panes").innerHTML = JC.panes.map(([id, l]) => `<button type="button" class="chipb" data-jpane="${id}">${esc(l)}</button>`).join("");
+
+  function paintJourney(load) {
+    const c = ctl(), jr = journey(), k0 = jr.kids[0], m = k0.m, preview = m > 36;
+    $("j-age").value = IDX_OF(m);
+    $("j-age-out").innerHTML = `${esc(ageWords(m, k0.d))}${preview ? '<span class="pv">preview</span>' : ""}<small>${preview ? "Chapter 9 is architecture only: nothing new switches on after 36 months." : "Calendar age: the app works it out from the birth date."}</small>`;
+    const dob = (() => { const n = new Date(); n.setHours(12); const t = new Date(n.getFullYear(), n.getMonth() - m, 1, 12); t.setDate(Math.min(n.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); t.setDate(t.getDate() - (k0.d || 0)); return t; })();
+    $("j-dob").textContent = `${k0.name} is born on ${dob.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} (birth date set from the age).`;
+    document.querySelectorAll("[data-jm]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.jm === m));
+    document.querySelectorAll("[data-jprof]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jprof === k0.profile));
+    const P = JC.profiles[k0.profile];
+    $("j-profile-note").textContent = (P.note ? P.note + " " : "") + (P.min && m < P.min ? `Usually from about ${P.min} months.` : "");
+    document.querySelectorAll("[data-jkey]").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(c[s.dataset.jkey]) === b.dataset.v)));
+    document.querySelectorAll("[data-jpane]").forEach(b => b.setAttribute("aria-pressed", c.panes.includes(b.dataset.jpane)));
+    $("j-dec").innerHTML = Object.entries(JC.decisions).map(([key, vals]) => { const e = k0.dec[key];
+      return `<label for="d-${key}">${esc(PRETTY[key] || key)}</label><select id="d-${key}" data-jdec="${key}"><option value="">Not answered</option>${vals.map(v => `<option value="${v}"${e && e.v === v ? " selected" : ""}>${esc(VAL[key][v] || v)}</option>`).join("")}</select>`
+        + (e ? `<span class="since">decided by the family at ${esc(ageWords(Math.floor(e.sinceM), 1).replace("1 days", "birth"))}</span>` : ""); }).join("");
+    document.querySelectorAll("[data-jp]").forEach(b => b.setAttribute("aria-current", !J && b.dataset.jp === st.jp));
+    const sc = S[st.jp];
+    $("j-title").textContent = J ? `Your set-up · ${jr.kids.map(k => `${k.name}, ${ageWords(k.m, k.d)}`).join(" and ")}` : sc.label;
+    $("j-try").textContent = J ? "Built from the controls on the left (based on: " + sc.label + "). Every screen below is the real app with this family." : sc.try;
+    const said = Object.entries(k0.dec).filter(([k]) => VAL[k]).map(([k, e]) => `${PRETTY[k]}: ${VAL[k][e.v] || e.v}`);
+    $("j-decided").textContent = said.length ? `${k0.name}'s family has said · ${said.join(" · ")}` : `${k0.name}'s family hasn't told the app anything yet: everything is the app's default for the age.`;
+    if (!load) return;
+    const narrow = innerWidth < 860, panes = narrow ? [c.panes[0] || "today"] : c.panes;
+    const pw = narrow ? Math.min(innerWidth - 32, 414) : (jr.kids.length > 1 ? 210 : 230);
+    $("j-grid").style.setProperty("--pw", pw + "px");
+    const rows = jr.kids.map((k, i) => `<div class="kidrow">${jr.kids.length > 1 ? `<h4>${esc(k.name)} · ${esc(ageWords(k.m, k.d))} · ${esc(JC.profiles[k.profile].label)}</h4>` : ""}<div class="panes">${panes.map(p => {
+      const lab = (JC.panes.find(x => x[0] === p) || [p, p])[1], url = jUrl(p, i);
+      return `<div class="pane" data-pane="${p}" data-child="${i}"><div class="pl"><span>${esc(lab)}</span><a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></div><div class="phone"><div class="bezel"><iframe loading="lazy" title="${esc(k.name + " · " + lab)}" src="${esc(url)}"></iframe></div></div></div>`; }).join("")}</div></div>`).join("");
+    $("j-grid").innerHTML = rows; fitPanes();
+  }
+  function fitPanes() {
+    document.querySelectorAll("#j-grid .pane .phone").forEach(ph => { const w = ph.parentElement.clientWidth; ph.style.setProperty("--s", Math.min(1, w / 414).toFixed(3)); });
+  }
+
   function current() {
     if (st.tab === "website") return { title: PAGE_NAMES[st.page] || st.page, sub: "Website page", url: "website/" + st.page, desk: st.dev === "desk" };
     if (st.tab === "boo") { const b = BOO[+st.boo] || BOO[0]; return { title: b.label, sub: b.sub, url: b.href(), desk: !b.phone }; }
     const sc = S[st.s]; return { title: sc.label, sub: sc.try, url: appUrl(st.s), desk: false };
   }
+  let lastJ = "";
   function paint(load = true) {
     document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === st.tab));
-    ["app", "website", "boo"].forEach(t => $("pane-" + t).classList.toggle("hidden", st.tab !== t));
+    TABS.forEach(t => $("pane-" + t).classList.toggle("hidden", st.tab !== t));
+    const jt = st.tab === "journey";
+    $("stage-one").classList.toggle("hidden", jt); $("stage-journey").classList.toggle("hidden", !jt); $("wrap").classList.toggle("wide", jt);
     $("controls").classList.toggle("hidden", st.tab === "website");
-    document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(st[s.dataset.key]) === b.dataset.v)));
+    document.querySelectorAll(".seg[data-key]").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(st[s.dataset.key]) === b.dataset.v)));
     document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === st.s));
     document.querySelectorAll("[data-page]").forEach(b => b.setAttribute("aria-current", b.dataset.page === st.page));
     document.querySelectorAll("[data-boo]").forEach(b => b.setAttribute("aria-current", b.dataset.boo === String(st.boo)));
-    const c = current();
-    $("now-title").textContent = c.title; $("now-try").textContent = c.sub; $("now-open").href = c.url;
-    phone.classList.toggle("desk", c.desk); fit();
-    if (load && frame.getAttribute("src") !== c.url) frame.src = c.url;
+    st.j = J ? JSON.stringify(J) : "";
+    if (jt) { const sig = st.jp + st.j + st.lang + st.mode + (innerWidth < 860); paintJourney(load && sig !== lastJ); if (load) lastJ = sig; }
+    else {
+      const c = current();
+      $("now-title").textContent = c.title; $("now-try").textContent = c.sub; $("now-open").href = c.url;
+      phone.classList.toggle("desk", c.desk); fit();
+      if (load && frame.getAttribute("src") !== c.url) frame.src = c.url;
+    }
     try { localStorage.setItem("rv.hub", JSON.stringify(st)); } catch (e) {}
-    history.replaceState(null, "", "#" + new URLSearchParams({ tab: st.tab, s: st.s, lang: st.lang, mode: st.mode, emb: st.emb, page: st.page, dev: st.dev, boo: st.boo }));
+    history.replaceState(null, "", "#" + new URLSearchParams({ tab: st.tab, s: st.s, lang: st.lang, mode: st.mode, emb: st.emb, page: st.page, dev: st.dev, boo: st.boo, jp: st.jp, ...(st.j ? { j: st.j } : {}) }));
   }
   // Scale the phone to fit the window height (never wider than the column).
   function fit() {
     const desk = phone.classList.contains("desk"), w = (desk ? 1200 : 390) + 24, h = (desk ? 760 : 844) + 24;
-    const col = phone.parentElement.clientWidth, avail = Math.max(420, innerHeight - 170);
+    const col = phone.parentElement.clientWidth, avail = Math.max(420, innerHeight - 220);
     phone.style.setProperty("--s", Math.min(1, avail / h, col / w).toFixed(3));
   }
-  addEventListener("resize", fit);
+  let rz; addEventListener("resize", () => { fit(); fitPanes(); clearTimeout(rz); rz = setTimeout(() => { if (st.tab === "journey") paint(); }, 400); });
+  addEventListener("hashchange", () => { if (/^#[a-z0-9-]+$/.test(location.hash)) { J = null; route(); paint(); window.scrollTo(0, 0); } });   // a shared #name opened in a tab that is already open
+  const edit = f => { J = J || fromPreset(); f(J); paint(); };
   document.addEventListener("click", e => {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); }
     else if (t.dataset.s) { st.s = t.dataset.s; paint(); }
     else if (t.dataset.page) { st.page = t.dataset.page; paint(); }
     else if (t.dataset.boo) { st.boo = t.dataset.boo; paint(); }
+    else if (t.dataset.jp) { st.jp = t.dataset.jp; const keep = J && J.panes; J = null; if (keep && keep.join() !== DEFAULT_PANES.join()) J = Object.assign(fromPreset(), { panes: keep }); paint(); }
+    else if (t.dataset.jm !== undefined) edit(j => { j.m = +t.dataset.jm; });
+    else if (t.dataset.jprof) edit(j => { const p = JC.profiles[t.dataset.jprof]; j.profile = t.dataset.jprof; j.over = {}; if (p.min && j.m < p.min) j.m = p.suggest || p.min; });
+    else if (t.dataset.jpane) edit(j => { const p = t.dataset.jpane; if (innerWidth < 860) j.panes = [p, ...j.panes.filter(x => x !== p)]; else j.panes = j.panes.includes(p) ? j.panes.filter(x => x !== p) : JC.panes.map(x => x[0]).filter(x => x === p || j.panes.includes(x)); });
+    else if (t.parentElement.dataset.jkey) edit(j => { j[t.parentElement.dataset.jkey] = t.dataset.v; });
     else if (t.parentElement.classList.contains("seg")) { st[t.parentElement.dataset.key] = t.dataset.v; paint(); }
     else if (t.id === "now-reload") { frame.src = "about:blank"; setTimeout(() => { frame.src = current().url; }, 30); }
+    else if (t.id === "j-reload") { lastJ = ""; paint(); }
+    else if (t.classList.contains("to-list")) document.querySelector("aside").scrollIntoView({ behavior: "smooth" });
+    else if (t.id === "j-copy") { const u = location.href.split("#")[0] + (J ? location.hash : "#" + st.jp); try { navigator.clipboard.writeText(u); t.textContent = "Copied"; setTimeout(() => { t.textContent = "Copy link to this set-up"; }, 1500); } catch (e) { prompt("Link", u); } }
   });
+  $("j-age").addEventListener("change", e => edit(j => { j.m = AGE_AT(+e.target.value); }));
+  $("j-age").addEventListener("input", e => { const m = AGE_AT(+e.target.value); $("j-age-out").firstChild.textContent = ageWords(m, 10); });
+  document.addEventListener("change", e => { const s = e.target.closest("[data-jdec]"); if (!s) return;
+    edit(j => { const k0 = journey().kids[0]; j.over = Object.assign({}, j.over); const key = s.dataset.jdec; j.over[key] = s.value || null; if (!s.value && !(k0.dec[key])) delete j.over[key]; }); });
   paint();
 })();
 </script>
