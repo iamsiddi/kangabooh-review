@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30 (Mandate V3: workstreams 0-6b merged; V3 audit fixes)",
+ "updated": "2026-12-01 (release candidate v2.0.0-rc.1: Mandate V3 complete in engineering; final re-audit fixed and verified; not staging-validated)",
  "branch": "kangaboo-redesign",
  "evidence_legend": {
   "code": "Code inspection",
