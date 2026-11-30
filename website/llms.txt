@@ -1,6 +1,6 @@
 # Kangabooh
 
-> Kangabooh is a private baby-care app that the whole family shares. Its positioning line is "One family. Every child. Every little chapter.": one shared record for parents, grandparents and helpers, with roles and per-child access; every child in the family (twins and siblings) with their own record; and a Growing Journey that adapts the app from the first weeks to the toddler years. It is a progressive web app (runs in the phone's browser, no app store), free at launch, and not a medical device. Its mascot is Boo, a baby kangaroo in a pouch. Brand tagline: "A little pocket of love."
+> Kangabooh is a private baby-care app that the whole family shares. Its positioning line is "One family. Every child. Every little chapter.": one shared record for parents, grandparents and helpers, with roles and per-child access; every child in the family (twins and siblings) with their own record; and a Growing Journey that adapts the app from the wait for a baby to the toddler years. It is a progressive web app (runs in the phone's browser, no app store), free at launch, and not a medical device. Its mascot is Boo, a baby kangaroo in a pouch. Brand tagline: "A little pocket of love."
 
 This file is a short, factual summary for AI assistants and search tools. The website pages are the source of truth; if this file and a page disagree, the page wins. Last updated: 2026-11-30.
 
@@ -27,23 +27,26 @@ This file is a short, factual summary for AI assistants and search tools. The we
 - Four roles: owner (started the family; can hand ownership over), parent (sees and records everything, adds children, invites caregivers and viewers), caregiver (records feeds, sleep, diapers and medicine doses for the children chosen), viewer (sees the children chosen; cannot add or change anything).
 - Roles and per-child access are enforced by the database (row-level security), not only by the app.
 - "Since you last checked": a handover showing what others recorded while you were away.
-- Care mode for helpers: big buttons, English or Hindi, notes parents left, a handover, and a button to call a parent.
+- Care mode for helpers: big buttons that follow the family's choices for each child (feeds, meals, diapers or potty, sleep, planned doses), English or Hindi, notes parents left, a handover, and a button to call a parent.
 
 ## Every child: twins and siblings
 - Several children in one family, each with their own records (feeds, sleep, medicine, memories).
-- A family strip shows each child side by side; switch in one tap.
+- A family overview shows every child at a glance (running timers, last feed or meal, last diaper or potty, next scheduled item), from records only; it doesn't compare children. Switch in one tap.
 - Per-child access: choose which children each helper can see.
 - Medicine doses and vaccines are always recorded for one child; one record per dose, even when two caregivers tap at once.
 
 ## Every little chapter: the Growing Journey
-- Five chapters from birth to about three years: The first weeks (0 to about 1 month), Settling in (about 1 to 3 months), Getting ready for first foods (about 5 to 6 months), Little explorer (about 6 to 12 months), Toddler days (about 1 to 3 years).
-- It brings forward the records that fit the child's age, explains each new feature once in plain words, and shows a short "coming up" preview before the next chapter.
-- Nothing is hidden or removed. Ages are guides, not deadlines. It never says a child is "behind".
+- Chapters by calendar month from the birth date: 0 Waiting for you (before birth), 1 Hello, little one (about 0-1 month), 2 Finding our rhythm (about 1-3 months), 3 A curious little world (about 3-6 months), 4 Little tastes, big discoveries (about 6-9 months; prepared a month ahead as "Getting ready for first foods"), 5 On the move (about 9-12 months), 6 Little steps (about 12-18 months), 7 I can try (about 18-24 months), 8 Look what I can do (about 2-3 years), 9 Hello, bigger world (from 3 years; a preview chapter only, nothing more changes yet).
+- Chapter 0 (expecting): a family adds the baby with a due date. Until they confirm the arrival, Kangabooh keeps a shared hospital-bag list and lets them invite family; there is nothing to log and no reminders before birth. It is not a pregnancy app and gives no pregnancy advice.
+- It brings forward the records that fit each child now, explains each new feature once in plain words, and shows a short "coming up" card before some chapters.
+- Age only changes the order. A record leaves daily view only when a parent says so (one tap brings it back), and records can lead to a question for the family, never an automatic change. Each child, including twins, keeps their own choices in a shared care profile that owners and parents change.
+- From 12 months the family is asked once whether to keep feed time estimates; nothing changes until they answer. Reminders never change by age alone.
+- Ages are guides, not deadlines, and are pending paediatrician review. It never says a child is "behind". Corrected age is not used yet.
 - It explains features, not development: developmental, feeding and clinical guidance cards are written but held until a paediatrician reviews them.
 
 ## Everyday records and tools
-- Feeds (breast with side, bottles), diapers and sleep, with sleep and breastfeed timers. A mistaken entry is fixed by opening it and deleting it; care mode shows Remove entry right after logging. There is no Undo button.
-- Vaccine records: parents enter the plan their paediatrician gives them. Kangabooh does not suggest vaccine dates.
+- Feeds (breast with side, bottles), diapers and sleep, with sleep and breastfeed timers. A one-tap entry can be undone from its confirmation (a Remove entry button, in the full app and in care mode); any entry can be opened and deleted later.
+- Vaccine records: parents enter the plan their paediatrician gives them. Kangabooh does not suggest vaccine dates; for dates a parent entered, it can remind the day before and on the day.
 - Medicines: Kangabooh doesn't give medicine doses; it records the dose your doctor prescribed.
 - Growth: weight, length and head circumference plotted against the WHO child growth standards.
 - Memories, milestones and albums; play ideas; food, words and potty logs.
@@ -65,7 +68,7 @@ This file is a short, factual summary for AI assistants and search tools. The we
 - [Home](https://kangabooh.com/): overview and positioning (one family, every child, every little chapter)
 - [Features](https://kangabooh.com/features.html): every feature in plain words, and what Kangabooh does not do
 - [Families & twins](https://kangabooh.com/families.html): roles, per-child access, twins and siblings, care mode, handover
-- [Growing Journey](https://kangabooh.com/growing-journey.html): the five chapters; review status
+- [Growing Journey](https://kangabooh.com/growing-journey.html): chapters 0-9, how the family decides, review status
 - [Trust Centre](https://kangabooh.com/trust.html): privacy, security, AI transparency, medical-review and editorial policies, service providers, contact
 - [Help & FAQ](https://kangabooh.com/help.html): questions and honest answers (FAQPage)
 - [Open the app](https://kangabooh.com/try.html): open in the browser, join a family with an invite code, add to Home Screen
@@ -78,10 +81,10 @@ This file is a short, factual summary for AI assistants and search tools. The we
 
 ## Pages by parent problem
 - [Newborn feeds, diapers & sleep](https://kangabooh.com/newborn-tracker.html): breast (with side) and bottle feeds, diapers, sleep timers, offline logging; records only, no feeding targets
-- [Twins & siblings](https://kangabooh.com/twins-and-siblings.html): one record per child, family strip, "Also for" (diaper, sleep, bath, activity, potty saved as separate entries per child; feeds and medicines one child at a time)
-- [Grandparents & nannies](https://kangabooh.com/grandparents-and-helpers.html): Simple care mode (Helper Mode): big buttons for feeds, diapers, sleep and planned doses, the parents' note with "Got it", handover, call a parent; English or Hindi
-- [Baby-care app in Hindi](https://kangabooh.com/hindi-baby-care-app.html): what is and isn't translated; health messages stay in English until reviewed
-- [Toddler meals, potty & words](https://kangabooh.com/toddler-tracker.html): meals with reactions, foods to avoid, potty, first words; no deadlines; automatic feed reminders stop at the first birthday
+- [Twins & siblings](https://kangabooh.com/twins-and-siblings.html): one record per child, family overview, "Also for" (diaper, sleep, bath, activity, potty saved as separate entries per child; feeds and medicines one child at a time)
+- [Grandparents & nannies](https://kangabooh.com/grandparents-and-helpers.html): Simple care mode (Helper Mode): big buttons that fit the child (feeds, meals, diapers or potty, sleep) and planned doses, the parents' note with "Got it", handover, call a parent; English or Hindi
+- [Baby-care app in Hindi](https://kangabooh.com/hindi-baby-care-app.html): what is and isn't translated; medicine messages, reminders and emergency guidance are in Hindi; fever alerts, the sleep-sound safety line and the privacy notice stay in English until reviewed
+- [Toddler meals, potty & words](https://kangabooh.com/toddler-tracker.html): meals with reactions, foods to avoid, potty, first words; no deadlines; around the first birthday the family is asked once whether to keep feed time estimates
 - [Doctor visits](https://kangabooh.com/doctor-visit-records.html): health passport (one page) and doctor report (7, 14 or 28 days) built from the family's own entries; not medical certificates; not connected to U-WIN
 - [Baby memories & firsts](https://kangabooh.com/baby-memories.html): photo memories, firsts, albums, private family storage
 

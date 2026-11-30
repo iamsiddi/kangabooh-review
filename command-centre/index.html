@@ -1,6 +1,5 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
 <title>Kangabooh Command Centre</title>
+<meta name="robots" content="noindex, nofollow">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Figtree:wght@400..800&display=swap">
@@ -115,8 +114,7 @@ a { color: var(--teal); font-weight: 800; }
   const VIEW = {
     overview: () => `<h1>Living Product Program</h1><p class="lead">Every number here comes from a run on branch <b>${esc(P.branch)}</b> (updated ${esc(P.updated)}). Nothing is a self-assessed score. "Evidence" says how each finding was checked.</p>
       <div class="kpis">
-        <div class="kpi"><strong>675/675</strong><small>browser checks pass (30 Nov)</small></div>
-        <div class="kpi"><strong>13/13</strong><small>persona journeys pass</small></div>
+        <div class="kpi"><strong>${esc(P.v3 ? P.v3.tests.browser : "")}</strong><small>browser checks pass (any hour)</small></div>
         <div class="kpi"><strong>${counts("verified (automated)")}/${COV.length}</strong><small>functions verified by automated checks</small></div>
         <div class="kpi"><strong>${counts("untested")}</strong><small>functions still untested</small></div>
         <div class="kpi"><strong>${P.decisions.filter(d => !isClosedD(d) && !store[d.id]?.choice).length}</strong><small>decisions waiting for you</small></div>
@@ -154,6 +152,7 @@ a { color: var(--teal); font-weight: 800; }
       <div class="grid" style="margin-top:12px"><div class="card"><b>Most needed now</b><ul><li>C-02 · Boo head, eyes closed (natural blink and sleep)</li><li>Clean exports of the bedtime films and the peekaboo film (no generator mark)</li><li>S-01…S-06 · the six Boo states at 2048 px</li><li>D-07 · Task clipboard as its own image</li></ul></div>
       <div class="card"><b>Where the lists live</b><p class="repo">In the project repository: docs/kangaboo/mascot/README.md · boo-manifest.json · public/kangaboo/icons/registry.json</p></div></div>`,
     release: () => `<h1>Release readiness</h1><p class="lead"><b>Not ready to release.</b> The redesign lives on its own branch; the live app is untouched.</p>
+      ${P.v3 ? `<div class="card" style="margin-top:12px"><b>Mandate V3 state</b><ul>${P.v3.state.map(x => `<li>${esc(x)}</li>`).join("")}</ul><p class="ev">Authoritative: <a href="../program/${esc(P.v3.completion_register)}">completion register</a> · <a href="../program/${esc(P.v3.checkpoint)}">checkpoint</a></p></div>` : ""}
       <div class="grid" style="margin-top:12px"><div class="card"><b>Blocking release</b><ul>${P.release.blockers.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="card"><b>Ready</b><ul>${P.release.ready.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
       <h2>Your device checklist (about 20 minutes)</h2><div class="card"><ol>
       <li>iPhone Safari: open the test link, Add to Home Screen, open from the icon.</li><li>Log a wet diaper with one tap, then the same bottle again; check both appear in Routine.</li>
@@ -189,5 +188,3 @@ a { color: var(--teal); font-weight: 800; }
   render();
 })();
 </script>
-
-</html>

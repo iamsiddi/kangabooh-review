@@ -15,11 +15,15 @@
  * name its own draw order and roles (order, boo, eyes, motherEyes, ears, paws), so the approved Living Embrace art
  * (mother's body and pouch as one structure, Boo inside, paws on the rim) needs no engine change.
  * { fit: "width" } sizes the canvas to its container's width (responsive) instead of a fixed height.
+ * { meta } hands over an already-parsed manifest (no second download of manifest.json).
+ * Still mode loads only what one frame needs: the fur maps and the half-closed eyelids (motion-only) are fetched the
+ * first time motion runs (set({ still: false })). Sharpness: up to 3× device pixels (one 136 × 196 panel is ~0.7 MP
+ * at 3×: cheap for one draw and for the 30 fps tiers alike).
  */
 (function () {
   const BASE = ((document.currentScript && document.currentScript.src) || "").replace(/living-pouch\.js.*$/, "") + "living-pouch/";
   const metaP = {};
-  const loadMeta = (base, file) => metaP[base + file] || (metaP[base + file] = fetch(base + file).then(r => { if (!r.ok) throw new Error("manifest " + r.status); return r.json(); }));
+  const loadMeta = (base, file, given) => metaP[base + file] || (metaP[base + file] = given ? Promise.resolve(given) : fetch(base + file).then(r => { if (!r.ok) throw new Error("manifest " + r.status); return r.json(); }));
   const img = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = src; });
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   // draw order: inside of the pouch, Boo, the pouch's front wall and lip, then the paws resting on the rim
@@ -67,16 +71,19 @@
     let gl = null, prog = null, tex = {}, fur = {}, meta = null, raf = 0, alive = true, visible = true, last = 0, t = 0, frames = [], drawMs = [], count = 0;
     const S = { breath: 0, bPhase: Math.random(), kPhase: Math.random(), blinkAt: 2 + Math.random() * 3, blinkStart: -9, settleAt: -9, glanceUntil: 0, glanceAt: 6 + Math.random() * 6,
       earL: { a: 0, v: 0 }, earR: { a: 0, v: 0 }, twitchAt: 4 + Math.random() * 5, sink: 0, mBlinkAt: 7 + Math.random() * 6, mBlinkUntil: 0 };
-    const sizeCanvas = () => { if (!meta) return; const [W, H] = meta.size, dpr = Math.min(2, devicePixelRatio || 1);
+    const sizeCanvas = () => { if (!meta) return; const [W, H] = meta.size, dpr = Math.min(3, devicePixelRatio || 1);
       let cssW, cssH; if (o.fit === "width") { cssW = Math.max(1, Math.round(el.clientWidth || W)); cssH = Math.round(cssW * H / W); } else { cssH = o.height; cssW = Math.round(cssH * W / H); }
       cv.style.width = cssW + "px"; cv.style.height = cssH + "px"; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); };
-    const ready = loadMeta(o.base, o.manifest).then(async m => {
+    let names = [], motionAssets = null;   // motion-only textures (fur maps, half-closed eyes) load on first motion
+    const ready = loadMeta(o.base, o.manifest, o.meta).then(async m => {
       meta = m; const BASEI = o.base, [W, H] = m.size;
       if (m.order) ORD = m.order; if (m.boo) BOOS = new Set(m.boo); if (m.eyes) EYE = { closed: m.eyes.closed || null, half: m.eyes.half || null, gaze: m.eyes.gaze || null }; if (m.motherEyes) MEYE = m.motherEyes;
       if (m.ears) { EARL = m.ears.left || EARL; EARR = m.ears.right || EARR; } if (m.paws) { PAW = m.paws.prefix || PAW; PSH = m.paws.shadow || PSH; } if (m.head) HEAD = m.head;
-      const names = Object.keys(m.layers);
+      const still0 = o.still || reduced();
+      names = Object.keys(m.layers).filter(n => !(still0 && n === EYE.half));
       const ims = await Promise.all(names.map(n => img(BASEI + n + ".webp" + o.query)));
-      const furs = await Promise.all(names.map(n => m.layers[n].fur ? img(BASEI + n + ".fur.webp" + o.query) : null));
+      const furs = still0 ? names.map(() => null) : await Promise.all(names.map(n => m.layers[n].fur ? img(BASEI + n + ".fur.webp" + o.query) : null));
+      if (!still0) motionAssets = Promise.resolve();
       if (!alive) return;
       sizeCanvas();
       gl = cv.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false, powerPreference: "low-power" });
@@ -92,18 +99,33 @@
       names.forEach((n, i) => { tex[n] = mk(ims[i]); });
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);   // fur maps are data, never premultiplied
       names.forEach((n, i) => { if (furs[i]) fur[n] = mk(furs[i]); });
+      mkTex = mk;
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       U = Object.fromEntries(["uSize", "uOff", "uScale", "uAnchor", "uRot", "uPivot", "uTex", "uFur", "uHasFur", "uFurAmp", "uFibAmp", "uT", "uTexel", "uTint", "uLight", "uAlpha", "uDebug", "uRect", "uLayerTexel", "uRectF"].map(k => [k, gl.getUniformLocation(prog, k)]));
       gl.uniform1i(U.uTex, 0); gl.uniform1i(U.uFur, 1); gl.uniform2f(U.uSize, W, H); gl.uniform2f(U.uTexel, 1 / W, 1 / H);
       draw(); if (!o.still && !reduced()) loop();
     }).catch(e => { el.dataset.lpError = String(e && e.message || e); });
-    let U = null;
+    let U = null, mkTex = null;
+    // the first time motion runs: the half-closed eyelids and every fur map, then the loop continues with them
+    function loadMotion() {
+      if (motionAssets || !meta || !gl || !mkTex) return motionAssets;
+      const BASEI = o.base, all = Object.keys(meta.layers), extra = all.filter(n => !tex[n]);
+      motionAssets = Promise.all([Promise.all(extra.map(n => img(BASEI + n + ".webp" + o.query))), Promise.all(all.map(n => meta.layers[n].fur ? img(BASEI + n + ".fur.webp" + o.query) : null))])
+        .then(([ex, fs]) => { if (!alive || !gl) return;
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); extra.forEach((n, i) => { tex[n] = mkTex(ex[i]); });
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); all.forEach((n, i) => { if (fs[i]) fur[n] = mkTex(fs[i]); });
+          names = all; draw(); })
+        .catch(() => { motionAssets = null; });
+      return motionAssets;
+    }
     function still2D(names, ims) {   // no WebGL: the same layers, composited once
       const c = cv.getContext("2d"), [W, H] = meta.size; c.scale(cv.width / W, cv.height / H);
       ORD.forEach(n => { const k = n === "EYES" ? (o.state === "sleeping" ? EYE.closed : null) : n === "MOTHER_EYES" ? null : n; const i = names.indexOf(k); if (i >= 0) { const R = meta.layers[k].rect; c.drawImage(ims[i], R[0], R[1]); } });
       el.dataset.lpMode = "still-2d";
     }
-    const TINT = { day: [1, 1, 1], dark: [.93, .91, .9], night: [.8, .74, .7] };
+    // Night Care: the art sits near the card's night palette (about 40 % darker than by day, warm, no blue);
+    // this is the only dimming (no CSS filter on top of it)
+    const TINT = { day: [1, 1, 1], dark: [.84, .82, .8], night: [.5, .45, .42] };
     function step(dt) {
       const sleeping = o.state === "sleeping", unknown = o.state === "unknown", C = o.mode === "C";
       // maternal breathing: inhale shorter than exhale, period drifting gently (4.4–5.4 s), calmer when the baby sleeps
@@ -191,10 +213,10 @@
     document.addEventListener("visibilitychange", onVis);
     return {
       ready, el: cv,
-      set(p) { if (p.state && p.state !== o.state && (p.state === "sleeping" || o.state === "sleeping")) S.settleAt = t; Object.assign(o, p); if (gl) { draw(); if (!o.still && !reduced()) loop(); else cancelAnimationFrame(raf); } },
+      set(p) { if (p.state && p.state !== o.state && (p.state === "sleeping" || o.state === "sleeping")) S.settleAt = t; Object.assign(o, p); if (gl) { if (!o.still && !reduced()) loadMotion(); draw(); if (!o.still && !reduced()) loop(); else cancelAnimationFrame(raf); } },
       stats() { const n = frames.length, fps = n > 1 ? (n - 1) / ((frames[n - 1] - frames[0]) / 1000) : 0, avg = drawMs.length ? drawMs.reduce((a, b) => a + b, 0) / drawMs.length : 0;
         const px = meta ? Object.entries(meta.layers).reduce((a, [n, L]) => a + L.rect[2] * L.rect[3] * (tex[n] ? 1 : 0) * (fur[n] ? 1.25 : 1), 0) : 0;
-        return { frames: count, fps: +fps.toFixed(1), drawMs: +avg.toFixed(3), canvas: [cv.width, cv.height], textureMB: +(px * 4 / 1048576).toFixed(2), eyes: eyes() || "open" }; },
+        return { frames: count, fps: +fps.toFixed(1), drawMs: +avg.toFixed(3), canvas: [cv.width, cv.height], textureMB: +(px * 4 / 1048576).toFixed(2), eyes: eyes() || "open", furMaps: Object.keys(fur).length }; },
       destroy() { alive = false; cancelAnimationFrame(raf); io && io.disconnect(); ro && ro.disconnect(); document.removeEventListener("visibilitychange", onVis); cv.remove(); }
     };
   }

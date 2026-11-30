@@ -1,4 +1,4 @@
-/* Baby Companion PWA */
+/* Kangabooh PWA (formerly Baby Companion) */
 const CONFIG_KEY = "babycompanion.supabase.config";
 /* ---------- Environments: fail-closed ----------
    Production data is reachable ONLY from hosts explicitly listed below. Every other host (branch previews, custom
@@ -136,7 +136,9 @@ async function loadCareNotes() {
 window.addCareNote = async () => {
   const body = document.getElementById("note-body").value.trim(), kid = document.getElementById("note-kid").value || null; if (!body) return;
   const today = document.querySelector('input[name="note-exp"]:checked')?.value !== "ongoing", end = new Date(); end.setHours(23, 59, 59, 0);
-  const { error } = await supabaseClient.from("care_notes").insert({ family_id: familyId, baby_id: kid, kind: "instruction", body, author: session.user.id, ...(today ? { expires_at: end.toISOString() } : {}) });
+  const noteId = newId();   // made here: a resend can't add a second note (audit A-13)
+  let { error } = await supabaseClient.from("care_notes").insert({ id: noteId, family_id: familyId, baby_id: kid, kind: "instruction", body, author: session.user.id, ...(today ? { expires_at: end.toISOString() } : {}) });
+  if (error && sameIdDuplicate(error, noteId)) error = null;
   if (error) { toast(error.message); return; } toast(HT("more_t_note_saved")); loadCareNotes();
 };
 // Correcting a dose RECORD (e.g. tapped for the wrong twin): the record goes, the dose is open again; the wording makes
@@ -146,7 +148,7 @@ window.correctDoseRecord = async id => {
   if (!await askConfirm(`${HT("dose_remove_title")}\n\n${HT("dose_remove_body")}`, { ok: HT("dose_remove_ok"), cancel: HT("dose_remove_keep") })) return;
   // Why (journey J-02): kept with the audit copy so a parent can see what happened to the record.
   const reason = await new Promise(res => { window.__doseReason = r => { closeSheet(); res(r); };
-    openSheet(`<div class="sheet-head"><h2>${HT("dose_reason_q")}</h2><button class="sheet-close" onclick="__doseReason(null)" aria-label="Close">×</button></div>
+    openSheet(`<div class="sheet-head"><h2>${HT("dose_reason_q")}</h2><button class="sheet-close" onclick="__doseReason(null)" aria-label="${HT("health_close")}">×</button></div>
       <div class="dose-reasons">${["mistake", "wrong_child", "wrong_time", "not_given"].map(r => `<button class="secondary wide" onclick="__doseReason('${r}')">${HT("dose_reason_" + r)}</button>`).join("")}</div>`, HT("dose_reason_q")); });
   if (!reason) return;
   const { error } = await supabaseClient.rpc("correct_medicine_dose", { p_activity_id: id, p_reason: reason });
@@ -161,26 +163,47 @@ window.correctDoseRecord = async id => {
 const HELPER_KEY = () => `bc.helper.${session?.user?.id || "x"}`;
 const helperOn = () => { try { return localStorage.getItem(HELPER_KEY()) === "1"; } catch { return false; } };
 window.setHelperView = on => { try { localStorage.setItem(HELPER_KEY(), on ? "1" : "0"); } catch { } currentTab = on ? "helper" : "home"; closeSheet(); renderApp(); };
-const HT = (k, v) => window.I18N ? I18N.t(k, v) : k;
+const HT = (k, v) => { const s = window.I18N ? I18N.t(k, v) : k; return v && typeof s === "string" && s.includes("आप ने") ? s.replace(/आप ने/g, "आपने") : s; };
 const kidG = b => (b?.gender === "girl" ? "f" : "m");
 let helperStep = null, helperData = null;
-async function loadHelper() {
-  const ids = familyKids.map(k => k.id), dayStart = startOfDay(new Date()).toISOString(), soon = new Date(Date.now() + 12 * 3600000).toISOString();
+// Audit v4 CS-07: the last Helper data per child stays on this phone (the parents' note, the acknowledgements, the latest
+// records), so offline or after reopening, the helper still sees the instruction and what was last recorded, with the time
+// it was loaded. Kept under bc.home.* so logging out removes it with the other phone copies.
+const HELPER_COPY_KEY = cid => `bc.home.helper.${session?.user?.id || "x"}.${cid}`;
+function saveHelperCopy(cid, d) { try { localStorage.setItem(HELPER_COPY_KEY(cid), JSON.stringify({ at: new Date().toISOString(), acts: d.acts.filter(a => !pendingIds.has(a.id)).slice(0, 40), notes: (d.notes || []).filter(n => !n.baby_id || n.baby_id === cid), acks: d.acks, phones: d.phones })); } catch { } }
+function readHelperCopy(cid) { try { return JSON.parse(localStorage.getItem(HELPER_COPY_KEY(cid)) || "null"); } catch { return null; } }
+// Audit v4 CS-01: loads for the child it is given and labels the answer with THAT child, never with whoever is on screen
+// when the answer arrives.
+async function loadHelper(cid = baby.id) {
+  const dayStart = startOfDay(new Date()).toISOString(), soon = new Date(Date.now() + 12 * 3600000).toISOString();
   const [acts, notes, doses, profs, acks] = await Promise.all([
-    supabaseClient.from("activities").select("*").eq("baby_id", baby.id).order("occurred_at", { ascending: false }).limit(60),
+    supabaseClient.from("activities").select("*").eq("baby_id", cid).order("occurred_at", { ascending: false }).limit(60),
     supabaseClient.from("care_notes").select("*").eq("family_id", familyId).order("created_at", { ascending: false }).limit(30),
-    supabaseClient.from("tasks").select("*").eq("baby_id", baby.id).eq("category", "medicine").is("completed_at", null).lte("due_at", soon).order("due_at").limit(6),
+    supabaseClient.from("tasks").select("*").eq("baby_id", cid).eq("category", "medicine").is("completed_at", null).lte("due_at", soon).order("due_at").limit(6),
     supabaseClient.from("profiles").select("user_id,display_name,parent_role,contact_phone"),
     supabaseClient.from("care_note_acks").select("note_id,user_id,acked_at").eq("family_id", familyId)
   ]);
-  (doses.data || []).forEach(t => { tasksById[t.id] = t; });
-  const rows = mergePending(acts.data || [], a => a.baby_id === baby.id);
+  const down = [acts, notes].some(r => r.error && (isNetworkError(r.error) || isOffline()));
+  const copy = down ? readHelperCopy(cid) : null, doseRows = (doses.data || []).filter(t => t.baby_id === cid);
+  doseRows.forEach(t => { tasksById[t.id] = t; });
+  const rows = mergePending(acts.error ? (copy?.acts || []) : (acts.data || []), a => a.baby_id === cid);
   rows.forEach(a => { actsById[a.id] = a; });
-  helperData = { acks: acks?.error ? [] : (acks?.data || []), acts: rows, notes: notes.error ? null : (notes.data || []), doses: doses.data || [], phones: (profs.data || []).filter(p => p.contact_phone && p.user_id !== session.user.id && members.some(m => m.user_id === p.user_id && ["owner", "parent"].includes(m.role))), dayStart };
+  const d = { babyId: cid, acks: acks?.error ? (copy?.acks || []) : (acks?.data || []), acts: rows, notes: notes.error ? (copy ? copy.notes : null) : (notes.data || []), doses: doseRows,
+    phones: profs.error ? (copy?.phones || []) : (profs.data || []).filter(p => p.contact_phone && p.user_id !== session.user.id && members.some(m => m.user_id === p.user_id && ["owner", "parent"].includes(m.role))), dayStart,
+    copyAt: down ? copy?.at || null : null, unknown: down && !copy };   // loaded now, from this phone's copy (and when), or not known
+  if (!down) saveHelperCopy(cid, d);
+  return d;
 }
+// The child Helper Mode is showing, only when its own data is on screen (actions refuse otherwise, CS-01)
+const helperKid = () => helperData && baby && helperData.babyId === baby.id ? baby : null;
 async function renderHelper() {
   if (ackQueue().length && !isOffline()) flushAckQueue();   // a "Got it" saved offline goes now
-  if (!helperData || helperData.babyId !== baby.id) { app.innerHTML = shell(skeleton()); await loadHelper(); helperData.babyId = baby.id; }
+  if (!helperData || helperData.babyId !== baby.id) {
+    const vt = viewToken(), cid = baby.id; app.innerHTML = shell(skeleton());
+    const d = await loadHelper(cid);
+    if (viewStale(vt)) return;   // another child was chosen (or the screen changed) meanwhile: this answer is dropped
+    helperData = d;
+  }
   const D = helperData, g = kidG(baby), now = Date.now(), lang = window.I18N?.lang || "en";
   const live = D.acts.find(a => a.kind === "sleep" && a.in_progress && !stoppedLocally(a.id));
   const lastOf = k => D.acts.find(a => a.kind === k && !a.in_progress);
@@ -195,12 +218,14 @@ async function renderHelper() {
   const note = (D.notes || []).find(n => activeNote(n) && n.baby_id === baby.id) || (D.notes || []).find(n => activeNote(n) && !n.baby_id);
   const ackPending = !!note && ackWaiting(note.id), acked = note && (ackPending || (D.acks || []).some(k => k.note_id === note.id && k.user_id === session.user.id));
   const can = !isViewer(), exp = expectingKid(baby);   // chapter 0: nothing to log yet (a calm line, no tiles)
-  const status = exp ? [] : [sleepLine, lf ? HT("last_fed", { t: I18N.ago(now - new Date(lf.occurred_at)) }) : HT("no_feed_yet"), ld ? HT("last_diaper", { t: I18N.ago(now - new Date(ld.occurred_at)) }) : ""].filter(Boolean);
+  // CS-07: with no connection, what this phone last loaded (and when); with nothing loaded, that it isn't known, never "no feed"
+  const status = exp ? [] : D.unknown && !D.acts.length ? [HT("helper_offline_unknown")] : [sleepLine, lf ? HT("last_fed", { t: I18N.ago(now - new Date(lf.occurred_at)) }) : D.unknown ? "" : HT("no_feed_yet"), ld ? HT("last_diaper", { t: I18N.ago(now - new Date(ld.occurred_at)) }) : "",
+    D.copyAt ? HT("helper_as_of", { time: fmt(D.copyAt) }) : D.unknown ? HT("helper_offline_unknown") : ""].filter(Boolean);
   const mine = D.acts.filter(a => a.created_by === session.user.id && new Date(a.occurred_at) >= new Date(D.dayStart));
-  const tile = (cls, obj, label, on, extra = "") => `<button class="hm-tile ${cls}" onclick="${on}">${kbObj(obj, "hm-obj", 64)}<span>${label}</span>${extra}</button>`;
+  const tile = (cls, obj, label, on, extra = "", mark = "") => `<button class="hm-tile ${cls}${mark ? " has-mark" : ""}" onclick="${on}">${kbObj(obj, "hm-obj", 64)}${mark ? `<span class="hm-mark" aria-hidden="true">${mark}</span>` : ""}<span>${label}</span>${extra}</button>`;
   const step = helperStep;
   // Only the tiles that fit this child now (Growing Journey): milk methods in use, food, diaper or potty by day and night
-  const HL = gjLayout(D.acts) || { helper: ["feed", "diaper", "sleep", "medicine"], feedChoices: ["bottle", "breast"] };
+  const HL = gjLayout() || { helper: ["feed", "diaper", "sleep", "medicine"], feedChoices: ["bottle", "breast"] };
   const FEED_TILE = { bottle: () => tile("tone-peach", "bottle", HT("bottle"), "helperLog('feeding','Bottle')"), breast: () => tile("tone-pink", "breastfeed", HT("breast"), "helperLog('feeding','Breastfeeding')"), cup: () => tile("tone-peach", "bottle", HT("gj_h_cup"), "helperLog('feeding','Cup')") };
   const HTILE = {
     feed: () => tile("tone-peach", "bottle", HT("feed"), "helperStep='feed';renderHelper()"),
@@ -214,7 +239,7 @@ async function renderHelper() {
     : step === "feed" ? `<p class="hm-ask">${HT("what_feed")}</p><div class="hm-choices${HL.feedChoices.length === 3 ? " three" : ""}">${HL.feedChoices.map(f => FEED_TILE[f]()).join("")}</div>${back}`
     : step === "food" ? `<p class="hm-ask">${HT("gj_h_what_food")}</p><div class="hm-choices three">${tile("tone-butter", "food", HT("gj_h_meal"), "helperLog('food','Meal')")}${tile("tone-butter", "food", HT("gj_h_snack"), "helperLog('food','Snack')")}${tile("tone-blue", "bottle", HT("gj_h_drink"), "helperLog('food','Water / drink')")}</div>${back}`
     : step === "potty" ? `<p class="hm-ask">${HT("gj_h_what_potty")}</p><div class="hm-choices">${tile("tone-blue", "potty", HT("gj_h_pee"), "helperLog('potty','Pee in potty')")}${tile("tone-blue", "potty", HT("gj_h_poop"), "helperLog('potty','Poop in potty')")}${tile("tone-blue", "potty", HT("gj_h_tried"), "helperLog('potty','Tried, nothing')")}${tile("tone-blue", "potty", HT("gj_h_not_in"), "helperLog('potty','Accident')")}</div>${back}`
-    : step === "diaper" ? `<p class="hm-ask">${HT("what_diaper")}</p><div class="hm-choices three">${tile("tone-blue", "diaper", HT("wet"), "helperLog('diaper','Wet')")}${tile("tone-blue", "diaper", HT("poop"), "helperLog('diaper','Poop')")}${tile("tone-blue", "diaper", HT("both"), "helperLog('diaper','Wet + poop')")}</div><button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
+    : step === "diaper" ? `<p class="hm-ask">${HT("what_diaper")}</p><div class="hm-choices three">${tile("tone-blue", "diaper", HT("wet"), "helperLog('diaper','Wet')", "", "💧")}${tile("tone-blue", "diaper", HT("poop"), "helperLog('diaper','Poop')", "", "💩")}${tile("tone-blue", "diaper", HT("both"), "helperLog('diaper','Wet + poop')", "", "💧💩")}</div><button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
     : step === "medicine" ? `<p class="hm-ask">${HT("only_scheduled")}</p>${D.doses.length ? D.doses.map(t => `<div class="hm-dose"><span><strong>${esc(t.title)}</strong>${t.description ? ` · ${esc(t.description)}` : ""}<small>${fmt(t.due_at)}</small>${medSyncNote(doseWaiting(t.id))}</span><button class="primary" onclick="helperDose('${t.id}')">✓ ${HT("given_by_you")}</button></div>`).join("") : `<p class="hm-note">${HT("no_doses")}</p>`}<button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`
     : `<div class="hm-tiles">${HL.helper.map(t => HTILE[t] ? HTILE[t]() : "").join("")}</div>`;
   const author = uid => uid === session.user.id ? HT("you_word") : parentName(uid);
@@ -232,37 +257,44 @@ async function renderHelper() {
     <button class="text-link center hm-exit" onclick="setHelperView(false)">${HT("full_app")}</button>`);
 }
 // confirmations describe the RECORD (and say when it is only on this phone so far); the button removes the entry only
-const helperDone = (what) => { const who = baby.name, msg = HT("logged", { what, who }) + (isOffline() ? " · " + HT("sync_pending") : "");
+const helperDone = (what, kid) => { const who = kid.name, msg = HT("logged", { what, who }) + (isOffline() ? " · " + HT("sync_pending") : "");
   toast(msg, { label: HT("undo"), run: async () => { const id = helperLastId; if (id) { await actDeleteFast(id); helperData = null; renderHelper(); toast(HT("undone")); } } }); };
 let helperLastId = null;
+// Audit v4 CS-01: every Helper action records for the child whose data is on screen (helperKid), never for a child chosen
+// after the tiles were painted; with no matching data on screen it repaints instead of recording.
 window.helperLog = (kind, title) => {
   if (viewOnly()) return;
-  const local = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details: "", occurred_at: new Date().toISOString() });
+  const kid = helperKid(); if (!kid) { renderHelper(); return; }
+  const local = actInsertFast({ family_id: familyId, baby_id: kid.id, kind, title, details: "", occurred_at: new Date().toISOString() });
   helperLastId = local.id; homeAddLocal(local); haptic(10); helperStep = null;
   helperData.acts.unshift(local); renderHelper();
   helperDone(kind === "feeding" ? HT(title === "Bottle" ? "bottle" : title === "Cup" ? "gj_h_cup" : "breast") : kind === "food" ? HT(title === "Snack" ? "gj_h_snack" : title === "Meal" ? "gj_h_meal" : "gj_h_drink")
-    : kind === "potty" ? HT({ "Pee in potty": "gj_h_pee", "Poop in potty": "gj_h_poop", "Tried, nothing": "gj_h_tried" }[title] || "gj_h_not_in") : HT(title === "Wet" ? "wet" : title === "Poop" ? "poop" : "wet_poop"));
+    : kind === "potty" ? HT({ "Pee in potty": "gj_h_pee", "Poop in potty": "gj_h_poop", "Tried, nothing": "gj_h_tried" }[title] || "gj_h_not_in") : HT(title === "Wet" ? "wet" : title === "Poop" ? "poop" : "wet_poop"), kid);
 };
 window.helperSleep = () => {
   if (viewOnly()) return;
+  const kid = helperKid(); if (!kid) { renderHelper(); return; }
   if (runningTimer("sleep") || helperData.acts.some(a => a.kind === "sleep" && a.in_progress && !stoppedLocally(a.id))) { renderHelper(); return; }
-  const local = actInsertFast({ family_id: familyId, baby_id: baby.id, kind: "sleep", title: new Date().getHours() >= 19 || new Date().getHours() < 6 ? "Night sleep" : "Nap", details: "", occurred_at: new Date().toISOString(), in_progress: true });
-  helperLastId = local.id; homePatch(local.id, local); helperData.acts.unshift(local); haptic(10); renderHelper(); helperDone(HT("start_sleep_btn", { g: kidG(baby) }));
+  const local = actInsertFast({ family_id: familyId, baby_id: kid.id, kind: "sleep", title: new Date().getHours() >= 19 || new Date().getHours() < 6 ? "Night sleep" : "Nap", details: "", occurred_at: new Date().toISOString(), in_progress: true });
+  helperLastId = local.id; homePatch(local.id, local); helperData.acts.unshift(local); haptic(10); renderHelper(); helperDone(HT("start_sleep_btn", { g: kidG(kid) }), kid);
 };
 window.helperWake = id => {
-  const a = helperData.acts.find(x => x.id === id) || actsById[id]; if (!a || viewOnly()) return;
+  if (viewOnly()) return;
+  const kid = helperKid(), a = kid && helperData.acts.find(x => x.id === id);
+  if (!a || a.baby_id !== kid.id) { renderHelper(); return; }   // only the shown child's own running sleep
   stoppedIds.add(id); const end = new Date(), mins = Math.max(1, Math.round((end - new Date(a.occurred_at)) / 60000));
   const merged = actUpdateFast(id, { in_progress: false, ended_at: end.toISOString(), details: `Duration: ${mins} min` }, a);
   const i = helperData.acts.findIndex(x => x.id === id); if (i >= 0) helperData.acts[i] = merged;
-  haptic(10); renderHelper(); toast(HT("logged", { what: HT("stop_sleep", { g: kidG(baby) }), who: baby.name }));
+  haptic(10); renderHelper(); toast(HT("logged", { what: HT("stop_sleep", { g: kidG(kid) }), who: kid.name }));
 };
 // Scheduled doses only, through the same server function as everywhere (one transaction, permission checked there)
 window.helperDose = async id => {
   if (viewOnly()) return;
+  const kid = helperKid(); if (!kid || !helperData.doses.some(t => t.id === id && t.baby_id === kid.id)) { renderHelper(); return; }   // only a dose shown for this child
   const cid = await window.doseTask(id, "Given"); helperData = null; helperStep = null; await renderHelper();
   // Undo only for the record this tap made (not another carer's earlier record of the same dose)
   const rec = cid && ((helperData?.acts || []).find(a => a.id === cid) || actsById[cid]);
-  if (rec) { actsById[rec.id] = rec; toast(HT("given") + " · " + rec.title, { label: HT("dose_remove"), run: () => correctDoseRecord(rec.id) }); }
+  if (rec) { actsById[rec.id] = rec; toast(HT("given") + " · " + rec.title + (manyKids() ? " · " + kid.name : ""), { label: HT("dose_remove"), run: () => correctDoseRecord(rec.id) }); }
 };
 /* "Got it" on an instruction: sent at once; with no connection it waits in a small queue on this phone
    (bc.ackq.<user>) and is sent on "online", at start and on the next Helper open, so it is never lost. A duplicate
@@ -272,40 +304,64 @@ const ackQueue = () => { try { return JSON.parse(localStorage.getItem(ACKQ_KEY()
 const ackQueueWrite = q => { try { if (q.length) localStorage.setItem(ACKQ_KEY(), JSON.stringify(q)); else localStorage.removeItem(ACKQ_KEY()); } catch { } };
 const ackWaiting = noteId => ackQueue().some(a => a.note_id === noteId);
 let ackBusy = false;
+// Audit C-07: only a definite answer takes an acknowledgement off the queue. Temporary trouble (no connection, a server
+// hiccup) keeps it; an expired sign-in is refreshed and it is sent again; a duplicate (already acknowledged) counts as
+// sent; a refusal (the note is gone or no longer visible) drops it with plain, translated words. It carries the time
+// "Got it" was tapped (acked_at; the server keeps it between the note's creation and now).
+const ackSend = (a, at) => supabaseClient.from("care_note_acks").insert({ note_id: a.note_id, user_id: session.user.id, family_id: a.family_id, ...(at ? { acked_at: at } : {}) });
 async function flushAckQueue() {
   if (ackBusy || !session || !supabaseClient || !ackQueue().length) return 0; ackBusy = true; let sent = 0;
   try {
     for (const a of ackQueue()) {
-      const { error } = await supabaseClient.from("care_note_acks").insert({ note_id: a.note_id, user_id: session.user.id, family_id: a.family_id });
-      if (error && isNetworkError(error)) break;                                      // still offline: keep it for later
+      let res = await ackSend(a, a.at);
+      if (res.error && saveOutcome(res) === "auth" && await refreshAuth() === "ok") res = await ackSend(a, a.at);
+      const { error } = res;
+      const done = !error || /^23505$/.test(String(error.code || "")) || /duplicate/i.test(error.message || "");
+      if (!done && saveOutcome(res) !== "refused") break;                            // temporary: keep it (and the rest) for later
       ackQueueWrite(ackQueue().filter(x => x.note_id !== a.note_id)); sent++;
-      if (error && !/duplicate/i.test(error.message || "")) toast(error.message, 6000);
+      if (!done) toast(HT("ack_refused", { error: refusalText(error) }), 7000);
     }
   } finally { ackBusy = false; }
   if (sent && currentTab === "helper" && helperData) { helperData = null; renderHelper(); }
   return sent;
 }
 window.addEventListener("online", () => flushAckQueue());
+setInterval(() => { if (ackQueue().length && !isOffline()) flushAckQueue(); }, 30000);
 window.helperAck = async noteId => {
-  const { error } = await supabaseClient.from("care_note_acks").insert({ note_id: noteId, user_id: session.user.id, family_id: familyId });
-  if (error && isNetworkError(error)) {
-    if (!ackWaiting(noteId)) ackQueueWrite([...ackQueue(), { note_id: noteId, family_id: familyId, at: new Date().toISOString() }]);
-    toast(HT("ack_queued")); renderHelper(); return;
+  const at = new Date().toISOString();
+  const res = await ackSend({ note_id: noteId, family_id: familyId });
+  const { error } = res;
+  if (error && !/duplicate/i.test(error.message || "") && String(error.code || "") !== "23505" && saveOutcome(res) !== "refused") {
+    // no connection or temporary trouble: kept on this phone with the moment it was tapped, and sent later
+    if (!ackWaiting(noteId)) ackQueueWrite([...ackQueue(), { note_id: noteId, family_id: familyId, at }]);
+    toast(HT("ack_queued")); renderHelper(); if (saveOutcome(res) === "auth") flushAckQueue(); return;
   }
-  if (error && !/duplicate/i.test(error.message || "")) { toast(error.message); return; }
+  if (error && !/duplicate/i.test(error.message || "") && String(error.code || "") !== "23505") { toast(HT("ack_refused", { error: refusalText(error) }), 7000); return; }
   helperData = null; renderHelper();
 };
-window.helperChild = id => { helperStep = null; helperData = null; switchChild(id); };
+// Everything this phone still holds for the signed-in account that hasn't reached the family's records (audit C-06/C-14):
+// entries waiting to send, "Needs attention", care-profile changes and "Got it" acknowledgements. Log out uses it, and
+// any "move to the new address" banner or retire step must use exactly this (nothing waiting = total 0).
+function localWaiting() {
+  const unsent = outboxRead(), attention = attnRead(), care = cpQueue(), acks = ackQueue();
+  return { unsent, attention, care, acks, total: unsent.length + attention.length + care.length + acks.length };
+}
+window.localWaiting = localWaiting;
+window.helperChild = id => { helperStep = null; if (id === baby?.id) { renderHelper(); return; } helperData = null; switchChild(id); };
 // One place changes the language: the screen, and the person's profile so reminders and pushes come in it too.
 window.setAppLang = (l, rerender = true) => {
-  if (!window.I18N) return; I18N.set(l);
+  if (!window.I18N) return Promise.resolve();
+  // the other language's strings load first (one small file, kept for offline use), then the screen switches
+  if (window.KB_I18N && !KB_I18N.done[l]) return KB_I18N.load(l).then(() => setAppLang(l, rerender));
+  I18N.set(l);
   if (session?.user?.id && supabaseClient) supabaseClient.from("profiles").update({ language: l }).eq("user_id", session.user.id).then(r => { if (r?.error && !/language|column/i.test(r.error.message || "")) console.warn(r.error.message); }, () => { });
   if (rerender) renderApp();
+  return Promise.resolve();
 };
-window.helperLang = () => { if (!window.I18N) return; setAppLang(I18N.lang === "hi" ? "en" : "hi", false); renderHelper(); };
+window.helperLang = () => { if (!window.I18N) return; setAppLang(I18N.lang === "hi" ? "en" : "hi", false).then(() => renderHelper()); };
 window.helperHandover = async () => {
   const el = document.getElementById("hm-hand"), body = (el?.value || "").trim(); if (!body) { el?.focus(); return; }
-  const { error } = await supabaseClient.from("care_notes").insert({ family_id: familyId, baby_id: baby.id, kind: "handover", body, author: session.user.id });
+  const { error } = await supabaseClient.from("care_notes").insert({ family_id: familyId, baby_id: kidFor(bindChild()), kind: "handover", body, author: session.user.id });
   // "sent" only once the server has it; offline, the text stays in the box and the helper is told
   if (error) { toast(isNetworkError(error) ? HT("send_offline") : error.message, 6000); return; } toast(HT("handover_sent")); helperData = null; renderHelper();
 };
@@ -327,7 +383,7 @@ function careProfile(cid = baby?.id) {
   if (!cid) return {};
   if (!careProfiles[cid]) { try { careProfiles[cid] = JSON.parse(localStorage.getItem(CP_KEY(cid)) || "{}") || {}; } catch { careProfiles[cid] = {}; } }
   let p = careProfiles[cid];
-  for (const q of cpQueue()) if (q.baby === cid) p = GJ.merge(p, Object.fromEntries(Object.entries(q.changes).map(([k, e]) => [k, { v: e.v, at: e.at, by: session?.user?.id }])));
+  for (const q of cpQueue()) if (q.baby === cid) p = GJ.merge(p, Object.fromEntries(Object.entries(q.changes).map(([k, e]) => [k, { v: e.v, at: e.at, by: session?.user?.id }])), { tie: "b" });
   return GJ.migrate(p);
 }
 async function loadCareProfile(cid = baby?.id) {
@@ -336,7 +392,8 @@ async function loadCareProfile(cid = baby?.id) {
   if (error) { careProfileSupported = !/child_care_profiles|does not exist|schema/i.test(error.message || ""); return; }
   careProfileSupported = true;
   // merge, never replace: a change made on this phone and not yet sent stays (the queue is merged on read)
-  careProfiles[cid] = GJ.merge(careProfiles[cid] || {}, data?.[0]?.prefs || {});
+  careProfiles[cid] = GJ.merge(careProfiles[cid] || {}, data?.[0]?.prefs || {}, { tie: "b" });   // the server settled its own ties (GJ-R08)
+  gjResendExpected(cid);
   try { localStorage.setItem(CP_KEY(cid), JSON.stringify(careProfiles[cid])); } catch { }
 }
 let cpBusy = false;
@@ -344,22 +401,33 @@ async function flushCareQueue() {
   if (cpBusy || !session || !supabaseClient || !cpQueue().length) return; cpBusy = true;
   try {
     for (const q of cpQueue()) {
-      const { data, error } = await supabaseClient.rpc("set_care_profile", { p_baby: q.baby, p_changes: q.changes });
-      if (error && isNetworkError(error)) break;                                       // offline: try again later
+      // Audit C-15: a change sent within two minutes of being made goes without its time, so the server's own clock
+      // orders it (a phone clock running fast or slow can't win or lose); one that waited offline keeps its moment.
+      const fresh = Object.values(q.changes || {}).every(e => Date.now() - Date.parse(e.at || 0) < 120000);
+      const changes = fresh ? Object.fromEntries(Object.entries(q.changes).map(([k, e]) => [k, { v: e.v }])) : q.changes;
+      const send = () => supabaseClient.rpc("set_care_profile", { p_baby: q.baby, p_changes: changes });
+      let res = await send();
+      if (res.error && saveOutcome(res) === "auth" && await refreshAuth() === "ok") res = await send();
+      const { data, error } = res;
+      // Audit C-05: only a definite refusal (not allowed, bad data) takes a change off the queue. No connection, an
+      // expired sign-in, server trouble or an older server keep it (and everything after it) for the next try.
+      if (error && (saveOutcome(res) !== "refused" || missingFn(error))) break;
       cpQueueWrite(cpQueue().filter(x => x.id !== q.id));
-      if (error) { toast(/parent/i.test(error.message || "") ? HT("gj_only_parents") : error.message, 6000); delete careProfiles[q.baby]; try { localStorage.removeItem(CP_KEY(q.baby)); } catch { } continue; }
-      careProfiles[q.baby] = GJ.merge(careProfiles[q.baby] || {}, data || {});
+      // the family's copy on this phone stays as it was (never wiped); only this change didn't go through
+      if (error) { toast(String(error.code || "") === "42501" ? HT("gj_only_parents") : HT("gj_care_refused", { error: refusalText(error) }), 7000); continue; }
+      careProfiles[q.baby] = GJ.merge(careProfiles[q.baby] || {}, data || {}, { tie: "b" });
       try { localStorage.setItem(CP_KEY(q.baby), JSON.stringify(careProfiles[q.baby])); } catch { }
     }
   } finally { cpBusy = false; }
 }
 window.addEventListener("online", () => flushCareQueue());
+setInterval(() => { if (cpQueue().length && !isOffline()) flushCareQueue(); }, 30000);
 // A parent's decision about this child: applied here at once, then shared with the family.
 window.setCare = (changes, { quiet = false, cid = baby?.id } = {}) => {
   if (!canManage()) { toast(HT("gj_only_parents"), 5000); return false; }
   const at = new Date().toISOString();
   cpQueueWrite([...cpQueue(), { id: "cp" + Date.now() + Math.random().toString(36).slice(2, 6), baby: cid, changes: Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { v, at }])) }]);
-  homeCache && (homeCache.sig = "");
+  homeCache && (homeCache.sig = ""); pendingRefresh = true;   // A-15: Today follows the change as soon as the sheet closes
   flushCareQueue().then(() => { if (!quiet && currentTab === "home") renderHome(); });
   return true;
 };
@@ -367,8 +435,35 @@ window.setCare = (changes, { quiet = false, cid = baby?.id } = {}) => {
 function gjCtx(acts) {
   if (!window.GJ || !baby?.date_of_birth) return null;
   const rows = acts || childActs(), run = rows.find(a => a.kind === "feeding" && a.in_progress && !stoppedLocally(a.id));
-  return GJ.ctx({ dob: baby.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(), usage: GJ.usage(rows, Date.now(), gjEver[baby.id] || []),
-    running: { breast: !!(run && /breast/i.test(run.title || "")), bottle: !!(run && !/breast/i.test(run.title || "")) }, rules, gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true });
+  const c = GJ.ctx({ dob: baby.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(), usage: gjUsage(baby.id, rows),
+    running: { breast: !!(run && /breast/i.test(run.title || "")), bottle: !!(run && !/breast/i.test(run.title || "")) }, rules, gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true, expecting: expectingKid(baby) });
+  gjKeepUse(c, baby.id);
+  return c;
+}
+/* GJ-R01 / R03 / R04: what the engine knows about use does not depend on how many records this phone holds.
+   gjLast[child] = the newest record of each lane as the server knows it (one small query per lane in loadEver), kept on
+   the phone (bc.gjlast.<user>.<child>) so it also holds offline; gjWeeks[child] = whether the family logged anything in
+   each of the last three weeks. Today, Helper Mode and the family strip all read the same facts, so they agree. */
+const gjLast = {}, gjWeeks = {}, gjUseQueued = new Set();
+const GJL_KEY = cid => `bc.gjlast.${session?.user?.id || "x"}.${cid}`;
+function gjLastOf(cid) {
+  if (!gjLast[cid]) { try { gjLast[cid] = JSON.parse(localStorage.getItem(GJL_KEY(cid)) || "{}") || {}; } catch { gjLast[cid] = {}; } }
+  return gjLast[cid];
+}
+function gjUsage(cid, rows) {
+  const w = gjWeeks[cid], weeks = w && Date.now() - w.at < 86400000 ? w.w : null;
+  return GJ.usage(rows, Date.now(), gjEver[cid] || [], { last: gjLastOf(cid), weeks });
+}
+// A lane the family moved out (or answered no / not yet) and then used again: the comeback is kept in the child's shared
+// care profile ("use.<feature>" at the time of that record), so it stays back on every phone until a newer explicit
+// decision. Written by owners and parents (a caregiver's phone reads the server's newest record instead), sent like
+// any care decision (offline queue, last writer wins by time, never later than the server's clock).
+function gjKeepUse(c, cid) {
+  if (!c || !careProfileSupported || !session || !members.some(m => m.user_id === session.user.id) || !canManage()) return;
+  const ch = GJ.useChanges(c), keys = Object.keys(ch).filter(k => !gjUseQueued.has(cid + k + ch[k].at)); if (!keys.length) return;
+  keys.forEach(k => gjUseQueued.add(cid + k + ch[k].at));
+  cpQueueWrite([...cpQueue(), { id: "cp" + Date.now() + Math.random().toString(36).slice(2, 6), baby: cid, changes: Object.fromEntries(keys.map(k => [k, ch[k]])) }]);
+  setTimeout(() => flushCareQueue(), 0);
 }
 // Quick log cards: those with buttons inside span the row; the others sit in pairs, and one left without a partner
 // (e.g. Meal leading a toddler's day before the wide Breast card) spans the row instead of leaving a gap
@@ -386,8 +481,30 @@ const gjMonths = () => window.GJ && baby?.date_of_birth ? GJ.age(baby.date_of_bi
    list (generic, non-clinical items in the care profile: bag.<item> = todo | done | removed, bagname.<item> for the
    family's own), three lines on what comes after the birth, and "Our baby has arrived". Chapter 1 starts only when a
    parent confirms the actual birth date (today or earlier); on or after the due date the card asks gently, and
-   nothing switches by itself. Owners and parents change it; caregivers and viewers read. */
-const expectingKid = k => !!(window.GJ && k?.date_of_birth && GJ.expecting(k.date_of_birth, careProfile(k.id), new Date()));
+   nothing switches by itself. Owners and parents change it; caregivers and viewers read.
+   Server-authoritative (GJ-R06, migration 20261204300000): the status is the child's own row (babies.birth_status,
+   sent in the same insert as the child); only confirm_arrival (a parent, online) makes a child born. A child whose
+   status nobody has confirmed and whose date has come is "unknown": the same calm chapter 0 rules, worded neutrally
+   ("Waiting for a parent to confirm the arrival"), never newborn care, on every phone. */
+const EXPMK_KEY = cid => `bc.expmk.${session?.user?.id || "x"}.${cid}`;
+const expMarked = cid => { try { return localStorage.getItem(EXPMK_KEY(cid)) === "1"; } catch { return false; } };
+const birthOpts = k => ({ marked: expMarked(k.id), server: k.birth_status, created: k.created_at || null });
+const birthOf = k => window.GJ && k?.date_of_birth ? GJ.birthState(k.date_of_birth, careProfile(k.id), new Date(), birthOpts(k)) : "born";
+const expectingKid = k => birthOf(k) !== "born";
+const arrivalUnsure = k => birthOf(k) === "unknown";
+// the header line before the birth: the due date, or the neutral line when nobody has confirmed either way
+const expHead = k => arrivalUnsure(k) ? HT("exp_head_unsure") : HT("exp_head_due", { date: dshort(k.date_of_birth + "T12:00:00") });
+// "We're expecting" chosen on this phone: kept here until the family's word is in the shared profile (a refused or lost
+// send is sent again once per session), so the due date passing never switches the child by itself (GJ-R06)
+const expResent = new Set();
+function markExpected(cid) { try { localStorage.setItem(EXPMK_KEY(cid), "1"); } catch { } setCare({ "birth.status": "expected" }, { quiet: true, cid }); }
+function gjResendExpected(cid) {
+  if (!expMarked(cid)) return;
+  const st = GJ.pget(careProfiles[cid] || {}, "birth.status");
+  if (st) { try { localStorage.removeItem(EXPMK_KEY(cid)); } catch { } return; }
+  if (expResent.has(cid) || cpQueue().some(q => q.baby === cid && q.changes["birth.status"]) || !canManage()) return;
+  expResent.add(cid); setCare({ "birth.status": "expected" }, { quiet: true, cid });
+}
 const BAG_ITEMS = ["papers", "phone", "clothes_you", "toiletries", "baby_clothes", "blanket", "diapers", "snacks"];
 function bagList(cid = baby?.id) {
   const p = careProfile(cid), v = k => GJ.pget(p, k), out = BAG_ITEMS.map(id => ({ id, name: HT("bag_i_" + id), st: v("bag." + id) || "todo", own: false }));
@@ -409,9 +526,10 @@ window.expNotYet = () => { try { localStorage.setItem(EXP_ASK_KEY(baby.id), loca
 // Today for an expected child: the chapter 0 card (GJ.chapterIntro gives the chapter's name and product line)
 function waitingHTML() {
   const lang = isHi() ? "hi" : "en", can = canManage(), today = localDate(new Date()), due = String(baby.date_of_birth).slice(0, 10), dd = dshort(due + "T12:00:00", true);
-  const it = GJ.chapterIntro({ ...GJ.age(due, new Date()), expecting: true }, due, new Date(), () => false);
-  const title = it ? (it.name[lang] || it.name.en) : HT("exp_eyebrow", { name: baby.name });
-  const dueLine = due > today ? HT("exp_due_on", { date: dd }) : due === today ? HT("exp_due_today") : HT("exp_due_was", { date: dd });
+  const unsure = arrivalUnsure(baby);   // nobody has confirmed either way: neutral, never "expecting" with certainty (GJ-R06)
+  const it = unsure ? null : GJ.chapterIntro({ ...GJ.age(due, new Date()), expecting: true }, due, new Date(), () => false);
+  const title = unsure ? HT("exp_unsure_title") : it ? (it.name[lang] || it.name.en) : HT("exp_eyebrow", { name: baby.name });
+  const dueLine = unsure ? HT("exp_unsure_sub") : due > today ? HT("exp_due_on", { date: dd }) : due === today ? HT("exp_due_today") : HT("exp_due_was", { date: dd });
   let asked = false; try { asked = localStorage.getItem(EXP_ASK_KEY(baby.id)) === today; } catch { }
   const ask = due <= today && can && !asked ? `<section class="exp-ask" aria-labelledby="exp-ask-q"><h3 id="exp-ask-q">${esc(HT("exp_arrived_q", { name: baby.name }))}</h3><p class="small muted">${HT("exp_arrived_sub")}</p>
     <div class="gj-actions"><button class="primary gj-act" onclick="openArrival()">${HT("exp_arrived_yes")}</button><button class="secondary gj-act" onclick="expNotYet()">${HT("exp_not_yet")}</button></div></section>` : "";
@@ -426,11 +544,11 @@ function waitingHTML() {
     ${can ? `<div class="exp-bag-add"><input id="bag-new" maxlength="60" aria-label="${esc(HT("exp_bag_add_ph"))}" placeholder="${esc(HT("exp_bag_add_ph"))}" onkeydown="if(event.key==='Enter'){event.preventDefault();bagAdd()}"><button class="secondary" onclick="bagAdd()">${HT("exp_bag_add")}</button></div>
       ${items.some(i => !i.own && i.st === "removed") ? `<button class="text-link exp-bag-reset" onclick="bagReset()">${HT("exp_bag_reset")}</button>` : ""}` : ""}</section>`;
   const help = `<section class="exp-sec exp-help"><h3>${HT("exp_sec_help")}</h3><ul>${[1, 2, 3].map(n => `<li>${esc(HT("exp_help_" + n))}</li>`).join("")}</ul></section>`;
-  return `${ask}<section class="ls-card ls-v2 exp-card" data-chapter="0" aria-label="${esc(title)}">
-    <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${esc(HT("exp_eyebrow", { name: baby.name }))}</small><h3 class="ls-title">${esc(title)}</h3><p class="exp-due">${esc(dueLine)}</p></div>
+  return `${ask}<section class="ls-card ls-v2 exp-card${unsure ? " exp-unsure" : ""}" data-chapter="0" aria-label="${esc(title)}">
+    <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${esc(unsure ? baby.name : HT("exp_eyebrow", { name: baby.name }))}</small><h3 class="ls-title">${esc(title)}</h3><p class="exp-due">${esc(dueLine)}</p></div>
       <span class="ls-objs" aria-hidden="true">${kbObj("family", "ls-hero-obj", 48)}</span></div>
     ${it ? `<p class="exp-ready">${esc(it.items[0].text[lang] || it.items[0].text.en)}</p>` : ""}</section>
-    ${family}${bag}${help}
+    ${family}${unsure ? "" : bag + help}
     ${can ? `<button class="primary wide exp-arrive" onclick="openArrival()">${HT("exp_arrived_btn")}</button>` : ""}`;
 }
 function paintWaiting(head, H) {
@@ -459,9 +577,12 @@ window.confirmArrival = async () => {
   const today = localDate(new Date()), dob = document.getElementById("arr-dob")?.value || "", name = (document.getElementById("arr-name")?.value || "").trim() || baby.name, gender = document.getElementById("arr-gender")?.value || null;
   if (!dob || dob > today) { toast(HT("arr_t_date")); return; }
   if (!await askConfirm(HT("arr_q", { name, date: dshort(dob + "T12:00:00", true) }), { ok: HT("arr_q_ok"), cancel: HT("arr_q_cancel"), danger: false })) return;
-  const cid = baby.id, { data, error } = await supabaseClient.from("babies").update({ name, date_of_birth: dob, gender }).eq("id", cid).select().single();
-  if (error) { toast(isNetworkError(error) ? String(NEEDS_NET) : error.message, 6000); return; }
-  setCare({ "birth.status": "born" }, { quiet: true, cid });
+  // one server function (a parent, online): birth date, name, gender, "born", who and when, in one step. Offline or
+  // refused: nothing changes on this phone either (never a local-only arrival; GJ-R06)
+  const cid = baby.id, { data, error } = await supabaseClient.rpc("confirm_arrival", { p_baby: cid, p_dob: dob, p_name: name, p_gender: gender });
+  if (error || !data || data.birth_status !== "born") { toast(HT(error && isNetworkError(error) ? "arr_t_offline" : "arr_t_not_saved"), 6000); return; }
+  if (careProfiles[cid]) careProfiles[cid] = GJ.apply(careProfiles[cid], { "birth.status": "born" }, data.arrival_confirmed_at || undefined, data.arrival_confirmed_by || null);
+  try { localStorage.removeItem(EXPMK_KEY(cid)); } catch { }
   familyKids = familyKids.map(k => k.id === cid ? data : k); if (baby?.id === cid) baby = data;
   ensuredFor = ""; homeCache = null; savePhoneCopy(); applyTheme(); closeSheet(); haptic(20);
   toast(HT("arr_t_welcome", { name: data.name || name }), 4000);
@@ -480,6 +601,12 @@ window.setExpecting = on => {
   if (l) l.textContent = on ? HT("exp_due_label") : l.dataset.born;
   if (help) help.hidden = !on;
 };
+// A new child with its birth status in the same insert (atomic: every phone that sees the child sees its status;
+// GJ-R06). A database without the column yet (before migration 20261204300000) gets the plain insert.
+async function insertChild(row, exp) {
+  const r = await supabaseClient.from("babies").insert({ ...row, birth_status: exp ? "expected" : "born" }).select().single();
+  return r.error && /birth_status/.test(r.error.message || "") ? supabaseClient.from("babies").insert(row).select().single() : r;
+}
 // A birth date is never ahead; a due date is today or later
 function birthDateOk(dob, exp) {
   const today = localDate(new Date());
@@ -490,12 +617,22 @@ function birthDateOk(dob, exp) {
 
 // "ever recorded" for each milk method (one small query each, once per child per session): a method used long ago is
 // still a method the family uses until they say otherwise
+// GJ-R01 / R04: and the newest record of each lane (its time), plus whether anything was logged in each of the last three
+// weeks; kept on the phone, so a use that scrolled out of the recent window still counts, offline too
 async function loadEver(cid = baby?.id) {
   if (!cid || gjEver[cid]) return;
-  const one = q => q.limit(1).then(r => !r.error && (r.data || []).length > 0, () => false);
-  const base = () => supabaseClient.from("activities").select("id").eq("baby_id", cid);
-  const [br, bo, cu] = await Promise.all([one(base().eq("kind", "feeding").ilike("title", "%breast%")), one(base().eq("kind", "feeding").in("title", ["Bottle", "Formula", "Expressed milk"])), one(base().eq("kind", "feeding").eq("title", "Cup"))]);
-  gjEver[cid] = [br && "breast", bo && "bottle", cu && "cup"].filter(Boolean);
+  const newest = (q, n = 1) => q.order("occurred_at", { ascending: false }).limit(n).then(r => r.error ? null : (r.data || []), () => null);
+  const base = () => supabaseClient.from("activities").select("kind,title,occurred_at").eq("baby_id", cid);
+  const D = 86400000, now = Date.now(), wk = i => supabaseClient.from("activities").select("id").eq("baby_id", cid).gte("occurred_at", new Date(now - (i + 1) * 7 * D).toISOString()).lt("occurred_at", new Date(i ? now - i * 7 * D : now + D).toISOString()).limit(1).then(r => r.error ? null : (r.data || []).length > 0, () => null);
+  const res = await Promise.all([newest(base().eq("kind", "feeding").ilike("title", "%breast%")), newest(base().eq("kind", "feeding").in("title", ["Bottle", "Formula", "Expressed milk"])), newest(base().eq("kind", "feeding").eq("title", "Cup")),
+    newest(base().eq("kind", "food"), 20), newest(base().eq("kind", "diaper")), newest(base().eq("kind", "potty")), newest(base().eq("kind", "sleep"), 20), newest(base().eq("kind", "activity")), wk(0), wk(1), wk(2)]);
+  const lists = res.slice(0, 8);
+  if (lists.some(l => l === null)) return;   // offline: the copy on this phone stands; asked again next time
+  const last = {};
+  lists.flat().forEach(a => { const f = GJ.featureOf(a); if (f && !last[f]) last[f] = a.occurred_at; });
+  gjLast[cid] = last; try { localStorage.setItem(GJL_KEY(cid), JSON.stringify(last)); } catch { }
+  if (res.slice(8).every(x => x !== null)) gjWeeks[cid] = { at: now, w: res.slice(8) };
+  gjEver[cid] = Object.keys(last).filter(f => ["breast", "bottle", "cup", "potty"].includes(f));   // potty too: a quiet month never moves them out (B-02)
 }
 
 // The chapter card: what this stage brings (product copy only), once per person per child
@@ -522,18 +659,30 @@ window.lsSeen = (cid, ch) => { try { localStorage.setItem(LS_KEY(cid, ch), "1");
 function gjSuggestHTML(c) {
   if (!c || !canManage() || !careProfileSupported) return "";
   const s = GJ.suggestions(c)[0]; if (!s) return "";
-  const btn = (a, i) => `<button class="${i === 0 ? "primary" : "secondary"} gj-act" onclick="gjAnswer('${s.id}','${a}')">${esc(HT(`gj_s_${s.id}_${a}`, { name: baby.name }))}</button>`;
-  const never = s.actions.includes("never"), main = s.actions.filter(a => a !== "never");
-  return `<section class="gj-card" data-s="${s.id}" aria-labelledby="gj-q-${s.id}">
-    ${KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature] ? `<span class="gj-obj" aria-hidden="true">${kbObj(KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature], "", 44)}</span>` : ""}
-    <div class="gj-body"><h3 id="gj-q-${s.id}">${esc(HT(`gj_s_${s.id}_q`, { name: baby.name, g: kidG(baby) }))}</h3><p class="small muted">${esc(HT(`gj_s_${s.id}_sub`, { name: baby.name }))}</p>
-    <div class="gj-actions">${main.map(btn).join("")}</div>
-    ${never ? `<button class="text-link gj-never" onclick="gjAnswer('${s.id}','never')">${HT("gj_dont_suggest")}</button>` : ""}</div></section>`;
+  return gjQuestionHTML(s);
 }
-window.gjAnswer = (id, action) => {
+// One question card. When the records already suggest the answer (feeding methods), the card confirms it: the guessed
+// answer comes first and the question says what the entries show (D-19). Reminder questions name the reminder.
+function gjQuestionHTML(s, where = "today") {
+  const btn = (a, i) => `<button class="${i === 0 ? "primary" : "secondary"} gj-act" onclick="gjAnswer('${s.id}','${a}','${where}')">${esc(HT(`gj_s_${s.id}_${a}`, { name: baby.name }))}</button>`;
+  const never = s.actions.includes("never"), guess = s.guess && s.actions.includes(s.guess) ? s.guess : null;
+  const main = s.actions.filter(a => a !== "never").sort((a, b) => (b === guess) - (a === guess));
+  const qKey = guess ? `gj_s_${s.id}_q_${guess}` : `gj_s_${s.id}_q`;
+  return `<section class="gj-card" data-s="${s.id}"${guess ? ` data-guess="${guess}"` : ""} aria-labelledby="gj-q-${s.id}">
+    ${KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature] ? `<span class="gj-obj" aria-hidden="true">${kbObj(KB_OBJ_OF[({ bottle: "feeding", cup: "feeding" })[s.feature] || s.feature], "", 44)}</span>` : ""}
+    <div class="gj-body"><h3 id="gj-q-${s.id}">${esc(HT(qKey, { name: baby.name, g: kidG(baby) }))}</h3><p class="small muted">${esc(HT(`gj_s_${s.id}_sub`, { name: baby.name }))}</p>
+    <div class="gj-actions">${main.map(btn).join("")}</div>
+    ${never ? `<button class="text-link gj-never" onclick="gjAnswer('${s.id}','never','${where}')">${HT("gj_dont_suggest")}</button>` : ""}</div></section>`;
+}
+window.gjAnswer = (id, action, where = "today") => {
   const ch = GJ.answer(id, action); if (!ch) return;
-  if (setCare(ch, { quiet: true })) { toast(HT(action === "later" ? "gj_t_later" : action === "never" ? "gj_t_never" : "gj_t_saved", { name: baby.name })); haptic(); if (currentTab === "home") renderHome(); }
+  const rem = GJ.suggestionsConfig.find(x => x.id === id)?.reminder;
+  const msg = rem && action === "off" ? "gj_t_rem_off" : rem && action === "keep" ? "gj_t_rem_kept" : action === "later" ? "gj_t_later" : action === "never" ? "gj_t_never" : "gj_t_saved";
+  if (setCare(ch, { quiet: true })) { toast(HT(msg, { name: baby.name, r: rem ? HT("gj_r_" + rem) : "" })); haptic(); if (where === "fit" && document.querySelector("#sheet .gj-fit")) openCareFit(); else if (currentTab === "home") renderHome(); }
 };
+// After a choice in settings: if it made an optional reminder look unneeded, the reminder question (which names the
+// reminder) is shown at the top of the settings sheet. Nothing about reminders changes until it is answered.
+const gjReminderAsk = c => c ? GJ.suggestions(c).find(s => s.reminder && s.id !== "feed_estimates") || null : null;
 
 /* "Make Kangabooh work for your family" (per child): what's in Quick log, how the child is fed, diapers and potty by day
    and by night, naps, optional reminders, and what moved out of daily view. Plain words; parents change, others read. */
@@ -542,37 +691,48 @@ window.openCareFit = (section = "") => {
   if (!window.GJ || !baby) return;
   if (expectingKid(baby)) { toast(HT("exp_fit_later", { name: baby.name }), 5000); return; }
   const c = gjCtx(), L = GJ.layout(c), p = c.profile, can = canManage() && careProfileSupported, v = k => GJ.pget(p, k), dis = can ? "" : " disabled";
-  const seg = (key, opts, cur) => `<div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_k_" + key.replace(".", "_")))}">${opts.map(o => `<button type="button" role="radio" class="chip${cur === o ? " on" : ""}" aria-checked="${cur === o}"${dis} onclick="careFitSet('${key}','${o}')">${esc(HT(`gj_o_${key.replace(".", "_")}_${o}`))}</button>`).join("")}</div>`;
+  // A question is a set of radio buttons: tapping the chosen answer again changes nothing (B-11). "Not decided" is its
+  // own explicit link, shown only once there is an answer.
+  const clear = key => can && v(key) !== null ? `<button type="button" class="text-link gj-clear" onclick="careFitClear('${key}')">${HT("gj_not_decided")}</button>` : "";
+  const seg = (key, opts, cur, shown = cur) => `<div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_k_" + key.replace(".", "_"), { name: baby.name }))}">${opts.map(o => `<button type="button" role="radio" class="chip${shown === o ? " on" : ""}" aria-checked="${shown === o}"${dis} onclick="careFitSet('${key}','${o}')">${esc(HT(`gj_o_${key.replace(".", "_")}_${o}`))}</button>`).join("")}</div>${clear(key)}`;
   const place = f => L.lanes.includes(f) ? "primary" : GJ.prominence(f, c) === "hidden" ? "hidden" : "secondary";
   const lane = f => `<div class="gj-row"><span class="gj-row-name">${GJ_FEAT_OBJ[f] ? kbObj(GJ_FEAT_OBJ[f], "", 32) : `<span class="gj-dot" aria-hidden="true">🥛</span>`}<strong>${esc(HT("gj_f_" + f))}</strong></span>
-    <div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_where_f", { f: HT("gj_f_" + f) }))}">${["primary", "secondary", "hidden"].map(w => `<button type="button" role="radio" class="chip${place(f) === w ? " on" : ""}" aria-checked="${place(f) === w}"${dis || (f === "medicine" && w === "hidden" ? " disabled" : "")} onclick="careFitShow('${f}','${w}')">${HT("gj_w_" + w)}</button>`).join("")}</div></div>`;
-  const out = L.restorable;
+    <div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_where_f", { f: HT("gj_f_" + f) }))}">${["primary", "secondary", "hidden"].filter(w => !(f === "medicine" && w === "hidden")).map(w => `<button type="button" role="radio" class="chip${place(f) === w ? " on" : ""}" aria-checked="${place(f) === w}"${dis} onclick="careFitShow('${f}','${w}')">${HT("gj_w_" + w)}</button>`).join("")}</div></div>`;
+  const out = L.restorable, ask = can ? gjReminderAsk(c) : null;
   const [day, night] = GJ.diaperUse(v("potty.stage") || "not_started");
+  // milk answers: "Not any more" (past) reads as "No" here; moving a lane out of daily view is done in one place only
+  // (the "Where each one appears" fold, or "Bring back"), so there is one removal concept (B-12)
+  const yn = k => v(k) === "past" ? "no" : v(k);
   openSheet(`<div class="sheet-head"><div><h2>${HT("gj_fit_title")}</h2><p class="sheet-sub">${esc(HT("gj_fit_sub", { name: baby.name }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
     <div class="gj-fit">
     ${can ? "" : `<p class="notice small">${esc(HT(isViewer() ? "gj_fit_viewer" : "gj_fit_caregiver", { name: baby.name }))}</p>`}
+    ${ask ? `<div class="gj-fit-ask">${gjQuestionHTML(ask, "fit")}</div>` : ""}
     ${out.length ? `<section class="gj-sec gj-out"><h3>${HT("gj_sec_out")}</h3><p class="small muted">${HT("gj_sec_out_sub")}</p>${out.map(f => `<div class="gj-row"><strong>${esc(HT("gj_f_" + f))}</strong><button class="secondary small-btn"${dis} onclick="careFitShow('${f}','primary')">${HT("gj_bring_back")}</button></div>`).join("")}</section>` : ""}
-    <section class="gj-sec" data-sec="lanes"><h3>${HT("gj_sec_lanes")}</h3><p class="small muted">${HT("gj_sec_lanes_sub")}</p>
-      ${["breast", "bottle", "cup", "food", "diaper", "potty", "sleep", "activity", "medicine"].map(lane).join("")}
-      <p class="small muted">${HT("gj_always_note")}</p></section>
     <section class="gj-sec" data-sec="feeding"><h3>${esc(HT("gj_sec_feeding", { name: baby.name }))}</h3>
-      <p class="gj-q">${HT("gj_k_feeding_breast")}</p>${seg("feeding.breast", ["yes", "no", "past"], v("feeding.breast"))}
-      ${v("feeding.breast") !== "past" && v("feeding.breast") !== "no" ? `<p class="gj-q">${HT("gj_k_breast_detail")}</p>${seg("breast.detail", ["sides", "simple"], v("breast.detail") || "sides")}` : ""}
-      <p class="gj-q">${HT("gj_k_feeding_bottle")}</p>${seg("feeding.bottle", ["yes", "no", "past"], v("feeding.bottle"))}
-      <p class="gj-q">${HT("gj_k_feeding_cup")}</p>${seg("feeding.cup", ["bottle", "both", "cup"], v("feeding.cup"))}
-      <p class="gj-q">${HT("gj_k_feeding_food")}</p>${seg("feeding.food", ["yes", "no"], v("feeding.food"))}</section>
+      <p class="gj-q">${HT("gj_k_feeding_breast")}</p>${seg("feeding.breast", ["yes", "no"], v("feeding.breast"), yn("feeding.breast"))}
+      ${v("feeding.breast") !== "past" && v("feeding.breast") !== "no" ? `<p class="gj-q">${HT("gj_k_breast_detail")}</p>${seg("breast.detail", ["sides", "simple"], v("breast.detail"), v("breast.detail") || "sides")}` : ""}
+      <p class="gj-q">${HT("gj_k_feeding_bottle")}</p>${seg("feeding.bottle", ["yes", "no"], v("feeding.bottle"), yn("feeding.bottle"))}
+      <p class="gj-q">${esc(HT("gj_k_feeding_cup", { name: baby.name }))}</p>${seg("feeding.cup", ["bottle", "both", "cup"], v("feeding.cup"))}
+      <p class="gj-q">${HT("gj_k_feeding_food")}</p>${seg("feeding.food", ["yes", "no"], v("feeding.food"), yn("feeding.food"))}</section>
     <section class="gj-sec" data-sec="potty"><h3>${HT("gj_sec_potty")}</h3><p class="small muted">${esc(HT("gj_sec_potty_sub"))}</p>
-      <div class="chips gj-stages" role="radiogroup" aria-label="${HT("gj_sec_potty")}">${GJ.pottyStages.map(s => `<button type="button" role="radio" class="chip${v("potty.stage") === s ? " on" : ""}" aria-checked="${v("potty.stage") === s}"${dis} onclick="careFitSet('potty.stage','${s}')">${esc(HT("gj_stage_" + s))}</button>`).join("")}</div>
+      <div class="chips gj-stages" role="radiogroup" aria-label="${HT("gj_sec_potty")}">${GJ.pottyStages.map(s => `<button type="button" role="radio" class="chip${v("potty.stage") === s ? " on" : ""}" aria-checked="${v("potty.stage") === s}"${dis} onclick="careFitSet('potty.stage','${s}')">${esc(HT("gj_stage_" + s))}</button>`).join("")}</div>${clear("potty.stage")}
       <p class="small gj-daynight">${esc(HT("gj_daynight", { day: HT("gj_use_" + day), night: HT("gj_use_" + night) }))}</p></section>
     <section class="gj-sec" data-sec="sleep"><h3>${HT("gj_sec_sleep")}</h3><p class="gj-q">${esc(HT("gj_k_sleep_naps", { name: baby.name, g: kidG(baby) }))}</p>${seg("sleep.naps", ["yes", "no"], v("sleep.naps"))}</section>
     <section class="gj-sec" data-sec="reminders"><h3>${HT("gj_sec_reminders")}</h3><p class="small muted">${HT("gj_sec_reminders_sub")}</p>
       ${["feed_estimate", "diaper_estimate"].map(r => `<label class="toggle-row"><span><strong>${HT("gj_r_" + r)}</strong><small>${HT(L.reminders[r] ? "gj_r_in_use" : "gj_r_not_in_use")}</small></span><input type="checkbox"${L.reminders[r] ? " checked" : ""}${dis} onchange="careFitSet('reminder.${r}', this.checked ? 'on' : 'off')"></label>`).join("")}</section>
+    <details class="gj-sec gj-adv" data-sec="lanes"${section === "lanes" ? " open" : ""}><summary><h3>${HT("gj_sec_lanes")}</h3></summary><p class="small muted">${HT("gj_sec_lanes_sub")}</p>
+      ${["breast", "bottle", "cup", "food", "diaper", "potty", "sleep", "activity", "medicine"].map(lane).join("")}
+      <p class="small muted">${HT("gj_always_note")}</p></details>
     <button class="secondary wide" onclick="openGrowingUp()">${HT("gj_timeline_open", { name: esc(baby.name) })}</button>
     </div>`, HT("gj_fit_title"));
   if (section) setTimeout(() => document.querySelector(`#sheet .gj-sec[data-sec='${section}']`)?.scrollIntoView({ block: "start" }), 60);
+  else if (ask) setTimeout(() => document.querySelector("#sheet .gj-fit-ask")?.scrollIntoView({ block: "nearest" }), 60);
 };
-window.careFitSet = (key, val) => { const cur = GJ.pget(careProfile(), key); if (setCare({ [key]: cur === val && key !== "potty.stage" && !key.startsWith("reminder.") ? null : val }, { quiet: true })) { haptic(); openCareFit(); } };
-window.careFitShow = (f, where) => { if (setCare(GJ.showChanges(f, where, gjCtx()), { quiet: true })) { haptic(); toast(HT(where === "hidden" ? "gj_t_moved_out" : "gj_t_back", { f: HT("gj_f_" + f) })); if (document.querySelector("#sheet .gj-fit")) openCareFit(); else if (currentTab === "home") renderHome(); } };
+// Tapping the answer that is already chosen changes nothing (radio behaviour); "Not decided" clears it explicitly.
+window.careFitSet = (key, val) => { const p = careProfile(), cur = GJ.pget(p, key), fs = { "feeding.breast": ["breast"], "feeding.bottle": ["bottle"], "feeding.cup": ["cup"], "feeding.food": ["food"], "potty.stage": ["diaper", "potty"] }[key] || [];
+  if (cur === val && !fs.some(f => GJ.pget(p, "show." + f) && Date.parse(p["show." + f].at || 0) > Date.parse(p[key]?.at || 0))) return; if (setCare({ [key]: val }, { quiet: true })) { haptic(); if (key.startsWith("reminder.")) toast(HT(val === "off" ? "gj_t_rem_off" : "gj_t_rem_kept", { r: HT("gj_r_" + key.slice(9)) })); openCareFit(); } };
+window.careFitClear = key => { if (GJ.pget(careProfile(), key) === null) return; if (setCare({ [key]: null }, { quiet: true })) { haptic(); openCareFit(); } };
+window.careFitShow = (f, where) => { if (setCare(GJ.showChanges(f, where, gjCtx()), { quiet: true })) { haptic(); toast(HT(where === "hidden" ? "gj_t_moved_out" : "gj_t_back", { f: HT("gj_f_" + f) })); if (document.querySelector("#sheet .gj-fit")) openCareFit(document.querySelector("#sheet .gj-adv[open]") ? "lanes" : ""); else if (currentTab === "home") renderHome(); } };
 
 // Growing up: a private timeline for this child from records and the family's own confirmations (never a "last" of anything)
 window.openGrowingUp = async () => {
@@ -582,7 +742,7 @@ window.openGrowingUp = async () => {
   const [feed, food, potty, cup, word] = await Promise.all([first(base().eq("kind", "feeding")), first(base().eq("kind", "food")), first(base().eq("kind", "potty")), first(base().eq("kind", "feeding").eq("title", "Cup")),
     supabaseClient.from("baby_words").select("first_said_on,word").eq("baby_id", cid).order("first_said_on", { ascending: true }).limit(1).then(r => r.data?.[0] || null, () => null)]);
   if (baby?.id !== cid) return;
-  const ev = GJ.timeline(baby.date_of_birth, careProfile(), { feed, food, potty, cup, word: word?.first_said_on || null }, new Date());
+  const ev = GJ.timeline(baby.date_of_birth, careProfile(), { feed, food, potty, cup, word: word?.first_said_on || null }, new Date(), birthOpts(baby));
   const lang = isHi() ? "hi" : "en";
   const line = e => e.type === "born" ? HT("gj_tl_born", { name: baby.name }) : e.type === "chapter" ? HT("gj_tl_chapter", { n: e.chapter, name: e.name[lang] || e.name.en })
     : e.type === "first" ? HT("gj_tl_first_" + e.what, { word: word?.word || "" }) : HT(`gj_tl_${e.key.replace(".", "_")}_${e.value}`);
@@ -597,8 +757,12 @@ window.openGrowingUp = async () => {
 const CHILD_KEY = () => `bc.child.${session?.user?.id || "x"}`;
 function pickChild(kids) { let id = null; try { id = localStorage.getItem(CHILD_KEY()); } catch {} return kids.find(k => k.id === id) || kids[0] || null; }
 const manyKids = () => familyKids.length > 1;
-const childAgeHi = b => { if (expectingKid(b)) return HT("exp_head_due", { date: dshort(b.date_of_birth + "T12:00:00") }); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? HT("home_age_soon") : d < 14 ? HT(d === 1 ? "home_cs_day" : "home_cs_days", { n: d }) : d < 98 ? HT("home_cs_weeks", { n: Math.floor(d / 7) }) : (m => m < 24 ? HT("home_cs_months", { n: m }) : HT("home_cs_years", { n: Math.floor(m / 12) }))(calMonths(b.date_of_birth, new Date(), d)); };
-const childAge = b => { if (isHi()) return childAgeHi(b); if (expectingKid(b)) return HT("exp_head_due", { date: dshort(b.date_of_birth + "T12:00:00") }); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? "arriving soon" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : d < 98 ? `${Math.floor(d / 7)} weeks` : (m => m < 24 ? `${m} months` : `${Math.floor(m / 12)} years`)(calMonths(b.date_of_birth, new Date(), d)); };
+// One age-wording rule (B-14) for the header, the family strip and the switcher: "born today", days under 2 weeks,
+// weeks until 3 calendar months (the same boundary as chapter 3), months until 2 years, then years.
+const ageParts = (dob, at = new Date()) => { const d = Math.floor((startOfDay(at) - new Date(dob + "T00:00:00")) / 86400000); if (d < 0) return ["soon", 0];
+  const m = calMonths(dob, at, d); return d === 0 ? ["born", 0] : d < 14 ? [d === 1 ? "day" : "days", d] : m < 3 ? ["weeks", Math.floor(d / 7)] : m < 24 ? ["months", m] : ["years", Math.floor(m / 12)]; };
+const childAge = b => { if (expectingKid(b)) return expHead(b); const [u, n] = ageParts(b.date_of_birth); return u === "soon" ? HT("home_age_soon") : HT("home_cs_" + u, { n }); };
+const childAgeHi = childAge;
 window.switchChild = async id => {
   const next = familyKids.find(k => k.id === id); if (!next) return;
   if (currentTab === "log") { toast(HT("common_finish_entry", { name: baby.name })); return; }
@@ -607,6 +771,7 @@ window.switchChild = async id => {
   baby = next; try { localStorage.setItem(CHILD_KEY(), id); } catch {}
   homeCache = readHomeCopy(session.user.id); tasksById = {}; medsById = {}; rules = []; myPrefs = null; ensuredFor = ""; medProfile = null;   // per-child caches
   applyTheme(); savePhoneCopy(); haptic();
+  app.innerHTML = shell(skeleton());   // the previous child's screen goes at once: nothing on it can be tapped for the new child (child context contract)
   toast(HT("common_now_showing", { name: baby.name }), 1800);
   renderApp(); Promise.all([loadRules(), loadMyPrefs(), loadCareProfile(), loadEver()]).then(() => { if (currentTab === "home") renderHome(); });
 };
@@ -615,20 +780,35 @@ window.switchChild = async id => {
    last meal when that child's Growing Journey leads with meals), the last diaper or potty (by that child's lane), the
    next scheduled task or dose for THAT child, entries for that child still waiting to sync on this phone, and a quiet
    "needs a look" cue that comes only from recorded or scheduled facts: a scheduled dose whose time has passed with no
-   dose record, or a timer running longer than its stale limit. Never from a gap in the records. Every query is per
-   child, so a sibling with many entries never crowds another child out. Tap a card to switch child. */
+   dose record, or a timer running longer than its stale limit. Never from a gap in the records. Every list is per
+   child (inside one request, public.family_glance), so a sibling with many entries never crowds another child out.
+   Tap a card to switch child. */
 let familyGlance = null;
 const cpLoadedFor = new Set();   // siblings' care profiles fetched this session (the child on screen loads its own)
 const FK_KINDS = ["feeding", "food", "diaper", "potty"];
 async function loadFamilyGlance() {
   if (!manyKids()) { familyGlance = null; return; }
   const ids = familyKids.map(k => k.id);
+  // One request for every child (public.family_glance, security invoker: RLS decides what this person sees). The old
+  // per-child path below stays only for a database that doesn't have the function yet.
+  const cps = ids.filter(id => id !== baby?.id && !cpLoadedFor.has(id)).map(id => { cpLoadedFor.add(id); return loadCareProfile(id).catch(() => { }); });
+  const one = await supabaseClient.rpc("family_glance", { p_baby_ids: ids }).then(r => r, e => ({ error: e }));
+  await Promise.all(cps);
+  if (!one.error && one.data) {
+    const g = {}; ids.forEach(id => g[id] = { running: [], rows: [], tasks: [], ok: true });
+    (one.data.running || []).forEach(a => g[a.baby_id]?.running.push(a));
+    (one.data.rows || []).forEach(a => g[a.baby_id]?.rows.push(a));
+    (one.data.tasks || []).forEach(t => g[t.baby_id]?.tasks.push(t));
+    ids.forEach(id => { g[id].tasks = g[id].tasks.filter(t => t.due_at && !t.completed_at && t.source !== "age_based" && !String(t.description || "").includes("[VACCINE")); });
+    familyGlance = g; return;
+  }
+  const missingFn = one.error && (one.error.code === "PGRST202" || one.error.status === 404 || /could not find the function/i.test(one.error.message || ""));
+  if (!missingFn) return;   // offline or another error: keep what was shown
   const per = (id, q) => q.then(r => ({ id, error: r.error, data: r.data || [] }), e => ({ id, error: e, data: [] }));
   const [run, recent, tasks] = await Promise.all([
     supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at,created_by").in("baby_id", ids).eq("in_progress", true),
     Promise.all(ids.map(id => per(id, supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at,created_by,in_progress").eq("baby_id", id).in("kind", FK_KINDS).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(60)))),
-    Promise.all(ids.map(id => per(id, supabaseClient.from("tasks").select("id,baby_id,title,due_at,category,source,description,completed_at").eq("baby_id", id).is("completed_at", null).order("due_at").limit(8)))),
-    ...ids.filter(id => id !== baby?.id && !cpLoadedFor.has(id)).map(id => { cpLoadedFor.add(id); return loadCareProfile(id).catch(() => { }); })
+    Promise.all(ids.map(id => per(id, supabaseClient.from("tasks").select("id,baby_id,title,due_at,category,source,description,completed_at").eq("baby_id", id).is("completed_at", null).order("due_at").limit(8))))
   ]);
   if (run.error && recent.every(r => r.error)) return;   // offline: keep what was shown
   // a kind missing from a child's last 60 entries: one small query for its latest record (still per child)
@@ -647,7 +827,7 @@ function kidLayout(k, rows, running) {
   if (!window.GJ || !k?.date_of_birth) return null;
   try {
     const rf = running.find(a => a.kind === "feeding");
-    return GJ.layout(GJ.ctx({ dob: k.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(k.id), usage: GJ.usage(rows, Date.now(), gjEver[k.id] || []),
+    return GJ.layout(GJ.ctx({ dob: k.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(k.id), usage: gjUsage(k.id, rows), expecting: expectingKid(k),
       running: { breast: !!(rf && /breast/i.test(rf.title || "")), bottle: !!(rf && !/breast/i.test(rf.title || "")) }, rules: k.id === baby?.id ? rules : [], gestWeeks: gestOf(k), corrected: CLINICAL_RULES.corrected_age.on === true }));
   } catch { return null; }
 }
@@ -676,7 +856,7 @@ function familyStripHTML() {
   const agoLine = (kind, t) => Date.now() - new Date(t) < 60000 ? HT(`fk_${kind}_now`) : HT(`fk_${kind}_ago`, { t: ago(t) });
   const card = k => {
     // an expected child: the due date only (nothing is logged before the birth)
-    if (expectingKid(k)) { const on = k.id === baby.id, line = HT("exp_head_due", { date: dshort(k.date_of_birth + "T12:00:00") });
+    if (expectingKid(k)) { const on = k.id === baby.id, line = expHead(k);
       return `<button class="fk-card fk-expected${on ? " on" : ""}" data-kid="${k.id}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(HT(on ? "home_fk_on" : "home_fk_switch", { name: k.name }) + ". " + line)}"><span class="fk-top"><strong>${esc(k.name)}</strong>${on ? `<span class="fk-now" aria-hidden="true">${HT("fk_showing")}</span>` : ""}</span><span class="fk-line fk-lead">${esc(line)}</span></button>`; }
     const G = kidGlance(k), on = k.id === baby.id, g = kidG(k), lines = [];
     const leadLine = G.lastLead ? agoLine(G.lead === "food" ? "meal" : "feed", G.lastLead.occurred_at) : HT(G.lead === "food" ? "fk_no_meal" : "no_feed_yet");
@@ -691,7 +871,7 @@ function familyStripHTML() {
     const look = !!(G.late || G.stale);
     const cues = `${look ? `<span class="fk-cue fk-cue-look">${HT("fk_look")}</span>` : ""}${G.pending ? `<span class="fk-cue fk-cue-sync">⏳ ${HT("fk_sync_n", { n: G.pending })}</span>` : ""}`;
     const spoken = [HT(on ? "home_fk_on" : "home_fk_switch", { name: k.name }), ...lines.map(l => l.replace(/<[^>]+>/g, "")), look ? HT("fk_look") : "", G.pending ? HT("fk_sync_n", { n: G.pending }) : ""].filter(Boolean).join(". ");
-    return `<button class="fk-card${on ? " on" : ""}${look ? " look" : ""}" data-kid="${k.id}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(spoken)}"><span class="fk-top"><strong>${esc(k.name)}</strong>${on ? `<span class="fk-now" aria-hidden="true">${HT("fk_showing")}</span>` : ""}</span>${lines.join("")}${cues ? `<span class="fk-cues">${cues}</span>` : ""}</button>`; };
+    return `<button class="fk-card${on ? " on" : ""}${look ? " look" : ""}" data-kid="${k.id}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(spoken)}"><span class="fk-top"><strong>${esc(k.name)}</strong>${on ? `<span class="fk-now" aria-hidden="true">${HT("fk_showing")}</span>` : ""}</span>${lines.join("")}<span class="fk-cues">${cues}</span></button>`; };
   return `<section class="family-strip fk-n${Math.min(familyKids.length, 4)}" aria-label="${HT("home_children")}">${familyKids.map(card).join("")}</section>`;
 }
 // "3:00 pm" today, "tomorrow 9:00 am", or a short date: when the task is scheduled (never "overdue")
@@ -723,9 +903,9 @@ window.addChild = async () => {
   if (!name || !dob || (!gender && !exp)) { toast(HT("family_t_child_fields")); return; }
   if (!birthDateOk(dob, exp)) return;
   if (familyKids.some(k => k.name.trim().toLowerCase() === name.toLowerCase() && k.date_of_birth === dob)) { toast(HT("family_t_child_exists", { name })); return; }
-  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }).select().single();
+  const { data, error } = await insertChild({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }, exp);
   if (error) { toast(error.message); return; }
-  if (exp) setCare({ "birth.status": "expected" }, { quiet: true, cid: data.id });   // chapter 0 until a parent confirms the arrival
+  if (exp) markExpected(data.id);   // chapter 0 until a parent confirms the arrival
   familyKids = [...familyKids, data]; currentTab = "home"; await switchChild(data.id); loadFamilyGlance().then(() => currentTab === "home" && renderHome());
 };
 /* ---------- Roles (D-019 matrix): owner, parent, caregiver, viewer. The server enforces every rule; the app only
@@ -904,7 +1084,7 @@ const EMO = {
   "😮‍💨": "wind", "⚖": "scale", "🌈": "rainbow", "🚽": "toilet", "⏰": "alarm", "⏱": "clock", "💡": "bulb", "🧠": "bulb", "🧩": "puzzle", "🙅": "no", "📊": "chart",
   "🖨": "printer", "🏠": "home", "🎂": "cake", "✎": "pencil", "📝": "pencil", "📎": "clip", "🍎": "apple", "🔒": "lock", "⬇": "download", "📱": "phone", "📞": "call",
   "👋": "hand", "👐": "hand", "🖐": "hand", "🙋": "hand", "🐢": "turtle", "🎵": "music", "🎶": "music", "🌳": "tree", "🌿": "leaf", "🏃": "run", "⭕": "circle",
-  "🚑": "ambulance", "📴": "offline", "🌫": "fog", "✈": "plane", "🌞": "sun", "🧴": "bottle", "🛟": "buoy", "❄": "snow", "🌸": "flower", "🌊": "wave", "🌧": "rain", "🟤": "circle", "🔗": "link", "▶": "play", "■": "stop", "↻": "repeat", "＋": "plus"
+  "🔁": "repeat", "🔄": "repeat", "🚑": "ambulance", "📴": "offline", "🌫": "fog", "✈": "plane", "🌞": "sun", "🧴": "bottle", "🛟": "buoy", "❄": "snow", "🌸": "flower", "🌊": "wave", "🌧": "rain", "🟤": "circle", "🔗": "link", "▶": "play", "■": "stop", "↻": "repeat", "＋": "plus"
 };
 const icoSVG = (name, cls = "") => `<svg class="ico i-${name}${ICO_TINT.has(name) ? " tint" : ""}${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICO[name]}</svg>`;
 const ICON_RE = /(?:\p{Extended_Pictographic}|[✓＋■↻])(?:️|‍\p{Extended_Pictographic}️?)*/gu;
@@ -957,6 +1137,7 @@ function toast(msg, action) {
   if (!action && typeof msg === "string" && QUIET_SAVE.test(msg)) return;
   document.querySelectorAll(".toast").forEach(t => t.remove());
   const el = document.createElement("div"); el.className = "toast"; el.append(document.createTextNode(msg));
+  el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");   // NCA-05: announced; its buttons stay buttons
   // one action, or several ([Undo, Also for Anaya]); each button runs once and closes the toast
   for (const x of action ? [].concat(action) : []) {
     const b = document.createElement("button"); b.className = "toast-action" + (x.cls ? " " + x.cls : ""); b.textContent = x.label;
@@ -969,7 +1150,10 @@ function toast(msg, action) {
 // In-app confirm (replaces the browser's window.confirm pop-up, which looks out of place in an installed app and
 // is blocked in some webviews). Resolves true for the main button, false for Cancel / tap outside / Escape.
 let kbConfirmBehind = null;   // the layer made inert under the open confirm (A11Y-G)
-function askConfirm(msg, { ok, cancel, danger: dangerOpt, safe = false } = {}) {
+// alt: an optional third choice (resolves "alt"), e.g. "Save as a separate feed" next to "Stop the timer instead".
+// `dismissed`: what tapping outside or Escape answers (default false, the same as Cancel). A question whose Cancel button
+// is itself an action (CCA-04: "Remove") passes another value, so closing it is never taken as that action.
+function askConfirm(msg, { ok, cancel, danger: dangerOpt, safe = false, alt = "", dismissed = false } = {}) {
   const text = String(msg).replace(/\n\nTap OK[\s\S]*$/, "");
   const [head, ...rest] = text.split("\n\n");
   const saveAnyway = /save (it )?anyway|tap ok to save/i.test(msg);
@@ -986,12 +1170,12 @@ function askConfirm(msg, { ok, cancel, danger: dangerOpt, safe = false } = {}) {
     const wrap = document.createElement("div"); wrap.id = "ask-confirm"; wrap.className = "sheet-backdrop confirm-backdrop";
     wrap.innerHTML = `<section class="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-label="${esc(head)}"><div class="sheet-grabber"></div>
       <h2>${esc(head)}</h2>${rest.map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}
-      <div class="confirm-actions"><button type="button" class="secondary" data-a="0">${esc(cancel || HT(saveAnyway ? "common_go_back" : "common_cancel"))}</button><button type="button" class="${danger ? "danger-solid" : "primary"}" data-a="1">${esc(okLabel)}</button></div></section>`;
-    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done(false); } };   // only the top layer closes
+      <div class="confirm-actions${alt ? " has-alt" : ""}"><button type="button" class="secondary" data-a="0">${esc(cancel || HT(saveAnyway ? "common_go_back" : "common_cancel"))}</button>${alt ? `<button type="button" class="secondary" data-a="2">${esc(alt)}</button>` : ""}<button type="button" class="${danger ? "danger-solid" : "primary"}" data-a="1">${esc(okLabel)}</button></div></section>`;
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done(dismissed); } };   // only the top layer closes
     const done = v => { wrap.remove(); document.removeEventListener("keydown", key, true);
       if (kbConfirmBehind && !document.getElementById("ask-confirm")) { kbConfirmBehind.removeAttribute("inert"); kbConfirmBehind = null; }
       kbRestoreFocus(opener); resolve(v); };
-    wrap.addEventListener("click", e => { if (e.target === wrap) return done(false); const b = e.target.closest("button[data-a]"); if (b) done(b.dataset.a === "1"); });
+    wrap.addEventListener("click", e => { if (e.target === wrap) return done(dismissed); const b = e.target.closest("button[data-a]"); if (b) done(b.dataset.a === "1" ? true : b.dataset.a === "2" ? "alt" : false); });
     document.addEventListener("keydown", key, true);
     document.body.append(wrap); wrap.querySelector(safe ? '[data-a="0"]' : '[data-a="1"]')?.focus();   // safe: Cancel is the default
   });
@@ -1039,6 +1223,10 @@ async function feedAmountOk(ml) {
 }
 // Times in the future can't have happened yet (a slip on the date picker).
 const isFuture = time => new Date(time) > new Date(Date.now() + 5 * 60000);
+// Audit A-11: nothing can be recorded before the child was born (the calendar already greys those days out).
+const beforeBirth = (time, kid = baby) => !!kid?.date_of_birth && new Date(time) < new Date(kid.date_of_birth + "T00:00:00");
+// Audit A-08: a typed amount (feed ml, water ml, a measurement) must be a number above 0; an empty box is fine.
+const amountBad = v => { const t = String(v ?? "").trim(); if (!t) return false; const n = Number(t.replace(",", ".")); return !isFinite(n) || n <= 0; };
 
 /* ---------- colours: baby accent + light/dark mode ---------- */
 const MODE_KEY = "bc.mode"; // "clock" | "auto" | "light" | "dark"
@@ -1067,7 +1255,13 @@ function applyTheme() {
 darkQuery?.addEventListener?.("change", applyTheme);
 // A tapped lock-screen notification opens that reminder (and its child), not just the list.
 let pendingNoteId = null;
-navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open-notifications" && baby) { pendingNoteId = e.data.id || null; go("notifications"); } });
+// CS-18: a reminder tapped while a log form is open asks first; the form (and what was filled in) stays unless the parent leaves it
+window.openNotificationsFromPush = async id => {
+  if (!baby) return;
+  if (currentTab === "log" && document.getElementById("kind") && !await askConfirm(HT("log_leave_q", { name: baby.name }), { ok: HT("common_leave"), cancel: HT("log_keep_editing"), danger: false })) return;
+  pendingNoteId = id || null; go("notifications");
+};
+navigator.serviceWorker?.addEventListener?.("message", e => { if (e.data?.type === "open-notifications" && baby) openNotificationsFromPush(e.data.id); });
 window.setMode = mode => { try { localStorage.setItem(MODE_KEY, mode); } catch {} applyTheme(); renderApp(); };
 window.toggleNight = () => window.setMode(document.body.dataset.mode === "dark" ? "light" : "dark");
 // At 9 PM and 6 AM an open app changes by itself (only in "Night by the clock"); nothing is saved or logged.
@@ -1083,7 +1277,7 @@ setInterval(() => {
 function openSheet(html, label = "Details") {
   closeSheet();
   const wrap = document.createElement("div");
-  wrap.id = "sheet"; wrap.className = "sheet-backdrop";
+  wrap.id = "sheet"; wrap.className = "sheet-backdrop"; sheetCtx = { childId: baby?.id || null, familyId, name: baby?.name || "" };   // the child this sheet is for (child context contract)
   wrap.innerHTML = `<section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="sheet-grabber"></div>${html}</section>`;
   wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet(); });
   // A dialog takes the focus (WCAG 2.4.3): the page behind is inert, focus moves in, Escape closes, focus returns.
@@ -1102,7 +1296,7 @@ let kbLastClose = 0;   // when a sheet last closed: a screen redraw right after 
 window.closeSheet = () => {
   const had = document.getElementById("sheet"); if (had) kbLastClose = Date.now(); had?.remove(); document.getElementById("app")?.removeAttribute("inert");
   if (had && sheetOpener && document.contains(sheetOpener)) { try { sheetOpener.focus({ preventScroll: true }); } catch { } }
-  sheetOpener = null; kbRestoreFocus(null);
+  sheetOpener = null; kbRestoreFocus(null); if (had) sheetCtx = null;
   if (pendingRefresh) refreshSoon();
 };
 
@@ -1125,14 +1319,35 @@ function kbRestoreFocus(prefer) {
 let kbLastFocus = 0, kbKeys = false;   // only for keyboard users: touch users never get a moved focus ring
 document.addEventListener("keydown", e => { if (e.key === "Tab" || e.key === "Enter" || e.key === " ") kbKeys = true; }, true);
 document.addEventListener("pointerdown", () => { kbKeys = false; }, true);
-document.addEventListener("focusin", e => { if (e.target !== document.body) kbLastFocus = Date.now(); });
+document.addEventListener("focusin", e => { if (e.target !== document.body) kbLastFocus = Date.now(); kbRemember(e.target); });
+// Audit D-10: where a keyboard user was on each screen. A one-tap log or a Save redraws the screen; focus then goes back
+// to the same control (the lane button, the tile), else to the toast's Undo, and only as a last resort the Add button.
+const KB_FOCUSABLE = "button, a[href], summary, [tabindex]:not([tabindex='-1']), input, select, textarea";
+const kbFocusAt = {};
+const kbSig = (n, loose) => [n.tagName, n.getAttribute("onclick") || "", n.id || "", n.dataset.go || n.dataset.kid || n.dataset.value || n.dataset.s || "", loose ? "" : n.getAttribute("aria-label") || ""].join("|");
+// NU-02: a timer control that turns into another one (Start → Stop, Stop → Start) names its successor (data-kb-next);
+// after the redraw focus goes to that control (data-kb), never to an older toast's button.
+function kbRemember(t) {
+  const app = document.getElementById("app"), n = t && t.closest && t.closest(KB_FOCUSABLE);
+  if (!n || !app || !app.contains(n) || typeof currentTab === "undefined") return;
+  const loose = n.getAttribute("onclick") || n.id ? kbSig(n, true) : null;
+  kbFocusAt[currentTab] = { full: kbSig(n), loose, next: n.dataset.kbNext || null, idx: loose ? [...app.querySelectorAll(KB_FOCUSABLE)].filter(x => kbSig(x, true) === loose).indexOf(n) : 0 };
+}
+function kbFind() {
+  const k = typeof currentTab !== "undefined" && kbFocusAt[currentTab], app = document.getElementById("app"); if (!k || !app) return null;
+  const all = [...app.querySelectorAll(KB_FOCUSABLE)].filter(n => !n.closest("[inert]") && n.getClientRects().length);
+  if (k.next) { const nx = all.find(n => n.dataset.kb === k.next); if (nx) return nx; }
+  return all.find(n => kbSig(n) === k.full) || (k.loose && (all.filter(n => kbSig(n, true) === k.loose)[Math.max(0, k.idx)] || all.find(n => kbSig(n, true) === k.loose))) || null;
+}
 new MutationObserver(() => { if (!kbKeys || Date.now() - Math.max(kbLastClose, kbLastFocus) > 4000) return;
-  setTimeout(() => { if ((!document.activeElement || document.activeElement === document.body) && !document.getElementById("sheet")) kbRestoreFocus(document.querySelector(".tab-pouch")); }, 0);
+  setTimeout(() => { if ((!document.activeElement || document.activeElement === document.body) && !document.getElementById("sheet")) kbRestoreFocus(kbFind() || document.querySelector(".tab-pouch")); }, 0);
 }).observe(document.getElementById("app") || document.body, { childList: true });
 // Any layer leaving the page (also by a screen refresh): if focus fell to <body>, put it somewhere sensible.
 new MutationObserver(muts => {
   if (!muts.some(m => [...m.removedNodes].some(n => n.id === "sheet" || n.id === "ask-confirm" || n.classList?.contains("kb-closing")))) return;
-  setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) kbRestoreFocus(null); }, 0);
+  // NCA-06: a question closed from the keyboard (the short-timer "Keep?") while the screen redrew: back to the control the
+  // person was on, or the one that replaced it (Stop → Start), not the page title
+  setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) kbRestoreFocus(kbKeys && !document.getElementById("sheet") ? kbFind() : null); }, 0);
 }).observe(document.body, { childList: true });
 const KB_FIELD = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, select, [contenteditable=true]";
 // How much of the visible screen is covered for this element: the dock, the sticky Save bar, the chat bar (on the
@@ -1234,7 +1449,15 @@ function init() {
   const handle = s => {
     session = s;
     if (recoveryMode || location.hash.includes("type=recovery")) { recoveryMode = true; renderResetPassword(); return; }
-    if (!s) { resetWorkspace(); renderAuth(); return; }
+    if (!s) {
+      // PSD-10: signed out without Log out on this phone (the session ended elsewhere, or expired for good): this account's
+      // copies go too, after saying what was still waiting (and offering a copy)
+      const was = loadedUserId; resetWorkspace(); renderAuth();
+      if (was && !selfSignOut) forgetAfterSignOut(was, "remote");
+      else if (!was && !selfSignOut) { let kept = null; try { kept = localStorage.getItem(KEPT_UNSENT); } catch { } if (kept) forgetAfterSignOut(kept, "remote"); }   // CCA-04: kept last time: asked again
+      return;
+    }
+    try { if (localStorage.getItem(KEPT_UNSENT) === s.user.id) localStorage.removeItem(KEPT_UNSENT); } catch { }   // the same parent is back: their queue sends
     if (loadedUserId === s.user.id) return; // same parent: keep the current screen
     loadedUserId = s.user.id; loadWorkspace();
   };
@@ -1364,8 +1587,12 @@ window.saveNewPassword = async function () {
   if (p !== q) { toast(HT("auth_pw_mismatch")); return; }
   const result = await supabaseClient.auth.updateUser({ password: p });
   if (result.error) { toast(result.error.message); return; }
-  toast(HT("auth_pw_updated"));
-  await supabaseClient.auth.signOut(); renderAuth();
+  const uid = session?.user?.id;
+  selfSignOut = true;
+  if (uid && !isOffline()) { try { if (outboxRead().length) await flushOutbox(); if (cpQueue().length) await flushCareQueue(); if (ackQueue().length) await flushAckQueue(); } catch { } }
+  await forgetAfterSignOut(uid, "reset");
+  try { await supabaseClient.auth.signOut(); } catch { }
+  resetWorkspace(); session = null; renderAuth(); toast(HT("auth_pw_updated")); selfSignOut = false;
 };
 window.authAction = async mode => {
   const email = document.getElementById("email").value.trim(), password = document.getElementById("password").value;
@@ -1414,10 +1641,10 @@ function forgetPhoneCopies() {
 // No longer in that family (removed while offline, or left elsewhere): its copies on this phone go at the next check.
 function forgetFamilyCopies(uid) {
   forgetPhoneCopies(); helperData = null;
-  try { Object.keys(localStorage).filter(k => k === `bc.child.${uid}` || k.startsWith(`bc.ls.${uid}.`) || k.startsWith("bc.reminders.") || k.startsWith("bc.ideaFavs.") || k === "bc.toasted" || k === "bc.tasks.ensured").forEach(k => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter(k => k === `bc.child.${uid}` || k.startsWith(`bc.ls.${uid}.`) || k.startsWith(`bc.gjlast.${uid}.`) || k.startsWith("bc.reminders.") || k.startsWith("bc.ideaFavs.") || k === "bc.toasted" || k === "bc.tasks.ensured").forEach(k => localStorage.removeItem(k)); } catch {}
 }
 function forgetChildCopies(uid, cid) {
-  try { Object.keys(localStorage).filter(k => k.startsWith(`bc.ls.${uid}.${cid}.`) || k === `bc.ideaFavs.${cid}` || k.endsWith(`.${cid}`) && k.startsWith("bc.reminders.")).forEach(k => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter(k => k.startsWith(`bc.ls.${uid}.${cid}.`) || k === `bc.gjlast.${uid}.${cid}` || k === `bc.home.helper.${uid}.${cid}` || k === `bc.home.meds.${uid}.${cid}` || k === `bc.ideaFavs.${cid}` || k.endsWith(`.${cid}`) && k.startsWith("bc.reminders.")).forEach(k => localStorage.removeItem(k)); } catch {}
 }
 // Family, baby, members and profiles in one round of requests sent together (they used to go one after another).
 async function fetchWorkspace() {
@@ -1436,7 +1663,7 @@ async function fetchWorkspace() {
     kids: (bab.data || []).filter(b => b.family_id === fid), baby: pickChild((bab.data || []).filter(b => b.family_id === fid)), babyError: bab.error,
     profilesSupported: !prof.error, profiles: Object.fromEntries((prof.data || []).filter(p => ids.has(p.user_id)).map(p => [p.user_id, p])) };
 }
-function startWorkspace() { applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox(); flushAckQueue(); }
+function startWorkspace() { applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox(); flushAckQueue(); flushCareQueue(); }
 async function loadWorkspace() {
   const copy = readPhoneCopy(session.user.id);
   if (copy?.familyId && copy.baby) {
@@ -1482,8 +1709,19 @@ async function refreshWorkspace() {
     try { localStorage.removeItem(HOME_KEY(uid)); } catch { }
   }
   const changed = JSON.stringify([w.baby, w.members, w.profiles]) !== JSON.stringify([baby, members, profiles]);
+  const shownKid = baby;
   familyKids = w.kids || []; baby = familyKids.find(k => k.id === baby?.id) || w.baby; members = w.members; profiles = w.profiles; profilesSupported = w.profilesSupported; savePhoneCopy(); applyRole();
   if (profilesSupported && !profiles[uid]) { renderParentSetup(); return; }
+  // Audit v4 CS-06: the child on screen is no longer in this person's care. Before anything else can be tapped: open sheets
+  // close, the screen repaints at once for the child now shown, and the parent is told. An open log form stays (its Save
+  // is refused with its own message, A-05); nothing is ever saved for the sibling instead.
+  if (shownKid && baby?.id !== shownKid.id) {
+    homeCache = readHomeCopy(uid); helperData = null; tasksById = {}; medsById = {}; rules = []; myPrefs = null; ensuredFor = ""; medProfile = null; applyTheme();
+    if (currentTab !== "log") { closeSheet(); app.innerHTML = shell(skeleton()); pendingRefresh = false; renderApp(); }
+    toast(HT("ctx_kid_removed", { name: shownKid.name, other: baby.name }), 7000);
+    Promise.all([loadRules(), loadMyPrefs(), loadCareProfile(), loadEver()]).then(() => { if (currentTab === "home") renderHome(); }, () => { });
+    return;
+  }
   if (changed) { applyTheme(); if (homeCache) homeCache.sig = ""; refreshSoon(); }
 }
 function resetWorkspaceKeepSession() {
@@ -1568,9 +1806,9 @@ window.createBaby = async () => {
   const exp = expectingChosen(), name = document.getElementById("babyname").value.trim() || (exp ? HT("exp_default_name") : ""), dob = document.getElementById("baby-dob").value, gender = document.getElementById("baby-gender").value;
   if (!name || !dob || (!gender && !exp)) { toast(HT("auth_baby_missing")); return; }
   if (!birthDateOk(dob, exp)) return;
-  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }).select().single();
+  const { data, error } = await insertChild({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }, exp);
   if (error) { toast(error.message); return; }
-  if (exp) setCare({ "birth.status": "expected" }, { quiet: true, cid: data.id });   // chapter 0 until a parent confirms the arrival
+  if (exp) markExpected(data.id);   // chapter 0 until a parent confirms the arrival
   baby = data; applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox();
   try { if (!localStorage.getItem(kbWelcomeKey())) kbWelcomePending = true; } catch { }   // a new family: the welcome story plays once on the first Today
   await loadProfiles();
@@ -1641,14 +1879,50 @@ let animateNext = true;
 // A light tap on phones that support it (Android); iPhones ignore it silently.
 const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { } };
 // Placeholder shapes while a screen's data loads.
-const skeleton = () => `<div class="sk-page" aria-busy="true" aria-label="Loading"><div class="skeleton sk-title"></div><div class="skeleton sk-row"></div><div class="sk-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="skeleton sk-row tall"></div><div class="skeleton sk-row"></div></div>`;
+const skeleton = () => `<div class="sk-page" aria-busy="true" aria-label="${HT("sh_loading")}"><div class="skeleton sk-title"></div><div class="skeleton sk-row"></div><div class="sk-grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><div class="skeleton sk-row tall"></div><div class="skeleton sk-row"></div></div>`;
+// Audit v4 CS-02/CS-12: a screen that loads before it paints, paints only for the child and screen it was started for,
+// and only if no newer paint has started since (a quick switch between twins never shows one child's records under the
+// other, and a late answer never paints over the screen the parent has moved to).
+let viewSeq = 0;
+const viewToken = () => ({ n: ++viewSeq, cid: baby?.id, tab: currentTab });
+const viewStale = t => !baby || baby.id !== t.cid || currentTab !== t.tab || viewSeq !== t.n;
+/* ---------- Child context contract (docs/kangaboo/ops/CHILD-CONTEXT.md) ----------
+   Anything that will save for a child binds that child when it STARTS (a form, a sheet, a timer tap, a one-tap, a
+   Helper tile, a confirmation), and checks the binding again right before every write, after any awaited question or
+   request: the child must still be in this family and this person's access (familyKids), and still the child on screen.
+   If not, nothing is saved and the parent is told whose entry it was; it is never redirected to the sibling now shown.
+   - bindChild(kid): { childId, familyId, name, token } for the child given (default: the child on screen; while a sheet
+     is open, the child that sheet was opened for).
+   - childStillOk(ctx): the check, with the message; kidFor(ctx): the child's id for a write, or a ChildGone error that
+     stops the handler before anything is written (caught below, with the message).
+   - viewToken()/viewStale(t): the same idea for screens that load before they paint. */
+let ctxSeq = 0, sheetCtx = null, paintedKid = null;
+const bindChild = (kid = null) => { const k = kid || (document.getElementById("sheet") && sheetCtx ? familyKids.find(x => x.id === sheetCtx.childId) || { id: sheetCtx.childId, name: sheetCtx.name }
+  : paintedKid && paintedKid !== baby?.id ? familyKids.find(x => x.id === paintedKid) || { id: paintedKid, name: "" } : baby);
+  return { childId: k?.id || null, familyId, name: k?.name || "", token: ++ctxSeq }; };
+// (a family set up in this session may not have its child list loaded yet: then the one child on screen is the list)
+const childAccessible = ctx => !!ctx?.childId && ctx.familyId === familyId && (familyKids.length ? familyKids.some(k => k.id === ctx.childId) : baby?.id === ctx.childId);
+function childStillOk(ctx, { quiet = false, current = true } = {}) {
+  if (childAccessible(ctx) && (!current || baby?.id === ctx.childId)) return true;
+  if (!quiet) toast(HT(childAccessible(ctx) ? "ctx_child_changed" : "log_kid_gone", { name: ctx?.name || "" }), 9000);
+  return false;
+}
+class ChildGone extends Error { constructor(ctx) { super("child context changed"); this.ctx = ctx; } }
+const kidFor = (ctx, opts) => { if (childStillOk(ctx, { quiet: true, ...opts })) return ctx.childId; throw new ChildGone(ctx); };
+window.addEventListener("unhandledrejection", e => { if (e.reason instanceof ChildGone) { e.preventDefault(); childStillOk(e.reason.ctx); } });
+// With more than one child, a child-specific screen says whose it is under its title (CS-08)
+const kidSub = () => manyKids() && baby ? esc(HT("more_notes_for_name", { name: baby.name })) : "";
 // The pouch's plus: raised from the velvet (light catches its top edge, a soft shadow sits under it) in deep teal;
 // the pouch's own grain lies over it, so it reads as part of the fabric, not a sticker.
 const KB_PLUS = `<svg class="pouch-plus" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><defs><linearGradient id="kbPlusG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="pp-s0"/><stop offset=".55" class="pp-s1"/><stop offset="1" class="pp-s2"/></linearGradient></defs><path class="pp-shadow" d="M14 7.5v13M7.5 14h13"/><path class="pp-hi" d="M14 7.5v13M7.5 14h13"/><path class="pp-body" d="M14 7.5v13M7.5 14h13"/></svg>`;
 function shell(content) {
   setTimeout(paintPhotos, 0); setTimeout(armBack, 0);
+  paintedKid = baby?.id || null;   // the child this screen is painted for (child context contract: bindChild)
   const active = NAV_OF[currentTab === "log" && ["memories", "growth", "health"].includes(logFrom) ? logFrom : TAB_OF[currentTab] || currentTab] || "home";
-  const tab = (id, icon, label) => `<button class="${active === id ? "active" : ""}"${active === id ? ' aria-current="page"' : ""} onclick="go('${id}')" aria-label="${label}">${icon}<small>${label}</small></button>`;
+  // aria-current only on the dock's own pages; Memories, Dreamland, More, Notifications and Profile keep Today lit as
+  // their parent but are not "the current page" Today (audit D-11)
+  const onTab = ["home", "helper", "routine", "growth", "health"].includes(currentTab);
+  const tab = (id, icon, label) => `<button class="${active === id ? "active" : ""}"${active === id && onTab ? ' aria-current="page"' : ""} onclick="go('${id}')" aria-label="${label}">${icon}<small>${label}</small></button>`;
   // The Log pouch opens the Add menu on every screen with a dock. Boo's ear tips peek over it; they hide while a fever
   // warning is on screen (no mascot next to a clinical alert).
   const pouch = `<button class="fab tab-pouch" onclick="openQuickMenu()" aria-label="${HT("home_dock_add")}"><span class="pouch-back" aria-hidden="true"></span><span class="pouch-ears" aria-hidden="true"><img src="kangaboo/dock/dock-boo-288.webp?v=k3" alt="" width="288" height="353"></span><span class="pouch-body" aria-hidden="true">${KB_PLUS}</span></button>`;
@@ -1665,7 +1939,7 @@ function shell(content) {
 }
 // `back`: a back arrow before the title (screens reached from a menu or the bell, and More).
 // Main screens (no back arrow) get the "You" button top right: profile, family and settings (More) live there now.
-const pageHead = (title, sub = "", back = "") => `<header class="page-head${back ? " with-back" : ""}">${back ? `<button class="back-btn" onclick="${back}" aria-label="Back">${SVG.left}</button>` : ""}<div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${!back && baby ? `<button class="icon-btn head-you" onclick="go('more')" aria-label="Profile and settings">${navIco("profile", SVG.user, "control", 26)}</button>` : ""}</header>`;
+const pageHead = (title, sub = "", back = "") => `<header class="page-head${back ? " with-back" : ""}">${back ? `<button class="back-btn" onclick="${back}" aria-label="${HT("back")}">${SVG.left}</button>` : ""}<div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${!back && baby ? `<button class="icon-btn head-you" onclick="go('more')" aria-label="${HT("home_profile_settings")}">${navIco("profile", SVG.user, "control", 26)}</button>` : ""}</header>`;
 let prevTab = "home";
 window.goBack = () => go(prevTab && prevTab !== currentTab && prevTab !== "log" ? prevTab : "home");
 // D-003 (owner-approved, option B): the phone's Back gesture works inside the app. It closes an open sheet first,
@@ -1720,6 +1994,7 @@ new MutationObserver(() => {
   }
 }).observe(app, { childList: true });
 window.go = (tab, { anim = true } = {}) => {
+  swapTap = null;   // NCA-01: a new screen is never "the control that replaced the one just tapped"
   // Older screen names map onto the new tabs.
   if (tab === "tasks") { routineTab = "tasks"; tab = "routine"; }
   if (tab === "stats") { growthTab = "growth"; tab = "growth"; }
@@ -1733,7 +2008,7 @@ window.go = (tab, { anim = true } = {}) => {
   // The loading placeholder keeps the tab bar (it used to vanish for the 3–5 s a screen took to load).
   if (!same && !(tab === "home" && homeCache?.key === homeKey())) {
     const cached = !isOffline() && screenCache.get(cacheKey());
-    if (cached) { app.innerHTML = cached; app.querySelector(".shell")?.classList.remove("anim"); animateNext = false; setTimeout(paintPhotos, 0); }
+    if (cached) { app.innerHTML = cached; paintedKid = baby?.id || null; app.querySelector(".shell")?.classList.remove("anim"); animateNext = false; setTimeout(paintPhotos, 0); }
     else { const keep = animateNext; app.innerHTML = shell(skeleton()); animateNext = keep; }
   }
   renderApp();
@@ -1753,7 +2028,7 @@ const QUICK_ACTIONS = [
 window.openQuickMenu = () => { if (viewOnly()) return; if (expectingKid(baby)) { openExpectQuick(); return; } const QL = gjLayout(); openSheet(`<div class="pouch-rim" aria-hidden="true"><div class="pr-mouth"></div><div class="pr-boo"></div>
     <svg class="pr-lip" viewBox="0 0 220 40" preserveAspectRatio="none"><defs><linearGradient id="kbLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF3E6"/><stop offset="1" stop-color="#F8ECDA"/></linearGradient></defs>
       <path class="lip-fill" d="M0 26 C40 26 62 6 110 6 C158 6 180 26 220 26 Z"/><path class="lip-stitch" d="M46 22 C66 17 80 11 110 11 C140 11 154 17 174 22"/></svg></div>
-  <div class="sheet-head"><div><h2>${HT("qm_title")}</h2><p class="sheet-sub">${esc(HT("qm_sub", { name: baby?.name || "baby" }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="Close">×</button></div>
+  <div class="sheet-head"><div><h2>${HT("qm_title")}</h2><p class="sheet-sub">${esc(HT("qm_sub", { name: baby?.name || "baby" }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
   <div class="add-grid"><div class="kind-grid">${QUICK_ACTIONS.filter(q => !QL || QL.sheetTop.includes(q.label.toLowerCase())).map(q => { const o = KB_QA_OBJ[q.label]; return `<button class="kind-tile tone-${q.tone}${o ? " has-obj" : ""}" onclick="${q.run}" title="${esc(qaLabel(q))}"><span class="kt-art">${o ? kbObj(o, "", 64) : q.icon}</span><span class="kt-label">${esc(qaLabel(q))}</span></button>`; }).join("")}</div>
   <p class="qm-label">${HT("more_to_log")}</p>
   <div class="kind-grid more-kinds">${(QL ? QL.sheetMore : ["food", "potty", "bath", "growth", "health", "vaccine", "note"]).map(k => `<button class="kind-tile tone-${kindOf(k).tone}${KB_OBJ_OF[k] ? " has-obj" : ""}" onclick="quickLog('${k}')" title="${esc(kindLabel(k))}"><span class="kt-art">${KB_OBJ_OF[k] ? kbObj(KB_OBJ_OF[k], "", 44) : kindOf(k).icon}</span><span class="kt-label">${esc(kindLabel(k))}</span></button>`).join("")}</div>
@@ -1782,7 +2057,7 @@ function kbBabyState(at = Date.now()) {
   const s = runningTimer("sleep"); if (s) return fresh(s) ? "sleeping" : "unknown";
   const f = runningTimer("feeding"); if (f) return fresh(f) ? "feeding" : "unknown";
   const acts = childActs().filter(a => !a.in_progress && !stoppedLocally(a.id) || stoppedLocally(a.id));
-  const woke = acts.filter(a => a.kind === "sleep").map(a => sleepEnd(a)).filter(t => age(t) >= -300000 && age(t) < R.wakeMin * 60000);
+  const woke = acts.filter(a => a.kind === "sleep" && sleepHasEnd(a)).map(a => sleepEnd(a)).filter(t => age(t) >= -300000 && age(t) < R.wakeMin * 60000);
   // Only a recorded wake-up (the end of a recorded sleep) shows "awake". A recent feed is not proof of wakefulness
   // (babies feed half asleep, dream feeds, a feed logged later): with no running timer and no recent wake-up, neutral.
   return woke.length ? "awake" : "unknown";
@@ -1793,13 +2068,11 @@ function kbBabyState(at = Date.now()) {
    each new card, so the canvas never restarts. The artwork shows Boo awake (open eyes): while a sleep is recorded and
    the set has no closed-eye art (embraceSleep false), the card shows Boo's complete sleepy figure instead. */
 var embraceOK = false, embraceSleep = false, embraceHost = null, embraceCtl = null;   // var: applyTheme may run before this line
-const embraceState = () => ({ sleeping: "sleeping", feeding: "awake", awake: "awake" })[kbBabyState()] || "unknown";
+// a running feed is not proof of wakefulness (audit D-07): neutral; only a recorded wake-up is "awake", a running sleep "asleep"
+const embraceState = () => ({ sleeping: "sleeping", awake: "awake" })[kbBabyState()] || "unknown";
 const embraceTheme = () => document.body.classList.contains("in-sleep-world") || (typeof nightCare === "function" && nightCare()) ? "night" : document.body.dataset.mode === "dark" ? "dark" : "day";
 // the embrace may show now: art approved, and the picture can match the record (a running sleep needs closed eyes)
 const embraceFits = asleep => embraceOK && (embraceSleep || !(asleep || embraceState() === "sleeping"));
-// The owner is choosing the Living Embrace edge (soft dissolve, belly curve or wider): one remembered choice per phone,
-// set from the review hub; the default stays the approved soft dissolve until a decision is recorded.
-try { const e = localStorage.getItem("kb.embraceEdge"); if (/^(belly|wide)$/.test(e || "")) document.body.dataset.embraceEdge = e; } catch { }
 function placeEmbrace() {
   const slot = app.querySelector(".now-embrace"); if (!slot || !embraceOK || !window.LivingEmbrace) return;
   if (!embraceHost) { embraceHost = document.createElement("div"); embraceHost.className = "rn-embrace-host"; embraceCtl = LivingEmbrace.attach(embraceHost, { state: embraceState(), theme: embraceTheme() }); }
@@ -1853,11 +2126,11 @@ window.kbPlayWelcome = () => {
   try { localStorage.setItem(kbWelcomeKey(), "1"); } catch { }
   if (kbStill() || navigator.connection?.saveData || !document.querySelector(".tab-pouch")) return;
   document.body.classList.add("kb-welcoming");
-  const ov = document.createElement("div"); ov.id = "kb-welcome"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Welcome to Kangabooh");
+  const ov = document.createElement("div"); ov.id = "kb-welcome"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", HT("kw_label"));   // the mascot is named Boo wherever copy mentions it (B-33)
   ov.innerHTML = `<div class="kw-stage"><video class="kw-film" muted playsinline preload="auto" poster="kangaboo/welcome/welcome-poster.jpg?v=k1" aria-hidden="true">
       <source src="kangaboo/welcome/welcome-story.mp4?v=k1" type="video/mp4"></video></div>
-    <p class="kw-line">Every little moment, safe in one pouch.</p>
-    <button class="kw-skip" type="button">Skip</button>`;
+    <p class="kw-line">${HT("kw_line")}</p>
+    <button class="kw-skip" type="button">${HT("kw_skip")}</button>`;
   document.body.append(ov);
   const v = ov.querySelector("video"), skip = ov.querySelector(".kw-skip");
   let done = false;
@@ -1941,7 +2214,7 @@ async function renderApp() {
   if (!baby) return;
   window.I18N?.pageLang?.(true);   // every screen is translated now; English-only islands carry lang="en"
   savePhoneCopy(); paintNetBar();
-  if (isOffline() && !OFFLINE_SCREENS.includes(currentTab)) {
+  if (isOffline() && !OFFLINE_SCREENS.includes(currentTab) && !(currentTab === "routine" && routineTab === "log")) {
     const names = { routine: "Routine", growth: "Growth", memories: "Memories", health: "Health", notifications: "Notifications", report: "The report", summary: "The summary", assistant: "Ask AI", profile: "Baby profile" };
     return renderNeedsNet(names[currentTab] || "This screen");
   }
@@ -1963,14 +2236,14 @@ async function renderApp() {
     default: return renderMore();
   }
 }
-const growthHead = () => pageHead(HT("growth_title")) + segmentsHTML([["growth", "📏 " + HT("growth_seg_growth")], ["milestones", "🌟 " + HT("growth_seg_milestones")], ["ideas", "🧩 " + HT("growth_seg_ideas")]], growthTab, "setGrowthTab");
+const growthHead = () => pageHead(HT("growth_title"), kidSub()) + segmentsHTML([["growth", "📏 " + HT("growth_seg_growth")], ["milestones", "🌟 " + HT("growth_seg_milestones")], ["ideas", "🧩 " + HT("growth_seg_ideas")]], growthTab, "setGrowthTab");
 window.setGrowthTab = t => { growthTab = t; renderApp(); };
 
 /* ---------- Home ---------- */
-const expDueText = () => HT("exp_head_due", { date: dshort(baby.date_of_birth + "T12:00:00") });   // chapter 0: the due date, never "0 days old"
+const expDueText = () => expHead(baby);   // chapter 0: the due date, never "0 days old"
 const ageText = () => expectingKid(baby) ? expDueText() : ageAt(new Date());
 // Ages in Hindi use the neutral "उम्र: 4 महीने" form (no gender agreement needed); same steps as the English ageAt.
-const ageWordsHi = (days, months = Math.floor(days / 30.44)) => days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 90 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : months < 24 ? HT("home_age_months", { n: months }) : HT("home_age_years", { n: Math.floor(months / 12) });
+const ageWordsHi = (days, months = Math.floor(days / 30.44)) => days === 0 ? HT("home_age_born") : days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : months < 3 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : months < 24 ? HT("home_age_months", { n: months }) : HT("home_age_years", { n: Math.floor(months / 12) });
 // Months and years by the calendar (GJ.age): a child is 12 months on the first birthday and 2 years on the second (counting
 // 30.44-day months used to say "11 months" and "1 years" on those days); `days` is the fallback if the engine is missing.
 const calMonths = (dob, at, days) => window.GJ && dob ? GJ.age(dob, at).months : Math.floor(days / 30.44);
@@ -1989,8 +2262,12 @@ const homeKey = () => `${baby?.id}:${localDate(new Date())}`;
 // Entries still waiting in the outbox, shaped like rows from the database.
 // A timer still waiting in the outbox stays "running" (it used to be shown as finished, so Home dropped it and the
 // Start button came back, letting a second timer start).
-const pendingRows = () => outboxRead().filter(r => !r.op && r.baby_id === baby?.id).map(r => actsById[r.id] || { ...r, created_by: session.user.id, created_at: r.occurred_at, in_progress: !!r.in_progress, ended_at: r.ended_at || null, data: deriveData(r.kind, r.title, r.details) });
+const pendingRows = () => outboxRead().filter(r => (!r.op || (r.show && MED_OPS.includes(r.op))) && r.baby_id === baby?.id).map(r => actsById[r.id] || (r.op ? medPendingRow(r) : { ...r, created_by: session.user.id, created_at: r.occurred_at, in_progress: !!r.in_progress, ended_at: r.ended_at || null, data: deriveData(r.kind, r.title, r.details) }));
+const medPendingRow = r => { const details = ["Medicine status: " + (r.op === "dose" ? r.status : r.status || "Given"), r.note || ""].filter(Boolean).join(" · ");
+  return { id: r.id, family_id: familyId, baby_id: r.baby_id, kind: "medicine", title: r.title, details, occurred_at: r.occurred_at, created_by: session.user.id, created_at: r.occurred_at, in_progress: false, ended_at: null, data: deriveData("medicine", r.title, details) }; };
 function mergePending(rows, keep = () => true) {
+  const gone = new Set(outboxRead().filter(r => r.op === "delete").map(r => r.id));
+  if (gone.size && rows) rows = rows.filter(a => !gone.has(a.id));
   const changes = outboxRead().filter(r => r.op === "update");
   if (changes.length && rows) rows = rows.map(a => changes.filter(c => c.id === a.id).reduce((x, c) => ({ ...x, ...c.patch, data: deriveData(x.kind, c.patch.title ?? x.title, c.patch.details ?? x.details) }), a)).filter(a => keep(a));
   const have = new Set((rows || []).map(a => a.id)), extra = pendingRows().filter(a => !have.has(a.id) && keep(a));
@@ -2015,6 +2292,7 @@ async function renderHome() {
   fresh.res[0].data = keepJustSaved(fresh.res[0].data, a => new Date(a.occurred_at) >= today0);
   fresh.res[1].data = keepJustSaved(fresh.res[1].data, a => ["feeding", "diaper", "sleep"].includes(a.kind));
   if (fresh.res[2] && !fresh.res[2].error) fresh.res[2].data = (keepJustSaved(fresh.res[2].data, a => !!a.in_progress) || []).filter(a => !stoppedLocally(a.id));
+  if (!medCopied.has(baby.id)) { medCopied.add(baby.id); medPlansFor(baby.id); }   // MED-03: the course list kept for offline
   const sig = JSON.stringify(fresh.res.map(r => r.data)) + fresh.handover + JSON.stringify(familyGlance);
   const changed = !homeCache || homeCache.sig !== sig || homeCache.key !== fresh.key;
   homeCache = { ...fresh, sig };
@@ -2065,7 +2343,8 @@ function paintHome(H) {
   const [dayRes, recentRes, runningRes, taskRes, doneRes, vaxRes, apptRes] = H.res;
   if (dayRes.error) { toast(dayRes.error.message); return; }
   timersSupported = !runningRes.error;
-  const today = dayRes.data || [], recent = recentRes.data || [], running = runningRes.data || [];
+  const byNewest = (a, b) => (new Date(b.occurred_at) - new Date(a.occurred_at)) || (new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  const today = (dayRes.data || []).slice().sort(byNewest), recent = (recentRes.data || []).slice().sort(byNewest), running = runningRes.data || [];
   const notVax = t => !String(t.description || "").includes("[VACCINE");
   const isSugg = t => t.source === "age_based";
   // Vaccines now live in `vaccinations`; old vaccine tasks are kept only as history.
@@ -2075,7 +2354,7 @@ function paintHome(H) {
   const done = recent.filter(a => !a.in_progress);
   const last = k => done.find(a => a.kind === k);
   const runSleep = running.find(a => a.kind === "sleep"), runFeed = running.find(a => a.kind === "feeding");
-  const todayDone = today.filter(a => !a.in_progress), count = k => todayDone.filter(a => a.kind === k).length;
+  const todayDone = today.filter(a => !a.in_progress), count = k => k === "feeding" ? feedSessions(todayDone).length : todayDone.filter(a => a.kind === k).length;
   // a "Water / drink" entry is a food-kind record but not a meal: it never counts as a meal or as the last meal
   const isMeal = a => a.kind === "food" && !/water|drink/i.test(a.title || ""), meals = todayDone.filter(isMeal).length;
 
@@ -2088,17 +2367,22 @@ function paintHome(H) {
   // Optional estimates: feed (the first-birthday rule, or the family's own choice) and diaper (retired only once the
   // family said diapers are night-only or no longer in regular use)
   const feedEstimate = GL ? GL.reminders.feed_estimate : true, diaperEstimate = GL ? GL.reminders.diaper_estimate : true;
-  const nextFeed = lf && feedEstimate ? new Date(lf.occurred_at).getTime() + ruleMinutes("feeding", lf.occurred_at) * 60000 : null;
+  // the estimate counts from the last MILK feed: a cup, a drink or a meal never sets "Feed is due" (B-03; the server agrees)
+  const lfMilk = feedSessions(done.filter(a => a.kind === "feeding" && a.title !== "Cup")).pop()?.start;   // NU-07: a side switch is the same feed
+  const nextFeed = lfMilk && feedEstimate ? new Date(lfMilk.occurred_at).getTime() + ruleMinutes("feeding", lfMilk.occurred_at) * 60000 : null;
   const nextDiaper = ld && diaperEstimate ? new Date(ld.occurred_at).getTime() + ruleMinutes("diaper", ld.occurred_at) * 60000 : null;
-  const lastSide = (done.find(a => a.kind === "feeding" && /Side:\s*(Left|Right)/.test(a.details || ""))?.details || "").match(/Side:\s*(Left|Right)/)?.[1];
+  const lastBreast = done.find(a => a.kind === "feeding" && /breast/i.test(a.title || "")), lastSide = lastSideOf(lastBreast);
   const suggestSide = lastSide === "Left" ? "Right" : lastSide === "Right" ? "Left" : null;
+  homeSuggest = { kid: baby.id, side: suggestSide };
 
+  // The feed tile's object matches the record: the breast for a breastfeed, the bottle otherwise (audit D-20)
+  const tileObj = (k, src) => k === "feeding" && src && /breast/i.test(src.title || "") ? "breast" : k;
   // Each box answers one question in plain words: when did it last happen, and what's next.
   const sinceTile = (k, a, sub, runningAct) => {
     // Feeds count from when they started (same as the feed reminder); sleep from when baby woke, never in the future.
     const K = kindOf(k), at = a ? (k === "sleep" ? new Date(Math.min(+new Date(sleepEnd(a)), Date.now())) : k === "feeding" ? a.occurred_at : (a.ended_at || a.occurred_at)) : null;
     // sleep: a recorded wake-up older than 12 hours says nothing about now ("no recent sleep record", never "Awake 2d")
-    if (k === "sleep" && !runningAct && a && Date.now() - new Date(at) > 12 * 3600000) a = null;
+    if (k === "sleep" && !runningAct && a && (Date.now() - new Date(at) > 12 * 3600000 || !sleepHasEnd(a))) a = null;
     const label = runningAct ? HT(k === "sleep" ? "today_sleeping" : "today_feeding", { g: kidG(baby) }) : { feeding: HT("today_fed"), diaper: HT("diaper"), sleep: HT("today_woke"), food: HT("today_meal"), potty: HT("gj_tile_potty") }[k];
     const main = runningAct ? `<strong class="live" data-since="${new Date(runningAct.occurred_at).getTime()}">${clock(Date.now() - new Date(runningAct.occurred_at))}</strong>`
       : a ? `<strong><span data-ago-short="${new Date(at).getTime()}">${agoShort(at)}</span> <em>${HT("ago_word")}</em></strong>` : `<strong class="muted">—</strong>`;
@@ -2107,19 +2391,19 @@ function paintHome(H) {
     const spoken = !(a || runningAct) ? HT("home_tile_none", { label }) : runningAct ? HT(who ? "home_tile_run_by" : "home_tile_run", { label, time: clockAtL(runningAct.occurred_at), who: whoL(who) })
       : HT(who ? "home_tile_at_by" : "home_tile_at", { label, time: clockAtL(at), who: whoL(who) });
     return `<button class="since tone-${K.tone}${runningAct ? " running" : ""}" onclick="${runningAct ? `openEntry('${runningAct.id}')` : `quickLog('${k}')`}" aria-label="${esc(spoken)}">
-      <span class="since-top"><span class="since-icon${KB_OBJ_OF[k] ? " has-obj" : ""}">${KB_OBJ_OF[k] ? kbObj(KB_OBJ_OF[k], "", 28) : K.icon}</span>${label}</span>
+      <span class="since-top"><span class="since-icon${KB_OBJ_OF[k] ? " has-obj" : ""}">${KB_OBJ_OF[k] ? kbObj(KB_OBJ_OF[tileObj(k, runningAct || a)], "", 28) : K.icon}</span>${label}</span>
       ${main}${a || runningAct ? `<small class="since-next">${sub}</small>` : `<small class="since-when">${k === "sleep" && last("sleep") ? HT("rn_no_sleep") : HT("tap_to_add")}</small>`}</button>`;
   };
   const feedSub = runFeed ? HT("home_feeding_now", { g: kidG(baby) }) : nextFeed ? dueSpan(nextFeed, true, true) : HT("home_feeds_today", { n: count("feeding") });
 
   const hr = new Date().getHours(), me = parentName(session.user.id);
-  const greetK = hr < 12 ? "home_greet_morning" : hr < 17 ? "home_greet_afternoon" : "home_greet_evening";
+  const greetK = hr < 5 ? "home_greet_night" : hr < 12 ? "home_greet_morning" : hr < 17 ? "home_greet_afternoon" : "home_greet_evening";   // NCA-09: never "Good morning" before 5 am
   const greet = me && me !== "You" ? HT(greetK + "_name", { name: esc(me) }) : HT(greetK);
   const days = Math.floor((startOfDay(new Date()) - new Date(baby.date_of_birth + "T00:00:00")) / 86400000);
-  const ageLine = expectingKid(baby) ? esc(HT("exp_head_due", { date: dshort(baby.date_of_birth + "T12:00:00") })) : days < 0 ? HT("home_age_soon") : days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 98 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : esc(ageTextL());
+  const ageLine = expectingKid(baby) ? esc(expHead(baby)) : days < 0 ? HT("home_age_soon") : esc(ageTextL());
   let html = `<header class="home-head">
     <button class="baby-id" onclick="${manyKids() ? "openChildSwitcher()" : "go('profile')"}" aria-label="${manyKids() ? esc(HT("home_switch_child", { name: baby.name })) : HT("home_baby_profile")}">${avatarHTML()}
-      <div><small class="greet">${greet}</small><h1>${esc(baby.name)}${manyKids() ? ' <span class="switch-chev" aria-hidden="true">⇅</span>' : ""}</h1><small>${ageLine}</small></div></button>
+      <div class="id-text"><small class="greet">${greet}</small><span class="name-row"><h1${[...baby.name].length > 13 ? ' class="is-long"' : ""}>${esc(baby.name)}</h1>${manyKids() ? '<span class="switch-chev" aria-hidden="true">⇅</span>' : ""}</span><small class="age-line">${ageLine}</small></div></button>
     <div class="head-actions"><button class="icon-btn" onclick="toggleNight()" aria-label="${HT(document.body.dataset.mode === "dark" ? "home_day_mode" : "home_night_mode")}">${document.body.dataset.mode === "dark" ? navIco("daymode", SVG.sun, "control", 26) : navIco("nightcare", SVG.moon, "control", 26)}</button>
     <button class="icon-btn bell-btn" onclick="go('notifications')" aria-label="${unreadNoticeCount() ? HT("home_notes_unread", { n: unreadNoticeCount() }) : HT("home_notes")}">${navIco("bell", SVG.bell, "control", 26)}<span class="bell-badge-slot">${noticeBadge()}</span></button>
     <button class="icon-btn" onclick="go('more')" aria-label="${HT("home_profile_settings")}">${navIco("profile", SVG.user, "control", 26)}</button></div></header>
@@ -2141,17 +2425,19 @@ function paintHome(H) {
   const lastTemp = [...today, ...recent].filter(a => isTempEntry(a) && !a.in_progress && Date.now() - new Date(a.occurred_at) < 86400000 && new Date(a.occurred_at) <= Date.now() + 300000).sort((a, b) => (new Date(b.occurred_at) - new Date(a.occurred_at)) || (new Date(b.created_at || 0) - new Date(a.created_at || 0)))[0];   // same minute: the later save wins
   const lastC = lastTemp ? tempC(lastTemp.details) : null, fev = lastTemp ? feverLevel(lastC, lastTemp.occurred_at) : null;
   if (fev) html += `<button class="alert alert-fever${fev.urgent ? " urgent" : ""}" onclick="careTab='overview';go('health')" role="alert"${isHi() ? ' lang=en' : ""}><span>🌡️</span><div><strong>${fev.urgent ? "Fever · contact your doctor now" : fev.amber ? "Fever · contact your doctor" : "Fever"} · ${lastC.toFixed(1)} °C at ${clockAt(lastTemp.occurred_at)}</strong><small>${esc(fev.msg)}</small><small class="msg-note">${esc(REVIEW_NOTE)}</small></div><em>Health</em></button>`;
-  if (overdue.length) html += `<button class="alert" onclick="go('tasks')"><span>⏰</span><div><strong>${HT(overdue.length > 1 ? "home_overdue_n" : "home_overdue_1", { n: overdue.length })}</strong><small>${esc(overdue[0].title)}</small></div><em>${HT("home_view")}</em></button>`;
+  // MED-07: a dose whose time has passed with no record is "not recorded yet" (it may have been given and not recorded, on
+  // another phone or offline): neutral, never an alarm, never "overdue"
+  if (overdue.length) html += `<button class="alert alert-calm med-not-recorded" onclick="go('tasks')"><span aria-hidden="true">💊</span><div><strong>${HT(overdue.length > 1 ? "home_dose_not_recorded_n" : "home_dose_not_recorded_1", { n: overdue.length })}</strong><small>${esc(overdue[0].title)} · ${HT("home_dose_sched_at", { time: clockAtL(overdue[0].due_at) })}</small></div><em>${HT("home_view")}</em></button>`;
 
   // the digest is cached as HTML; with 3+ children it opens per child by day and starts folded in Night Care
   html += (H.handover || "").split(DG_OPEN).join(nightCare() && familyKids.length >= 3 ? "" : " open");
 
   // Right now: one sentence answers "how is the baby right now?", then the three status tiles.
   // Boo sits in the card (dozing while the baby sleeps) but never on the same screen as a fever warning.
-  const lsl = last("sleep"), awakeAt0 = lsl ? Math.min(+new Date(sleepEnd(lsl)), Date.now()) : null;
+  const lsl = last("sleep"), awakeAt0 = lsl && sleepHasEnd(lsl) ? Math.min(+new Date(sleepEnd(lsl)), Date.now()) : null;
   // a recorded wake-up only counts for 12 hours: after that the records don't say whether the baby is awake
   const awakeAt = awakeAt0 && Date.now() - awakeAt0 < 12 * 3600000 ? awakeAt0 : null, gK = kidG(baby);
-  const sideOf = a => ((a?.details || "").match(/Side:\s*(\w+)/) || [])[1];
+  const sideOf = a => lastSideOf(a);
   const sideWord = sd => HT(/^r/i.test(sd || "") ? "side_right" : "side_left");
   // A small label says what the record is; the big line is only the number (calm, scannable at 3 AM).
   const agoSpan = t => HT("ago", { t: `<span data-ago-short="${new Date(t).getTime()}">${agoShort(t)}</span>` });
@@ -2166,7 +2452,7 @@ function paintHome(H) {
     : awakeAt && !feedNewer ? [HT("today_lbl_woke"), agoSpan(awakeAt)]
     : lf ? [HT("today_lbl_fed"), agoSpan(lf.occurred_at)]
     : ["", HT("rn_hello", { name: esc(baby.name) })];
-  const nowSub = tNewest && !runSleep ? HT("today_day_line", { meals, sleeps: count("sleep") })
+  const nowSub = tNewest && !runSleep ? (count("sleep") && !(GL && GL.naps === false) ? HT("today_day_line", { meals, sleeps: count("sleep") }) : HT("today_day_line_meals", { meals }))
     : runSleep ? `${HT("rn_since", { time: fmtTime(runSleep.occurred_at) })}${lf ? ` · ${HT("rn_fed_at", { time: fmtTime(lf.occurred_at) })}` : ""}`
     : runFeed ? (byWho(runFeed) ? HT("rn_started_by", { time: fmtTime(runFeed.occurred_at), who: esc(byWho(runFeed) === "You" ? HT("you_word") : byWho(runFeed)) }) : HT("rn_started", { time: fmtTime(runFeed.occurred_at) }))
     : lf && (feedNewer || !awakeAt) ? `${clockAt(lf.occurred_at)}${suggestSide ? ` · ${HT("rn_side_next", { side: sideWord(suggestSide) })}` : ""}`
@@ -2185,7 +2471,7 @@ function paintHome(H) {
     <section class="since-grid">
     ${toddlerDay ? sinceTile("food", lm, HT("today_meals_n", { n: meals })) : sinceTile("feeding", lf, feedSub, runFeed)}
     ${GL?.toiletTile === "potty" ? sinceTile("potty", lp, HT("gj_potty_today_n", { n: count("potty") })) : sinceTile("diaper", ld, nextDiaper ? dueSpan(nextDiaper, true, true) : HT(count("diaper") === 1 ? "home_changes_1" : "home_changes_n", { n: count("diaper") }))}
-    ${sinceTile("sleep", last("sleep"), HT(count("sleep") === 1 ? "home_sleeps_1" : "home_sleeps_n", { n: count("sleep") }), runSleep)}
+    ${sinceTile("sleep", last("sleep"), GL && GL.naps === false ? HT("gj_sleep_sub_bedtime") : HT(count("sleep") === 1 ? "home_sleeps_1" : "home_sleeps_n", { n: count("sleep") }), runSleep)}
     </section>
   </section>`;
   const lsHTML = lifeStageHTML();   // shown after Quick Log: the day's answer and the main action come first
@@ -2218,20 +2504,42 @@ function paintHome(H) {
   const cell = (tone, icon, v, label) => `<button class="ov-cell" onclick="go('routine')"><span class="ov-dot tone-${tone}">${icon}</span><strong>${v}</strong><small>${label}</small></button>`;
   const dayMs = 86400000, pos = t => Math.max(0, Math.min(100, (new Date(t) - todayStart) / dayMs * 100));
   const sleeps = today.filter(a => a.kind === "sleep").map(a => { const st = pos(a.occurred_at), en = a.in_progress ? pos(Date.now()) : pos(Math.min(+new Date(sleepEnd(a)), Date.now())); return `<i class="rb-sleep${a.in_progress ? " live" : ""}" style="left:${st.toFixed(2)}%;width:${Math.max(.8, en - st).toFixed(2)}%"></i>`; }).join("");
-  const feeds = todayDone.filter(a => a.kind === "feeding").map(a => `<i class="rb-feed" style="left:${pos(a.occurred_at).toFixed(2)}%"></i>`).join("");
-  const nappies = todayDone.filter(a => a.kind === "diaper").map(a => `<i class="rb-diaper" style="left:${pos(a.occurred_at).toFixed(2)}%"></i>`).join("");
-  const ribbon = `<div class="rhythm" role="img" aria-label="${esc(HT("home_rhythm", { f: count("feeding"), s: hrsL(sleepMin), d: diapers.length }))}">
-      <div class="rb-track">${sleeps}${feeds}${nappies}<i class="rb-now" style="left:${pos(Date.now()).toFixed(2)}%"></i></div>
+  // "Today so far" grows with the child (B-07, D-04): the counters and the ribbon follow the same Growing Journey layout
+  // as Quick log. A newborn sees feeds, sleep, wet, dirty and activities; a toddler sees meals, potty and sleep, and a
+  // counter that isn't part of the child's day (0 feeds, 0 dirty diapers) only shows if something was recorded in it.
+  const GLanes = GL ? GL.lanes : ["breast", "bottle", "diaper", "sleep", "activity"], has = f => GLanes.includes(f);
+  const milkDay = has("breast") || has("bottle"), cupOnly = !milkDay && has("cup"), feedsN = count("feeding");
+  const showFeeds = milkDay || cupOnly || feedsN > 0, showMeals = has("food") || meals > 0, pottyN = count("potty");
+  const showDiaper = has("diaper") || diapers.length > 0, showPotty = has("potty") || pottyN > 0;
+  const napsOff = GL && GL.naps === false;
+  const cells = [
+    ...(showMeals && toddlerDay ? [["butter", "🍽️", meals, HT("home_c_meals")]] : []),
+    ...(showFeeds ? [["pink", "🍼", feedsN, `${HT(cupOnly ? "home_c_drinks" : "home_c_feeds")}${ml ? `<br>${ml} ml` : ""}`]] : []),
+    ...(showMeals && !toddlerDay ? [["butter", "🍽️", meals, HT("home_c_meals")]] : []),
+    ["lilac", "🌙", hrsL(sleepMin), HT(napsOff ? "home_c_night" : "home_c_sleep")],
+    ...(showDiaper && !showPotty ? [["blue", "💧", wet, HT("home_c_wet")], ["peach", "💩", dirty, HT("home_c_dirty")]] : []),
+    ...(showDiaper && showPotty ? [["blue", "🧷", diapers.length, HT("home_c_diapers")]] : []),
+    ...(showPotty ? [["blue", "🚽", pottyN, HT("home_c_potty")]] : []),
+    ["mint", "🧸", acts, HT("home_c_acts")]];
+  // five fit in the row; with more, activities step back (they stay in the log)
+  const shownCells = cells.length > 5 ? cells.filter(x => x[3] !== HT("home_c_acts")) : cells;
+  const marks = (rows, cls) => rows.map(a => `<i class="${cls}" style="left:${pos(a.occurred_at).toFixed(2)}%"></i>`).join("");
+  const feeds = showFeeds ? marks(todayDone.filter(a => a.kind === "feeding"), "rb-feed") : "";
+  const mealMarks = showMeals ? marks(todayDone.filter(isMeal), "rb-meal") : "";
+  const nappies = showDiaper ? marks(diapers, "rb-diaper") : "";
+  const pottyMarks = showPotty ? marks(todayDone.filter(a => a.kind === "potty"), "rb-potty") : "";
+  const keys = [["k-sleep", HT("sleep")], ...(showFeeds ? [["k-feed", HT(cupOnly ? "home_k_drink" : "feed")]] : []), ...(showMeals ? [["k-meal", HT("home_k_meal")]] : []),
+    ...(showDiaper ? [["k-diaper", HT("diaper")]] : []), ...(showPotty ? [["k-potty", HT("gj_tile_potty")]] : [])];
+  const rhythmLabel = [HT("home_rhythm_sleep", { s: hrsL(sleepMin) }), ...(showFeeds ? [HT("home_rhythm_feeds", { n: feedsN })] : []), ...(showMeals ? [HT("home_rhythm_meals", { n: meals })] : []),
+    ...(showDiaper ? [HT("home_rhythm_diapers", { n: diapers.length })] : []), ...(showPotty ? [HT("home_rhythm_potty", { n: pottyN })] : [])].join(", ");
+  const ribbon = `<div class="rhythm" role="img" aria-label="${esc(HT("home_rhythm_day", { list: rhythmLabel }))}">
+      <div class="rb-track">${sleeps}${feeds}${mealMarks}${nappies}${pottyMarks}<i class="rb-now" style="left:${pos(Date.now()).toFixed(2)}%"></i></div>
       <div class="rb-hours" aria-hidden="true">${(isHi() ? ["रात 12", "सुबह 6", "दोपहर 12", "शाम 6", "रात 12"] : ["12a", "6a", "12p", "6p", "12a"]).map(h => `<span>${h}</span>`).join("")}</div>
-      <div class="rb-key" aria-hidden="true"><span class="k-sleep">${HT("sleep")}</span><span class="k-feed">${HT("feed")}</span><span class="k-diaper">${HT("diaper")}</span></div></div>`;
+      <div class="rb-key" aria-hidden="true">${keys.map(([c, l]) => `<span class="${c}">${l}</span>`).join("")}</div></div>`;
   const todayHTML = `<div class="section-head"><h2>${HT("home_today_so_far")}</h2><button class="text-link" onclick="go('routine')">${HT("home_see_log")}</button></div>
     <section class="today-card">${ribbon}
-    <section class="today-grid overview" aria-label="${HT("home_overview")}">
-      ${cell("pink", "🍼", count("feeding"), `${HT("home_c_feeds")}${ml ? `<br>${ml} ml` : ""}`)}
-      ${cell("lilac", "🌙", hrsL(sleepMin), HT("home_c_sleep"))}
-      ${cell("blue", "💧", wet, HT("home_c_wet"))}
-      ${cell("peach", "💩", dirty, HT("home_c_dirty"))}
-      ${cell("mint", "🧸", acts, HT("home_c_acts"))}
+    <section class="today-grid overview" aria-label="${HT("home_overview")}" data-cells="${shownCells.length}">
+      ${shownCells.map(x => cell(...x)).join("\n      ")}
     </section></section>`;
 
 
@@ -2244,6 +2552,14 @@ function paintHome(H) {
   ];
   // "Same again" repeats the type and amount only: not the last feed's note, burp or duration.
   if (lastBottle) quickPresets.push({ kind: "feeding", title: lastBottle.title, details: (String(lastBottle.details || "").match(/Amount:\s*\d+(?:\.\d+)?\s*ml/) || [""])[0], label: `🍼 ${esc(lastBottle.title)}${/Amount:\s*(\d+)/.test(lastBottle.details || "") ? " " + lastBottle.details.match(/Amount:\s*(\d+)/)[1] + " ml" : ""} again` });
+  // Audit A-19: a meal is one tap again, like a bottle: the last two different meals (meal type + foods only, never the
+  // amount, liking or a reaction) saved now with the current time. The full form is still the lane itself.
+  const mealSeen = new Set(), mealIdx = [];
+  done.filter(a => a.kind === "food" && !/water|drink/i.test(a.title || "") && /Foods:\s*[^·]+/.test(a.details || "")).forEach(a => {
+    const foods = a.details.match(/Foods:\s*([^·]+)/)[1].trim(), k = (a.title + "|" + foods).toLowerCase();
+    if (mealSeen.has(k) || mealIdx.length >= 2) return; mealSeen.add(k);
+    mealIdx.push(quickPresets.length); quickPresets.push({ kind: "food", title: a.title, details: `Foods: ${foods}`, foods, label: `🥣 ${esc(a.title)}` }); });
+  const mealMini = mealIdx.length ? `<div class="qa-mini qa-chips meal-again">${mealIdx.map(i => `<button class="quick-chip" onclick="quickSave(${i})" aria-label="${esc(HT("home_meal_again_aria", { title: recTitle(quickPresets[i].title), foods: quickPresets[i].foods }))}"><span>↻ ${esc(recTitle(quickPresets[i].title))}</span><small${isHi() ? ' lang="en"' : ""}>${esc(quickPresets[i].foods)}</small></button>`).join("")}</div>` : "";
   // Quick log: action cards (tap = detailed log; small buttons = timers), live timers, one-tap chips.
   const lastOf = pred => done.find(pred);
   const lb = lastOf(a => a.kind === "feeding" && a.title === "Breastfeeding"), lbo = lastOf(a => a.kind === "feeding" && a.title !== "Breastfeeding");
@@ -2251,15 +2567,21 @@ function paintHome(H) {
   // lane: the English lane name (it picks the 3D object); the label is what the parent reads
   const act = (tone, icon, lane, sub, open, extra = "", on = false) => { const label = HT("home_qa_" + lane.toLowerCase()); return `<div class="qa-card tone-${tone}${on ? " active" : ""}" data-tone="${tone}">
       <button class="qa-main" onclick="${open}" aria-label="${esc(HT("home_qa_log", { label }))}"><span class="qa-icon${KB_LANE_OBJ[lane] ? " has-obj" : ""}">${KB_LANE_OBJ[lane] ? kbObj(KB_LANE_OBJ[lane], "", 44) : icon}</span><span class="qa-text"><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span><span class="qa-plus" aria-hidden="true">＋</span></button>${extra}</div>`; };
-  const liveMini = a => `<div class="qa-mini qa-live"><span class="live-dot" aria-hidden="true"></span><b data-since="${new Date(a.occurred_at).getTime()}">${clock(Date.now() - new Date(a.occurred_at))}</b><button class="timer-stop" onclick="stopTimer('${a.id}')" aria-label="${HT(a.kind === "sleep" ? "home_stop_sleep_aria" : "home_stop_feed_aria")}">■ ${HT("home_stop")}</button></div>`;
-  const breastTimers = !timersSupported ? "" : runFeed ? liveMini(runFeed) : `<div class="qa-mini">${["Left", "Right"].map(sd => `<button class="timer-start${suggestSide === sd ? " suggest" : ""}" onclick="startTimer('feeding','${sd}')" aria-label="${HT(sd === "Left" ? "home_start_left_aria" : "home_start_right_aria")}"><span>▶ ${lv(sd)}</span>${suggestSide === sd ? `<small>${HT("home_next_short")}</small>` : ""}</button>`).join("")}</div>`;
-  const sleepTimer = !timersSupported ? "" : runSleep ? liveMini(runSleep) : `<div class="qa-mini"><button class="timer-start" onclick="startTimer('sleep')" aria-label="${HT("home_start_sleep_aria")}"><span>▶ ${HT("home_start_sleep")}</span></button></div>`;
-  const diaperMini = `<div class="qa-mini qa-chips" aria-label="${HT("home_one_tap_diaper")}">${quickPresets.slice(0, 3).map((q, i) => `<button class="quick-chip" onclick="quickSave(${i})" aria-label="${HT(["home_qd_wet_aria", "home_qd_poop_aria", "home_qd_both_aria"][i])}"><span>${q.label.split(" ")[0]}</span><small>${HT(["wet", "poop", "both"][i])}</small></button>`).join("")}</div>`;
-  const bottleMini = quickPresets[3] ? `<div class="qa-mini qa-chips"><button class="quick-chip" onclick="quickSave(3)" aria-label="${esc(HT("home_same_again_aria", { title: recTitle(quickPresets[3].title) }))}"><span>↻ ${HT("home_same_again")}</span><small>${/Amount:\s*(\d+)/.test(quickPresets[3].details || "") ? quickPresets[3].details.match(/Amount:\s*(\d+)/)[1] + " ml" : esc(recTitle(quickPresets[3].title))}</small></button></div>` : "";
+  // NU-12: spoken with the control (aria-describedby): which side is suggested, and, with more than one child, whose it is
+  const forKid = "", dKid = manyKids() ? " kb-desc-kid" : "", descKid = manyKids() ? ` aria-describedby="kb-desc-kid"` : "";
+  const descSpans = `<span id="kb-desc-sugg" hidden>${HT("home_aria_suggested").replace(/^,\s*/, "")}</span>${manyKids() ? `<span id="kb-desc-kid" hidden>${esc(HT("home_aria_for", { name: baby.name }).trim())}</span>` : ""}`;
+  const liveMini = a => `<div class="qa-mini qa-live"><span class="live-dot" aria-hidden="true"></span><b data-since="${new Date(a.occurred_at).getTime()}">${clock(Date.now() - new Date(a.occurred_at))}</b>${a.kind === "feeding" && lastSideOf(a) && lastSideOf(a) !== "Both" ? switchBtn(a) : ""}<button class="timer-stop" data-kb="stop-${a.kind}" data-kb-next="start-${a.kind}" onclick="stopTimer('${a.id}')" aria-label="${HT(a.kind === "sleep" ? "home_stop_sleep_aria" : "home_stop_feed_aria")}${forKid}">■ ${HT("home_stop")}</button></div>`;
+  // NU-07: while a breastfeed runs, the other side continues the SAME feed (one tap, no second record)
+  const switchBtn = a => { const nx = lastSideOf(a) === "Left" ? "Right" : "Left"; return `<button class="timer-start timer-switch" data-kb="switch-feed" onclick="switchSide('${a.id}')" aria-label="${esc(HT("home_switch_aria", { side: lv(nx) }) + forKid)}"><span>⇄ ${lv(nx)}</span><small>${HT("home_same_feed")}</small></button>`; };
+  const suggestKb = suggestSide || "Left";
+  const breastTimers = !timersSupported ? "" : runFeed ? liveMini(runFeed) : `<div class="qa-mini">${["Left", "Right"].map(sd => `<button class="timer-start${suggestSide === sd ? " suggest" : ""}"${sd === suggestKb ? ' data-kb="start-feeding"' : ""} data-kb-next="stop-feeding" onclick="startTimer('feeding','${sd}')" aria-label="${esc(HT(sd === "Left" ? "home_start_left_aria" : "home_start_right_aria"))}"${suggestSide === sd || dKid ? ` aria-describedby="${(suggestSide === sd ? "kb-desc-sugg" : "") + dKid}"` : ""}><span>▶ ${lv(sd)}</span>${suggestSide === sd ? `<small>${HT("home_next_short")}</small>` : ""}</button>`).join("")}</div>`;
+  const sleepTimer = !timersSupported ? "" : runSleep ? liveMini(runSleep) : `<div class="qa-mini"><button class="timer-start" data-kb="start-sleep" data-kb-next="stop-sleep" onclick="startTimer('sleep')" aria-label="${HT("home_start_sleep_aria")}${forKid}"><span>▶ ${HT("home_start_sleep")}</span></button></div>`;
+  const diaperMini = `<div class="qa-mini qa-chips" aria-label="${HT("home_one_tap_diaper")}">${quickPresets.slice(0, 3).map((q, i) => `<button class="quick-chip" onclick="quickSave(${i})" aria-label="${HT(["home_qd_wet_aria", "home_qd_poop_aria", "home_qd_both_aria"][i])}"${descKid}><span>${q.label.split(" ")[0]}</span><small>${HT(["wet", "poop", "both"][i])}</small></button>`).join("")}</div>`;
+  const bottleMini = quickPresets[3] ? `<div class="qa-mini qa-chips"><button class="quick-chip" onclick="quickSave(3)" aria-label="${esc(HT("home_same_again_aria", { title: recTitle(quickPresets[3].title) + (/Amount:\s*(\d+)/.test(quickPresets[3].details || "") ? ", " + quickPresets[3].details.match(/Amount:\s*(\d+)/)[1] + " ml" : "") }))}"><span>↻ ${HT("home_same_again")}</span><small>${/Amount:\s*(\d+)/.test(quickPresets[3].details || "") ? quickPresets[3].details.match(/Amount:\s*(\d+)/)[1] + " ml" : esc(recTitle(quickPresets[3].title))}</small></button></div>` : "";
   // Quick log lanes come from the Growing Journey (GJ.layout): age only reorders; a lane leaves only on the family's word.
-  const breastSub = runFeed ? ((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || !isHi() ? HT("home_side_since", { side: esc(lv((runFeed.details || "").match(/Side:\s*(\w+)/)?.[1] || "")), time: fmtTime(runFeed.occurred_at) }) : HT("rn_since", { time: fmtTime(runFeed.occurred_at) })) : "";
+  const breastSub = runFeed ? (lastSideOf(runFeed) || !isHi() ? HT("home_side_since", { side: esc(lv(lastSideOf(runFeed) || "")), time: fmtTime(runFeed.occurred_at) }) : HT("rn_since", { time: fmtTime(runFeed.occurred_at) })) : "";
   const LANE = {
-    food: () => act("peach", "🥣", "Food", "", "quickLog('food')"),
+    food: () => act("peach", "🥣", "Food", "", "quickLog('food')", mealMini),
     breast: () => act("pink", "🤱", "Breast", breastSub, "quickLog('feeding','Breastfeeding')", GL?.breastDetail === "simple" && !runFeed ? "" : breastTimers, !!runFeed),
     bottle: () => act("peach", "🍼", "Bottle", "", "quickLog('feeding','Bottle')", bottleMini),
     cup: () => act("peach", "🥛", "Cup", "", "quickLog('feeding','Cup')"),
@@ -2277,20 +2599,24 @@ function paintHome(H) {
       ${gjPairLanes(lanes.map(f => LANE[f] ? LANE[f]() : "").filter(Boolean)).join("")}
     </div>
   </section>`;
-  if (!isViewer()) html += gjSuggestHTML(GC);   // one gentle question at a time (parents only), never a full-screen interruption
-  html += lsHTML;   // Growing Journey: after the main action, before the day's summary
+  // Growing Journey: after the main action, before the day's summary. At most ONE card at a time (D-19): a question
+  // first (parents only, never a full-screen interruption); the chapter card waits until no question is open.
+  const gjQ = isViewer() ? "" : gjSuggestHTML(GC);
+  html += gjQ || lsHTML;
   const doneTitles = [...today.filter(a => ["activity", "bath"].includes(a.kind) && !a.in_progress).map(a => a.title), ...(doneRes.data || []).filter(t => !t.skipped_at).map(t => t.title || "")];
   const { idea, skipped, allDone } = nextIdea(doneTitles);
   const extrasHTML = `<section class="extras">
     <button class="extra-tile ask-home idea-home" onclick="go('assistant')"><span class="t-icon tone-lilac">💬</span><small>${HT("home_ask_ai")}</small><strong>${esc(HT("home_ask_q", { name: baby.name }))}</strong></button>
-    ${idea ? `<button class="extra-tile idea-home" onclick="ideasGroup=null;go('ideas')"><span class="t-icon tone-mint has-obj">${kbObj("rings", "", 40)}</span><small>${skipped ? esc(HT("home_idea_done", { idea: skipped[0] })) : HT("home_idea_today")}</small><strong>${esc(idea[0])}</strong></button>`
+    ${idea ? `<button class="extra-tile idea-home" onclick="ideasGroup=null;go('ideas')"><span class="t-icon tone-mint has-obj">${kbObj("rings", "", 40)}</span><small>${skipped ? esc(HT("home_idea_done", { idea: skipped[0] })) : HT("home_idea_today")}</small><strong${isHi() ? ' lang="en"' : ""}>${esc(idea[0])}</strong></button>`
       : allDone ? `<button class="extra-tile idea-home" onclick="ideasGroup=null;go('ideas')"><span class="t-icon tone-mint">🎉</span><small>${HT("home_ideas")}</small><strong>${HT("home_ideas_all")}</strong></button>` : ""}
   </section>`;
 
   // Next up: reminders + the next tasks, medicines and vaccines
   const nextItems = [];
   const lastNote = (a, w) => { const time = clockAtL(a.ended_at && a.kind !== "feeding" ? a.ended_at : a.occurred_at); return byWho(a) ? HT("home_last_by", { time, who: whoL(byWho(a)) }) : HT("home_last", { time }); };
-  if (nextFeed && !runFeed) nextItems.push({ icon: "🍼", tone: "pink", title: HT("home_next_feed"), feed: true, at: nextFeed, gap: true, note: lastNote(lf, "feed"), go: "quickLog('feeding')" });
+  const feedAsk = !!(GC && GJ.suggestions(GC).some(x => x.reminder === "feed_estimate"));
+  if (nextFeed && !runFeed) nextItems.push({ icon: "🍼", tone: "pink", title: HT("home_next_feed"), feed: true, at: nextFeed, gap: true, note: lastNote(lfMilk, "feed"), go: "quickLog('feeding')",
+    plain: feedAsk && nextFeed < Date.now() ? HT("rn_last_feed", { when: clockAt(lfMilk.occurred_at) }) : "" });
   if (nextDiaper) nextItems.push({ icon: "🧷", tone: "blue", title: HT("home_diaper_check"), at: nextDiaper, gap: true, note: lastNote(ld, "diaper"), go: "quickLog('diaper')" });
   tasks.filter(t => t.due_at && !isSugg(t)).slice(0, 4).forEach(t => {
     nextItems.push({ icon: t.category === "medicine" ? "💊" : "✓", tone: t.category === "medicine" ? "peach" : "mint", title: t.title, at: new Date(t.due_at).getTime(), go: "go('tasks')", sync: t.category === "medicine" && doseWaiting(t.id) });
@@ -2299,12 +2625,12 @@ function paintHome(H) {
   if (suggToday.length) nextItems.push({ icon: "🧸", tone: "mint", title: HT(suggToday.length === 1 ? "home_sugg_1" : "home_sugg_n", { n: suggToday.length }), at: Math.max(+todayStart, Math.min(...suggToday.map(t => +new Date(t.due_at)))), go: "go('tasks')", soft: true });
   const vaxByDay = {}; (vaxRes?.data || []).filter(v => looksLikeVaccine(v.name)).forEach(v => { (vaxByDay[v.due_on] = vaxByDay[v.due_on] || []).push(v.name); });
   Object.entries(vaxByDay).slice(0, 2).forEach(([d, names]) => nextItems.push({ icon: "💉", tone: "lilac", title: names.join(", "), at: new Date(d + "T09:00:00").getTime(), go: "careTab='vaccines';go('health')" }));
-  (apptRes?.data || []).forEach(a => nextItems.push({ icon: "📅", tone: "blue", title: (a.reason || HT("home_appt")) + (a.doctor_name ? " · " + a.doctor_name : ""), at: new Date(a.starts_at).getTime(), go: "careTab='visits';go('health')" }));
+  (apptRes?.data || []).forEach(a => nextItems.push({ icon: "📅", tone: "blue", title: (a.reason || HT("home_appt")) + (a.doctor_name ? " · " + a.doctor_name : ""), en: !!a.reason && isTypedEn(a.reason), at: new Date(a.starts_at).getTime(), go: "careTab='visits';go('health')" }));
   nextItems.sort((a, b) => a.at - b.at);
   { const seen = new Set(); for (let i = nextItems.length - 1; i >= 0; i--) { const k = nextItems[i].title + "|" + Math.round(nextItems[i].at / 60000); if (seen.has(k)) nextItems.splice(i, 1); else seen.add(k); } }
   html += todayHTML;
   if (nextItems.length) html += `<div class="section-head"><h2>${HT("home_next_up")}</h2></div>
-    <section class="list next-list">${nextTop(nextItems).map(n => `<button class="list-row${n.at < Date.now() - 60000 && !n.soft && !(n.gap && isLogGap(n.at)) ? (n.gap ? " due-later" : " overdue") : ""}" onclick="${n.go}"><span class="t-icon tone-${n.tone}">${n.icon}</span><span class="t-body"><strong>${esc(n.title)}</strong><small>${n.soft ? HT("home_any_time") : dueSpan(n.at, false, !!n.gap)}</small>${n.note ? `<small class="muted">${esc(n.note)}</small>` : ""}${medSyncNote(n.sync)}</span><span class="chev">${SVG.right}</span></button>`).join("")}</section>`;
+    <section class="list next-list">${nextTop(nextItems).map(n => `<button class="list-row${n.at < Date.now() - 60000 && !n.soft && !n.plain && !(n.gap && isLogGap(n.at)) ? (n.gap ? " due-later" : " overdue") : ""}" onclick="${n.go}"><span class="t-icon tone-${n.tone}">${n.icon}</span><span class="t-body"><strong${n.en && isHi() ? ' lang="en"' : ""}>${esc(n.title)}</strong><small>${n.plain ? esc(n.plain) : n.soft ? HT("home_any_time") : dueSpan(n.at, false, !!n.gap)}</small>${n.note ? `<small class="muted">${esc(n.note)}</small>` : ""}${medSyncNote(n.sync)}</span><span class="chev">${SVG.right}</span></button>`).join("")}</section>`;
 
   else html += `<div class="section-head"><h2>${HT("home_next_up")}</h2></div><div class="empty small"><span>🌤️</span>${HT("home_nothing_due")}</div>`;
   html += extrasHTML;
@@ -2312,20 +2638,36 @@ function paintHome(H) {
   // Night Care (D-002 C): the same Today, with Feed · Diaper · Sleep, the last feed and Dreamland first and the rest
   // folded away until "Show full Today". Alerts (fever, overdue) and the handover stay above it, always visible.
   if (NC) {
-    const ncBtn = (cls, obj, label, sub, run, aria) => `<button class="nc-act ${cls}" onclick="${run}" aria-label="${esc(aria || label)}"><span class="nc-obj" aria-hidden="true">${kbObj(obj, "", 44)}</span><span><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
-    const feedBtn = runFeed && timersSupported ? ncBtn("tone-pink on", "bottle", HT("home_nc_stop_feed"), HT("rn_since", { time: fmtTime(runFeed.occurred_at) }), `stopTimer('${runFeed.id}')`)
-      : ncBtn("tone-pink", "bottle", HT("feed"), lf ? (suggestSide ? HT("home_nc_last_side", { time: clockAtL(lf.occurred_at), side: isHi() ? HT(suggestSide === "Left" ? "side_left" : "side_right") : suggestSide.toLowerCase() }) : HT("home_nc_last", { time: clockAtL(lf.occurred_at) })) : "", "quickLog('feeding')", HT("log_feeding"));
-    const sleepBtn = runSleep && timersSupported ? ncBtn("tone-lilac on", "moon", HT("stop_sleep", { g: kidG(baby) }), HT("home_nc_asleep_since", { time: fmtTime(runSleep.occurred_at), g: kidG(baby) }), `stopTimer('${runSleep.id}')`)
-      : timersSupported ? ncBtn("tone-lilac", "moon", HT("home_start_sleep"), HT("home_nc_timer"), "startTimer('sleep')", HT("home_start_sleep_aria")) : ncBtn("tone-lilac", "moon", HT("sleep"), "", "quickLog('sleep')", HT("home_nc_log_sleep"));
-    const panel = `<section class="nc-panel" aria-label="${HT("home_nc")}">
+    // NU-12: the spoken name keeps the visible sub-line (last time, suggested side) and, with more than one child, the child
+    // NCA-09: a sub-line the name already says ("Timer" under "Start sleep timer") is not spoken twice
+    const ncSpoken = (name, sub) => { const t = String(sub || "").replace(/<[^>]+>/g, "").trim(); return t && !name.toLowerCase().includes(t.toLowerCase()) ? name + ", " + t : name; };
+    const ncBtn = (cls, obj, label, sub, run, aria, kb = "") => `<button class="nc-act ${cls}"${kb} onclick="${run}" aria-label="${esc(ncSpoken(aria || label, sub))}"${descKid}><span class="nc-obj" aria-hidden="true">${kbObj(obj, "", 44)}</span><span><strong>${label}</strong>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
+    // NU-13 (D-20): the Feed button's object matches the record (breast for a breastfeed), as on the Right Now tile
+    const feedObj = (runFeed || lf) ? (/breast/i.test((runFeed || lf).title || "") ? "breastfeed" : "bottle") : lanes[0] === "breast" ? "breastfeed" : "bottle";
+    // NU-05 / NCA-04: "Last" is the latest feed of any kind; when a bottle (or other feed) came after the last breastfeed,
+    // the side hint says it is about the breast ("Last 3:00 · right breast next")
+    const sideAt = lf || (suggestSide ? lastBreast : null), bfAfter = suggestSide && lastBreast && lf && lf !== lastBreast && !/breast/i.test(lf.title || "");
+    const sideWord = suggestSide ? (isHi() ? HT(suggestSide === "Left" ? "side_left" : "side_right") : suggestSide.toLowerCase()) : "";
+    const feedBtn = runFeed && timersSupported ? ncBtn("tone-pink on", feedObj, HT("home_nc_stop_feed"), HT("rn_since", { time: fmtTime(runFeed.occurred_at) }), `stopTimer('${runFeed.id}')`, "", ' data-kb="stop-feeding" data-kb-next="start-feeding"')
+      : ncBtn("tone-pink", feedObj, HT("feed"), sideAt ? (bfAfter ? HT("home_nc_last_side_bf", { time: clockAtL(sideAt.occurred_at), side: sideWord }) : suggestSide ? HT("home_nc_last_side", { time: clockAtL(sideAt.occurred_at), side: sideWord }) : HT("home_nc_last", { time: clockAtL(sideAt.occurred_at) })) : "", "quickLog('feeding')", HT("log_feeding"));
+    const sleepBtn = runSleep && timersSupported ? ncBtn("tone-lilac on", "moon", HT("stop_sleep", { g: kidG(baby) }), HT("home_nc_asleep_since", { time: fmtTime(runSleep.occurred_at), g: kidG(baby) }), `stopTimer('${runSleep.id}')`, "", ' data-kb="stop-sleep" data-kb-next="start-sleep"')
+      : timersSupported ? ncBtn("tone-lilac", "moon", HT("home_start_sleep"), HT("home_nc_timer"), "startTimer('sleep')", HT("home_start_sleep_aria"), ' data-kb="start-sleep" data-kb-next="stop-sleep"') : ncBtn("tone-lilac", "moon", HT("sleep"), "", "quickLog('sleep')", HT("home_nc_log_sleep"));
+    // Audit A-03: under Feed, the breast sides (the suggested one marked) and the bottle's "Same again"; under Diaper,
+    // Wet / Poop / Both. Each is one tap, the same buttons as the day screen; Feed and Diaper still open the full form.
+    // NU-08: while a feed runs the side row keeps its place (the running side, and the other side for the same feed), so
+    // nothing below moves under the thumb
+    const ncRunRow = runFeed && timersSupported && lastSideOf(runFeed) && lastSideOf(runFeed) !== "Both" ? `<div class="qa-mini nc-run-row"><span class="nc-run-side"><span class="live-dot" aria-hidden="true"></span>${esc(lv(lastSideOf(runFeed)))}</span>${switchBtn(runFeed)}</div>` : runFeed && timersSupported ? `<div class="qa-mini nc-run-row" aria-hidden="true"></div>` : "";
+    const ncFeedQuick = [lanes.includes("breast") && GL?.breastDetail !== "simple" ? (runFeed ? ncRunRow : breastTimers) : "", lanes.includes("bottle") ? bottleMini : ""].filter(Boolean).join("");
+    const ncDiaperQuick = lanes.includes("diaper") ? diaperMini : "";
+    const panel = `<section class="nc-panel" data-kid="${baby.id}" aria-label="${esc(manyKids() ? HT("home_nc_for", { name: baby.name }) : HT("home_nc"))}">
       <p class="nc-eyebrow">${HT("home_nc_eyebrow")}</p>
-      <div class="nc-acts">${feedBtn}${ncBtn("tone-blue", "diaper", HT("diaper"), ld ? HT("home_nc_last", { time: clockAtL(ld.occurred_at) }) : "", "quickLog('diaper')", HT("home_nc_log_diaper"))}${sleepBtn}</div>
+      <div class="nc-acts">${feedBtn}${ncFeedQuick ? `<div class="nc-quick nc-feed-quick">${ncFeedQuick}</div>` : ""}${ncBtn("tone-blue", "diaper", HT("diaper"), ld ? HT("home_nc_last", { time: clockAtL(ld.occurred_at) }) : "", "quickLog('diaper')", HT("home_nc_log_diaper"))}${ncDiaperQuick ? `<div class="nc-quick nc-diaper-quick">${ncDiaperQuick}</div>` : ""}${sleepBtn}</div>
       <button class="nc-dream" onclick="go('sounds')"><span class="sp-art" aria-hidden="true"></span><span><strong>${HT("home_sp_dream")}</strong><small>${HT("home_nc_dream_sub")}</small></span></button>
       </section>`;
     const [top, rest] = html.split("<!--kb-night-care-->"), [head, now] = top.split("<!--kb-nc-panel-->");
     html = head.replace('<nav class="kb-spaces"', '<nav class="kb-spaces nc-hide" hidden') + panel + now + `<button class="nc-full" onclick="showFullToday()">${HT("home_nc_full")}</button><div class="nc-rest" hidden>${rest}</div>`;
   }
-  app.innerHTML = shell(html);
+  app.innerHTML = shell(html + descSpans + `<span id="home-kid" data-kid="${baby.id}" hidden></span>`);
   window.I18N?.pageLang?.(true);
   document.body.classList.toggle("night-care", NC);
   if (kbWelcomePending) { kbWelcomePending = false; setTimeout(kbPlayWelcome, 120); }
@@ -2372,8 +2714,8 @@ async function handoverHTML() {
   const sections = kids.map((k, i) => {
     const all = acts[i].filter(a => a.baby_id === k.id), done = all.filter(a => !a.in_progress), c = kind => done.filter(a => a.kind === kind);
     const items = [], lastOf = xs => xs[xs.length - 1];
-    const F = c("feeding"); if (F.length) { const l = lastOf(F), ml = F.reduce((s, a) => s + mlOf(a), 0);
-      items.push(HT(F.length > 1 ? "dg_feeds_n" : "dg_feeds_1", { n: F.length, time: fmtTime(l.occurred_at), who: who(l.created_by) }) + (ml ? ` · ${ml} ml` : "")); }
+    const F = c("feeding"), nF = feedCount(F); if (F.length) { const l = lastOf(F), ml = F.reduce((s, a) => s + mlOf(a), 0);
+      items.push(HT(nF > 1 ? "dg_feeds_n" : "dg_feeds_1", { n: nF, time: fmtTime(l.occurred_at), who: who(l.created_by) }) + (ml ? ` · ${ml} ml` : "")); }
     const M = c("food"); if (M.length) items.push(HT(M.length > 1 ? "dg_meals_n" : "dg_meals_1", { n: M.length }));
     const D = c("diaper"); if (D.length) items.push(HT(D.length > 1 ? "home_ho_diapers" : "home_ho_diaper", { n: D.length }));
     const P = c("potty"); if (P.length) items.push(HT("dg_potty_n", { n: P.length }));
@@ -2432,8 +2774,8 @@ function weekStrip(day) {
 }
 function timelineRow(a) {
   const K = kindOfAct(a), det = stripPhoto(a.details);
-  return `<button class="t-row" data-tone="${K.tone}" data-kind="${a.kind}" onclick="openEntry('${a.id}')" aria-label="${esc(HT("sh_at", { what: a.title ? recTitle(a.title) : K.label, time: fmtTime(a.occurred_at) }))}${a.created_by ? ", " + esc(HT("sh_logged_by", { who: whoRole(a.created_by) })) : ""}. Tap to edit or delete"><span class="t-icon tone-${K.tone}">${K.icon}</span>
-    <span class="t-body"><strong>${esc(a.title ? recTitle(a.title) : K.label)}${a.in_progress ? ' <i class="live-pill">${HT("sh_live")}</i>' : ""}${photoPath(a.details) ? " 📷" : ""}</strong>${a.data?.possible_repeat ? `<small class="repeat-pill">${HT("sh_repeat")}</small>` : ""}${det ? `<small>${esc(detailsText(det))}</small>` : ""}${medSyncNote(unsyncedMedEntry(a))}</span>
+  return `<button class="t-row" data-tone="${K.tone}" data-kind="${a.kind}" onclick="openEntry('${a.id}')" aria-label="${esc(HT("sh_at", { what: a.title ? recTitle(a.title) : K.label, time: fmtTime(a.occurred_at) }))}${a.created_by ? ", " + esc(HT("sh_logged_by", { who: whoRole(a.created_by) })) : ""}. ${esc(HT("sh_tap_edit"))}"><span class="t-icon tone-${K.tone}">${K.icon}</span>
+    <span class="t-body"><strong>${esc(a.title ? recTitle(a.title) : K.label)}${a.in_progress ? ` <i class="live-pill">${HT("sh_live")}</i>` : ""}${photoPath(a.details) ? " 📷" : ""}</strong>${a.data?.possible_repeat ? `<small class="repeat-pill">${HT("sh_repeat")}</small>` : ""}${det ? `<small>${esc(detailsText(det))}</small>` : ""}${medSyncNote(unsyncedMedEntry(a))}</span>
     <span class="t-meta"><time>${fmtTime(a.occurred_at)}</time>${a.created_by ? `<small class="who tone-${roleTone(a.created_by)}" title="${esc(whoRole(a.created_by))}">${esc(whoTag(a.created_by))}</small>` : ""}</span><span class="t-edit" aria-hidden="true">${SVG.right}</span></button>`;
 }
 
@@ -2443,24 +2785,30 @@ const segmentsHTML = (list, active, fn) => {
   const four = list.length >= 4, label = l => { if (!four) return l; const i = l.indexOf(" "); return `<span class="seg-i" aria-hidden="true">${l.slice(0, i)}</span><span>${l.slice(i + 1)}</span>`; };
   return `<div class="segments${four ? " four" : ""}" role="tablist">${list.map(([k, l]) => `<button role="tab" class="${active === k ? "on" : ""}" aria-selected="${active === k}" onclick="${fn}('${k}')">${label(l)}</button>`).join("")}</div>`;
 };
-const routineHead = () => pageHead(HT("routine_title")) + segmentsHTML([["log", "📋 " + HT("routine_seg_log")], ["tasks", "✓ " + HT("routine_seg_tasks")], ["history", "📊 " + HT("routine_seg_history")]], routineTab, "setRoutineTab")
+const routineHead = () => pageHead(HT("routine_title"), kidSub()) + segmentsHTML([["log", "📋 " + HT("routine_seg_log")], ["tasks", "✓ " + HT("routine_seg_tasks")], ["history", "📊 " + HT("routine_seg_history")]], routineTab, "setRoutineTab")
   .replace('role="tablist"', `role="tablist" aria-label="${esc(HT("routine_segs_label"))}"`).replace(/role="tab" class="(on)?"/g, (m, on) => `${m} aria-selected="${!!on}"`);
 // Counted words: n === 1 takes the key's _one form ("1 feed", "2 feeds"). Strings live in i18n/routine.js.
 const HTn = (k, n, v = {}) => HT(n === 1 && I18N.raw.en[k + "_one"] ? k + "_one" : k, { n, ...v });
 // Routine's three views share one wrapper, so routine.css styles them without touching other screens.
 const routineShell = (view, html) => shell(`<div class="kb-routine rt-${view}">${html}</div>`);
 window.setRoutineTab = t => { routineTab = t; renderApp(); };
-async function renderRoutine() { return routineTab === "tasks" ? renderTasks() : routineTab === "history" ? renderHistory() : renderDayLog(); }
+async function renderRoutine() { if (routineTab !== "tasks" && expectingKid(baby)) return renderRoutineExpecting(); return routineTab === "tasks" ? renderTasks() : routineTab === "history" ? renderHistory() : renderDayLog(); }
+// Chapter 0 (GJ-R07): before the birth the log and history have nothing to count or invite; tasks stay as they are
+function renderRoutineExpecting() {
+  app.innerHTML = routineShell("log", routineHead() + `<section class="timeline"><div class="empty small kb-empty kb-exp-routine">${KB_BOO_EMPTY}<strong>${esc(HT("exp_nothing_to_log", { name: baby.name }))}</strong><span>${esc(HT("exp_routine_sub", { name: baby.name }))}</span></div></section>`);
+}
 /* ---------- Routine › History (Phase 1) ---------- */
 let historyKind = "feeding", historyDays = 7, historyWho = "all";
 window.setHistory = (k, d, w) => { if (k) historyKind = k; if (d) historyDays = d; if (w) historyWho = w; animateNext = false; renderApp(); };
 const isNight = a => (a.data?.sleep_type || (/night/i.test(a.title || "") ? "night" : "nap")) === "night";
 async function renderHistory() {
+  const vt = viewToken();
   const th = (...k) => k.map(x => `<th scope="col">${HT("routine_th_" + x)}</th>`).join(""), S = k => HT("routine_s_" + k);
   const from = startOfDay(new Date()); from.setDate(from.getDate() - (historyDays - 1));
   const kinds = { feeding: ["feeding"], diaper: ["diaper"], sleep: ["sleep"], activity: ["activity", "bath"], food: ["food"], potty: ["potty"], medicine: ["medicine"] }[historyKind] || ["feeding"];
   const foods = historyKind === "food" ? await loadFoods() : [];
   const { data, error } = await supabaseClient.from("activities").select("*").eq("baby_id", baby.id).in("kind", kinds).gte("occurred_at", from.toISOString()).order("occurred_at", { ascending: true }).limit(5000);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { toast(error.message); return; }
   const allActs = (data || []).filter(a => !a.in_progress), loggers = [...new Set(allActs.map(a => a.created_by).filter(Boolean))];
   if (historyWho !== "all" && !members.some(m => m.user_id === historyWho)) historyWho = "all";
@@ -2508,8 +2856,8 @@ async function renderHistory() {
     extra = foodListHTML(foods);
   } else if (historyKind === "potty") {
     const ok = a => a.data?.success ?? /in potty/i.test(a.title), acc = a => a.data?.accident ?? /accident/i.test(a.title);
-    const tries = acts.length, wins = acts.filter(ok).length;
-    stats = [[avgN(per(() => acts.filter(ok).length)), S("potty_day")], [avgN(per(() => acts.filter(acc).length)), S("accidents_day")], [tries ? Math.round(wins / tries * 100) + "%" : "—", S("success")], [acts.filter(a => a.data?.self_initiated).length, S("asked")]];
+    const tries = acts.length;
+    stats = [[avgN(per(() => acts.filter(ok).length)), S("potty_day")], [avgN(per(() => acts.filter(acc).length)), S("accidents_day")], [tries, S("potty_entries")], [acts.filter(a => a.data?.self_initiated).length, S("asked")]];
     head = th("day", "in_potty", "tries", "accidents");
     rows = days.slice().reverse().map(d => `<tr class="${d.acts.length ? "" : "empty-day"}" onclick="pickDay(${+d.date})"><td>${dl(d.date)}</td><td>${d.acts.filter(ok).length || "—"}</td><td>${d.acts.length || "—"}</td><td>${d.acts.filter(acc).length || "—"}</td></tr>`).join("");
   } else if (historyKind === "medicine") {
@@ -2537,10 +2885,30 @@ async function renderHistory() {
 
 let logFilter = "all";
 window.setLogFilter = k => { logFilter = k; animateNext = false; haptic(5); renderDayLog(); };
+// Audit A-12: the day log stays readable offline from what this phone already has (the day as last loaded, Today's copy,
+// the recent entries Home keeps, and unsent entries), with a line saying it may be incomplete.
+const dayLogCopy = {};
+function dayLogOffline(from, to) {
+  const key = baby.id + "|" + +from, inDay = a => new Date(a.occurred_at) >= from && new Date(a.occurred_at) < to;
+  if (dayLogCopy[key]) return dayLogCopy[key];
+  const hc = homeCache?.key === homeKey() ? homeCache : null, rows = new Map();
+  [...(hc?.res?.[0]?.data || []), ...(hc?.res?.[1]?.data || [])].filter(a => a.baby_id === baby.id && inDay(a)).forEach(a => rows.set(a.id, a));
+  return rows.size || pendingRows().some(inDay) ? [...rows.values()].sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at)) : null;
+}
 async function renderDayLog() {
   const from = startOfDay(viewDate), to = new Date(from); to.setDate(to.getDate() + 1);
-  const { data, error } = await supabaseClient.from("activities").select("*").eq("baby_id", baby.id).gte("occurred_at", from.toISOString()).lt("occurred_at", to.toISOString()).order("occurred_at", { ascending: false }).limit(300);
+  const vt = viewToken(), cid = baby.id;
+  let { data, error } = await supabaseClient.from("activities").select("*").eq("baby_id", cid).gte("occurred_at", from.toISOString()).lt("occurred_at", to.toISOString()).order("occurred_at", { ascending: false }).limit(300);
+  if (viewStale(vt)) return;   // CS-02: another child (or screen) was chosen while this loaded: never painted, never kept as this child's copy
+  data = data && data.filter(a => a.baby_id === cid);
+  let offlineCopy = false;
+  if (error && (isNetworkError(error) || isOffline())) {
+    setNetDown(true); data = dayLogOffline(from, to);
+    if (!data) return renderNeedsNet(HT("routine_title"));
+    error = null; offlineCopy = true;
+  }
   if (error) { toast(error.message); return; }
+  if (!offlineCopy) dayLogCopy[cid + "|" + +from] = data || [];
   const dayActs = mergePending(data || [], a => new Date(a.occurred_at) >= from && new Date(a.occurred_at) < to); dayActs.forEach(a => { actsById[a.id] = a; });
   const isToday = +from === +startOfDay(new Date()), sum = dailySummaryFor(dayActs, isToday ? Date.now() : +to);
   const groups = { feeding: ["feeding"], sleep: ["sleep"], diaper: ["diaper"], medicine: ["medicine"] };
@@ -2555,28 +2923,37 @@ async function renderDayLog() {
     <div class="day-sum chips" role="group" aria-label="${esc(HT("routine_totals_label"))}">${fchip("all", "", HT("routine_f_all", { n: dayActs.filter(a => !a.in_progress).length }))}${fchip("feeding", "pink", `🍼 ${feeds}`)}${fchip("sleep", "lilac", `🌙 ${hrs(sum.sleepMin)}`)}${fchip("diaper", "blue", `🧷 ${HT("routine_f_diaper", { wet: sum.wet, poop: sum.poop })}`)}${fchip("medicine", "butter", `💊 ${sum.meds}`)}</div>
     <section class="timeline">`;
   // A day with no entry says only that nothing was logged (records, not care).
+  if (offlineCopy) html += `<p class="small muted day-offline">${HT("log_day_offline")}</p>`;
   html += shown.length ? shown.map(timelineRow).join("") : dayActs.length ? `<div class="empty small rt-empty-filter"><span aria-hidden="true">🔎</span><span>${HT("routine_none_" + logFilter)}</span> <button class="text-link" onclick="setLogFilter('all')">${HT("routine_show_all")}</button></div>` : `<div class="empty small kb-empty">${KB_BOO_EMPTY}${isToday ? `<strong>${HT("routine_empty_today")}</strong><span>${HT("routine_empty_today_hint")}</span>` : `<strong>${HT("routine_empty_day")}</strong>`}</div>`;
   app.innerHTML = routineShell("log", html + `</section>`);
 }
 
 let quickPresets = [];
 let lastQuick = { key: "", at: 0 };
+// NU-11 (child context contract): a one-tap or timer tap on Today acts for the child Today was DRAWN for. If the
+// workspace moved the screen to another child before it redrew, the tap is refused and the screen repaints (never the twin)
+function homeKidMoved() {
+  const drawn = currentTab === "home" ? document.getElementById("home-kid")?.dataset.kid : null;
+  if (!drawn || drawn === baby?.id) return false;
+  toast(HT("ctx_child_changed", { name: familyKids.find(k => k.id === drawn)?.name || "" }), 6000); renderApp(); return true;
+}
 window.quickSave = async i => {
   if (viewOnly()) return;   // viewers see, never add (journey J-03)
+  if (homeKidMoved()) return;
   const q = quickPresets[i]; if (!q) return;
   // A second tap on the same one-tap button within 1.5 s is a double tap, not a second diaper (K-003).
   const key = baby.id + "|" + q.kind + "|" + q.title + "|" + q.details;   // per child: Wet for one twin, then Wet for the other, is two entries
   if (lastQuick.key === key && Date.now() - lastQuick.at < 1500) { haptic(4); return; }
   lastQuick = { key, at: Date.now() };
-  const data = actInsertFast({ family_id: familyId, baby_id: baby.id, kind: q.kind, title: q.title, details: q.details, occurred_at: new Date().toISOString() });
+  const data = actInsertFast({ family_id: familyId, baby_id: kidFor(bindChild()), kind: q.kind, title: q.title, details: q.details, occurred_at: new Date().toISOString() });
   homeAddLocal(data); haptic(10);
   viewDate = startOfDay(new Date()); if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); }
   booMoment(q.kind);
   // A mistaken one-handed tap is undone in one tap (10 s), not five: the toast names what was saved and offers Undo.
-  const undo = { label: HT("undo"), run: async () => {
+  const undo = { label: HT("home_undo_stop"), run: async () => {   // NCA-09: "Undo", the same word as after a timer stop
     await actDeleteFast(data.id); if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); } toast(HT("undone")); } };
   const also = alsoForAction(data);
-  toast(HT("home_saved_title", { title: recTitle(q.title) }), also ? [undo, also] : undo);
+  toast(HT("home_saved_title", { title: recTitle(q.title) }) + (manyKids() ? ` · ${familyKids.find(k => k.id === data.baby_id)?.name || ""}` : ""), also ? [undo, also] : undo);
 };
 /* ---------- calendar day picker ---------- */
 let calMonth = null;
@@ -2614,11 +2991,7 @@ function ageAt(at) {
   if (!baby.date_of_birth) return "";
   const days = Math.max(0, Math.floor((startOfDay(new Date(at)) - new Date(baby.date_of_birth + "T00:00:00")) / 86400000));
   const months = calMonths(baby.date_of_birth, at instanceof Date ? at : new Date(at), days);
-  if (isHi()) return ageWordsHi(days, months);
-  if (days < 14) return days + (days === 1 ? " day old" : " days old");
-  if (days < 90) return Math.floor(days / 7) + " weeks old";
-  if (months < 24) return months + " months old";
-  return Math.floor(months / 12) + " years old";
+  return ageWordsHi(days, months);   // one rule and one set of strings in both languages (B-14)
 }
 
 window.shiftDay = n => {
@@ -2630,51 +3003,144 @@ window.shiftDay = n => {
 /* ---------- live timers ---------- */
 // Only one timer of each kind can run: a second tap (or the other parent) opens the running one instead.
 const stoppedIds = new Set();
-const stoppedLocally = id => stoppedIds.has(id) || outboxRead().some(r => r.op === "update" && r.id === id && r.patch?.in_progress === false);
+// the LAST queued change of a timer decides (a stop can be followed by a continued feed or an undo, NU-07 / NU-10)
+const stoppedLocally = id => stoppedIds.has(id) || outboxRead().filter(r => r.op === "update" && r.id === id && r.patch && "in_progress" in r.patch).pop()?.patch.in_progress === false;
 const runningTimer = kind => [...(homeCache?.res?.[2]?.data || []), ...Object.values(actsById), ...pendingRows()].find(a => a && a.baby_id === baby?.id && a.kind === kind && (actsById[a.id] || a).in_progress && !stoppedLocally(a.id));
 let timerStarting = false;
 window.startTimer = async (kind, side = "") => {
   if (viewOnly()) return;
+  if (homeKidMoved()) return;
+  // CS-04 (child context contract): the child and the start time are those of the tap, not of when the server check
+  // below answers (a switch to the twin meanwhile never moves the timer to the twin)
+  const ctx = bindChild(), now = new Date();
   const already = runningTimer(kind);
   if (already) { toast(HT(kind === "sleep" ? "home_sleep_running" : "home_feed_running")); openEntry(already.id); return; }
   // a double tap guard per child and kind: starting one twin's sleep and then the other's at once is two timers
-  const tKey = baby.id + "|" + kind; if (timerStarting === tKey) return;
+  const tKey = ctx.childId + "|" + kind; if (timerStarting === tKey) return;
   timerStarting = tKey; setTimeout(() => { if (timerStarting === tKey) timerStarting = false; }, 1500);
   // Check the database too (the other parent may have started one on their phone).
-  try { const { data: live } = await supabaseClient.from("activities").select("*").eq("baby_id", baby.id).eq("kind", kind).eq("in_progress", true).limit(1); if (live?.[0] && !stoppedLocally(live[0].id)) { actsById[live[0].id] = live[0]; homePatch(live[0].id, live[0]); toast(HT(kind === "sleep" ? "home_sleep_running" : "home_feed_running")); renderApp(); openEntry(live[0].id); return; } } catch { }
-  const now = new Date(), h = now.getHours();
+  try { const { data: live } = await supabaseClient.from("activities").select("*").eq("baby_id", ctx.childId).eq("kind", kind).eq("in_progress", true).limit(1); if (live?.[0] && !stoppedLocally(live[0].id)) { actsById[live[0].id] = live[0]; homePatch(live[0].id, live[0]); toast(HT(kind === "sleep" ? "home_sleep_running" : "home_feed_running")); renderApp(); if (baby?.id === ctx.childId) openEntry(live[0].id); return; } } catch { }
+  if (!childStillOk(ctx, { current: false })) return;   // no longer in this person's care: nothing started
+  timerTapAt = Date.now();
+  if (kind === "feeding" && side) {
+    const prev = Object.values(actsById).filter(a => a && a.kind === "feeding" && a.baby_id === ctx.childId && /breast/i.test(a.title || "") && !a.in_progress && a.ended_at
+      && now - new Date(a.ended_at) >= 0 && now - new Date(a.ended_at) <= 120000 && lastSideOf(a) && lastSideOf(a) !== "Both" && lastSideOf(a) !== side).sort((x, y) => new Date(y.ended_at) - new Date(x.ended_at))[0];
+    if (prev) { continueFeed(prev, side); return; }
+  }
+  const h = now.getHours(), moved = baby?.id !== ctx.childId;
   const title = kind === "sleep" ? (h >= 19 || h < 6 ? "Night sleep" : "Nap") : "Breastfeeding";
   // Through the outbox, like any new entry: it starts at once, with or without internet.
-  const local = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details: side ? `Side: ${side}` : "", occurred_at: now.toISOString(), in_progress: true });
+  const local = actInsertFast({ family_id: familyId, baby_id: ctx.childId, kind, title, details: side ? `Side: ${side}` : "", occurred_at: now.toISOString(), in_progress: true });
   homePatch(local.id, local);
-  const also = kind === "sleep" && alsoForAction(local);
-  if (also) toast(HT("home_sleep_started"), also); else if (kind === "sleep") toastK("home_sleep_started"); else toastK("home_feed_started", { side: lv(side) });
+  const also = kind === "sleep" && !moved && alsoForAction(local), who = manyKids() ? ` · ${ctx.name}` : "";
+  if (also) toast(HT("home_sleep_started") + who, also); else if (who) toast(HT(kind === "sleep" ? "home_sleep_started" : "home_feed_started", { side: lv(side) }) + who);
+  else if (kind === "sleep") toastK("home_sleep_started"); else toastK("home_feed_started", { side: lv(side) });
   if (kind === "feeding") scheduleLocalReminders();
   renderApp();
 };
+let timerTapAt = 0;   // NU-08: a second tap within a moment of starting a timer never switches, stops or opens a form
+// NCA-01…03: a double tap on a control that the first tap redraws as another one in the same place (Start sleep ↔ Woke up,
+// Stop feed → Feed, a Helper Mode tile → its choices) never reaches the new control. Within 900 ms, a tap on a care
+// control that replaced the one just tapped (same spot; from the keyboard, the successor focus moved to) is ignored, so an
+// accidental second tap never records, starts or stops care. A tap on another control, or after the moment, works as ever.
+// Medicine too (medicine-safety audit follow-up): "Given now" redrawn as "Record another dose", a scheduled "Given" redrawn
+// as the next dose's "Given", Helper Mode's "Given by you": an accidental second tap never records a second dose. Only a
+// control for the SAME medicine replaces it (another medicine's button that moved into the spot is a deliberate tap).
+const SWAP_CARE = /\b(startTimer|stopTimer|quickLog|quickSave|switchSide|helperLog|helperSleep|helperWake|helperStep|doseTask|giveNow|helperDose)\b/;
+const swapMedKey = b => { const m = /\b(doseTask|giveNow|helperDose)\('([^']+)'/.exec(b?.getAttribute?.("onclick") || ""); if (!m) return null;
+  if (m[1] === "giveNow") return "m:" + m[2];
+  const t = tasksById[m[2]] || (typeof helperData !== "undefined" && helperData?.doses || []).find(x => x.id === m[2]);
+  return !t ? "t:" + m[2] : t.medication_id ? "m:" + t.medication_id : "n:" + medNormName(t.title); };
+let swapTap = null, swapKeyAt = 0;
+document.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") swapKeyAt = Date.now(); }, true);
+document.addEventListener("click", e => {
+  const b = e.target?.closest?.("button"); if (!b) return;
+  const now = Date.now(), kbd = e.detail === 0 && now - swapKeyAt < 400, pointer = e.detail > 0, p = swapTap;
+  const medKey = swapMedKey(b);
+  if (p && now - p.at < 900 && b !== p.el && !p.el.isConnected && SWAP_CARE.test(b.getAttribute("onclick") || "") && (!medKey || medKey === p.medKey)
+    && (kbd ? p.kbd && !!p.next && b.dataset.kb === p.next : pointer && p.pointer && Math.abs(e.clientX - p.x) < 32 && Math.abs(e.clientY - p.y) < 32)) {
+    e.preventDefault(); e.stopImmediatePropagation(); haptic(4); return;
+  }
+  swapTap = { at: now, el: b, x: e.clientX, y: e.clientY, kbd, pointer, next: b.dataset.kbNext || null, medKey };
+}, true);
+const sidesText = (segs, side, min) => [...segs, ...(side ? [{ side, min }] : [])].map(x => `${x.side} ${x.min} min`).join(", ");
+// The same feed, the other side: the record keeps its start, the sides used and each side's minutes (NU-07)
+function feedSwitchDetails(a, next, closingMin) {
+  const sides = sideList(a), cur = sides[sides.length - 1], segs = sideSegs(a);
+  const used = segs.reduce((t, x) => t + x.min, 0), seg = Math.max(0, closingMin - used);
+  const keep = String(a.details || "").split(/\s*·\s*/).filter(x => x && !/^(Side|Sides|Duration):/.test(x));
+  return [`Side: ${[...sides, next].join(" → ")}`, ...keep, `Sides: ${sidesText(segs, cur, seg)}`].join(" · ");
+}
+// The child an entry belongs to, for the child-context check before a write on that entry (still in this family and access)
+const entryKidOk = a => childStillOk({ childId: a.baby_id, familyId, name: (familyKids.find(k => k.id === a.baby_id) || {}).name || "" }, { current: false });
+window.switchSide = id => {
+  if (viewOnly() || (window.event?.type === "click" && Date.now() - timerTapAt < 900)) return;
+  const a = actsById[id]; if (!a || !a.in_progress || a.kind !== "feeding") return;
+  if (!childStillOk({ childId: a.baby_id, familyId, name: (familyKids.find(k => k.id === a.baby_id) || {}).name || "" }, { current: false })) return;
+  const cur = lastSideOf(a), next = cur === "Left" ? "Right" : "Left", mins = Math.max(0, Math.round((Date.now() - new Date(a.occurred_at)) / 60000));
+  timerTapAt = Date.now(); haptic(10);
+  actUpdateFast(id, { details: feedSwitchDetails(a, next, mins) }, a);
+  toast(HT("home_feed_switched", { side: lv(next) })); renderApp();
+};
+function continueFeed(prev, side) {
+  const mins = minOf(prev) || Math.max(1, Math.round((new Date(prev.ended_at) - new Date(prev.occurred_at)) / 60000));
+  stoppedIds.delete(prev.id);
+  actUpdateFast(prev.id, { in_progress: true, ended_at: null, details: feedSwitchDetails(prev, side, mins) }, prev);
+  toast(HT("home_feed_switched", { side: lv(side) })); renderApp();
+}
+const stoppingIds = new Set();
 window.stopTimer = async id => {
   let a = actsById[id];
   if (!a) { const r = await supabaseClient.from("activities").select("*").eq("id", id).single(); a = r.data; }
   if (!a) { if (isOffline()) toast(NEEDS_NET); return; }
+  if (stoppingIds.has(id) || stoppedIds.has(id)) return;
+  const end = new Date(), secs = (end - new Date(a.occurred_at)) / 1000;
+  // CS-09: stopped on another phone meanwhile: that stop (and its duration) is kept, never replaced by a later one here
+  if (!outboxRead().some(r => r.id === id) && !isOffline()) {
+    stoppingIds.add(id);
+    let cur = null; try { cur = (await supabaseClient.from("activities").select("*").eq("id", id).limit(1)).data?.[0] || null; } catch { } finally { stoppingIds.delete(id); }
+    if (cur && cur.in_progress === false) { stoppedIds.add(id); actsById[id] = cur; homePatch(id, cur); closeSheet(); toast(HT("log_timer_already_stopped"), 7000); renderApp(); return; }
+  }
+  // Audit A-20: started and stopped within 15 seconds is most likely a mistaken tap. Ask, and discard unless kept
+  // (closing the question also discards), instead of saving a 1-minute feed or sleep.
+  if (secs < 15) {
+    stoppingIds.add(id);
+    let keep; try { keep = await askConfirm(`${HT("log_timer_short_q")}\n\n${HT(Math.round(secs) === 1 ? "log_timer_short_body_1" : "log_timer_short_body", { s: Math.max(0, Math.round(secs)) })}`, { ok: HT("log_timer_keep"), cancel: HT("log_timer_discard"), safe: true, danger: false }); }
+    finally { stoppingIds.delete(id); }
+    if (!keep && !entryKidOk(a)) return;
+    if (!keep) { stoppedIds.add(id); await actDeleteFast(id); closeSheet(); toast(HT("log_timer_discarded")); scheduleLocalReminders(); renderApp(); return; }
+  }
+  if (!entryKidOk(a)) return;   // child-context contract: after the awaited check / question, before the write
   stoppedIds.add(id);
-  const end = new Date(), mins = Math.max(1, Math.round((end - new Date(a.occurred_at)) / 60000));
-  const details = [String(a.details || "").replace(/\s*·?\s*Duration:[^·]*/, "").trim(), `Duration: ${mins} min`].filter(Boolean).join(" · ");
-  actUpdateFast(id, { in_progress: false, ended_at: end.toISOString(), details }, a);   // saved now, synced when online
-  closeSheet(); toastK("home_saved_min", { n: mins });
+  const mins = Math.max(1, Math.round((end - new Date(a.occurred_at)) / 60000));
+  const multi = a.kind === "feeding" && sideList(a).length > 1, segs = sideSegs(a);
+  const keep = String(a.details || "").split(/\s*·\s*/).filter(x => x && !/^(Duration|Sides):/.test(x));
+  const details = [...keep, `Duration: ${mins} min`, ...(multi ? [`Sides: ${sidesText(segs, lastSideOf(a), Math.max(0, mins - segs.reduce((t, x) => t + x.min, 0)))}`] : [])].join(" · ");
+  const before = { in_progress: true, ended_at: null, details: a.details || "" };
+  const merged = actUpdateFast(id, { in_progress: false, ended_at: end.toISOString(), details }, a);   // saved now, synced when online
+  // NU-10: a stray "Stop feed" / "Woke up" can be undone for 10 s (the record runs on from its original start)
+  closeSheet(); toast(HT("home_saved_min", { n: mins }), { label: HT("home_undo_stop"), run: () => undoStop(id, before, merged) });
   scheduleLocalReminders(); renderApp();
 };
 
+function undoStop(id, before, merged) {
+  const a = actsById[id] || merged; if (!a || a.in_progress || !entryKidOk(a)) return;
+  stoppedIds.delete(id); actUpdateFast(id, before, a); toast(HT("home_stop_undone")); renderApp();
+}
 /* ---------- edit / delete an entry ---------- */
+let entryOpenedAs = null;   // the entry as this sheet showed it (CS-09: a change made on another phone meanwhile is asked about)
 window.openEntry = id => {
   const a = actsById[id]; if (!a) return;
+  entryOpenedAs = { id, title: a.title, details: a.details, occurred_at: a.occurred_at };
   const K = kindOfAct(a), photo = photoPath(a.details);
   openSheet(`<div class="sheet-head"><div class="sheet-title"><span class="t-icon tone-${K.tone}">${K.icon}</span><div><h2>${esc(a.title ? recTitle(a.title) : KINDS[a.kind] ? HT("k_" + a.kind) : K.label)}</h2><small>${byWho(a) ? esc(HT("log_e_by", { time: fmtL(a.occurred_at), who: whoL(byWho(a)) })) : fmtL(a.occurred_at)}</small></div></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("common_close")}">×</button></div>
     ${a.in_progress ? `<div class="timer-big"><b data-since="${new Date(a.occurred_at).getTime()}">${clock(Date.now() - new Date(a.occurred_at))}</b><button class="primary wide" onclick="stopTimer('${a.id}')">${HT("log_stop_save")}</button></div>` : ""}
     ${photo ? `<div class="sheet-photo" data-photo="${esc(photo)}"></div>` : ""}
-    ${a.kind === "note" ? `<input id="e-title" type="hidden" value="${esc(a.title || "")}">` : `<div class="field"><label for="e-title">${HT("log_e_title")}</label><input id="e-title" value="${esc(a.title || "")}"></div>`}
+    ${a.kind === "note" ? `<input id="e-title" type="hidden" value="${esc(a.title || "")}">` : a.kind === "medicine" ? `<div class="field"><label for="e-title">${HT("log_e_title")}</label><input id="e-title" value="${esc(a.title || "")}" readonly aria-readonly="true" aria-describedby="e-title-note"><small class="muted" id="e-title-note">${HT("med_e_name_locked")}</small></div>` : `<div class="field"><label for="e-title">${HT("log_e_title")}</label><input id="e-title" value="${esc(a.title || "")}"></div>`}
     ${entryFieldsHTML(stripPhoto(a.details))}
     <div class="field"><label for="e-time">${HT(a.kind === "sleep" ? "log_fell_asleep_at" : ["feeding", "activity"].includes(a.kind) ? "log_started_at" : "when")}</label><input id="e-time" type="datetime-local" value="${localDateTime(a.occurred_at)}">${a.kind === "sleep" && minOf(a) ? `<small class="muted">${HT("log_range", { label: HT("sleep"), start: fmtTime(a.occurred_at), end: fmtTime(sleepEnd(a)) })}</small>` : ""}</div>
     <div class="sheet-actions entry-actions"><button class="danger" onclick="deleteEntry('${a.id}')" aria-label="${HT("log_delete_entry")}">${SVG.trash} ${HT("common_delete")}</button><button class="primary" onclick="saveEntry('${a.id}')" aria-label="${HT("log_save_changes")}">${HT("log_e_save")}</button></div>`, HT("log_edit_entry"));
+  if (a.kind === "medicine") medStatusSelect(a);
   if (isViewer()) {   // viewers can look, not change (journey J-04)
     const sh = document.querySelector("#sheet .sheet");
     sh?.querySelectorAll("input, textarea, select").forEach(e => e.disabled = true);
@@ -2704,21 +3170,121 @@ function entryDetailsFromForm() {
   return parts.join(" · ");
 }
 window.saveEntry = async id => {
+  if (actsById[id]?.kind === "medicine") return saveMedEntry(id);
   const a = actsById[id], title = document.getElementById("e-title").value.trim(), time = document.getElementById("e-time").value;
   if (!title || !time) { toast(HT("log_need_title_time")); return; }
-  if (isFuture(time)) { toast(HT("log_future")); return; }
-  const photo = photoPath(a?.details), text = entryDetailsFromForm();
+  if (isFuture(time) && !(a?.kind === "vaccine" && !/Vaccine status:\s*Given/i.test(a?.details || ""))) { toast(HT("log_future")); return; }
+  // Audit A-23: the same checks as a new entry (date after the birth, amounts above 0, a plausible measurement with a
+  // unit that fits it, a readable temperature).
+  const kid = familyKids.find(k => k.id === a?.baby_id) || baby;
+  if (beforeBirth(time, kid)) { toast(HT("log_before_birth", { name: kid?.name || "" })); return; }
+  const photo = photoPath(a?.details);
+  const partEl = l => document.querySelector(`.e-part[data-label="${l}"]`);
+  for (const l of ["Amount", "Water"]) { const el = partEl(l); if (el && (a?.kind !== "food" || l === "Water" || el.dataset.unit) && (n => isFinite(n) && n <= 0)(parseFloat(el.value.trim().replace(/\s*ml$/i, "").replace(",", ".")))) { toast(HT("log_amount_positive")); el.focus(); return; } }
+  if (a?.kind === "growth" && partEl("Measurement")) {
+    const el = partEl("Measurement"), raw = el.value.trim().replace(",", "."), m = raw.match(/^(\d+(?:\.\d+)?)\s*(kg|g|cm|mm)?$/i);
+    const type = /head/i.test(title) ? "Head circumference" : /height|length/i.test(title) ? "Height" : /weight/i.test(title) ? "Weight" : null;
+    if (!m) { toast(HT("log_growth_number")); el.focus(); return; }
+    const unit = (m[2] || (type ? growthUnitsFor(type)[0] : "")).toLowerCase(), value = Number(m[1]);
+    if (!(value > 0)) { toast(HT("log_growth_positive")); el.focus(); return; }
+    if (type && !growthUnitsFor(type).includes(unit) && !(type !== "Weight" && unit === "mm")) { toast(HT("log_growth_unit", { units: growthUnitsFor(type).join(" / ") })); el.focus(); return; }
+    if (type) {
+      const was = baby; baby = kid || baby;
+      let warn = ""; try { warn = await growthLooksWrong(type, value, unit, new Date(time)); } finally { baby = was; }
+      if (warn && !await askConfirm(`${HT("common_is_right")}\n\n${warn}`, { ok: HT("common_save_anyway"), cancel: HT("common_go_back"), danger: false })) return;
+    }
+    el.value = `${value} ${unit}`.trim();
+  }
+  const durEl = partEl("Duration");
+  if (durEl && durEl.value.trim() && !(m => m && Number(m[1]) > 0)(durEl.value.trim().match(/^(\d+(?:\.\d+)?)\+?\s*(min|mins|minutes|hours?|hrs?)$/i))) { toast(HT("log_duration_bad")); durEl.focus(); return; }
+  if (isTempEntry({ kind: a?.kind, title }) && partEl("Health detail") && tempC(partEl("Health detail").value) === null) { toast(HT("log_temp_bad_c")); partEl("Health detail").focus(); return; }
+  const text = entryDetailsFromForm();
   if (a?.kind === "feeding" && !(await feedAmountOk(mlFrom(text) || 0))) return;
   const details = [text, photo ? `Photo: ${photo}` : ""].filter(Boolean).join(" · ");
-  const { error } = await actUpdate(id, { title, details, occurred_at: new Date(time).toISOString() }, a);
-  if (error) { toast(error.message); return; }
-  if (["feeding", "diaper"].includes(a?.kind)) scheduleLocalReminders();
-  closeSheet(); toastK("log_entry_updated"); renderApp();
+  const patch = { title, details, occurred_at: new Date(time).toISOString() };
+  // Child context contract: the entry's own child, checked after the questions above, right before the change is sent
+  if (!a || !childStillOk({ childId: a.baby_id, familyId, name: kid?.name || "" }, { current: false })) return;
+  const done = (queued = false) => { if (["feeding", "diaper"].includes(a.kind)) scheduleLocalReminders(); closeSheet(); toast(HT(queued && isOffline() ? "log_entry_updated_offline" : "log_entry_updated")); renderApp(); };
+  // CS-05: the entry hasn't reached the server yet: the change is queued right after it (actUpdateFast waits for the
+  // insert), so the resend can never bring back the old values. CS-11: the same when there's no connection.
+  if (outboxRead().some(r => !r.op && r.id === id) || (isOffline() && OFFLINE_KINDS.includes(a.kind))) { actUpdateFast(id, patch, a); done(true); return; }
+  // CS-09: changed on another phone since this sheet opened: ask before replacing that version
+  if (entryOpenedAs?.id === id) {
+    const { data: now } = await supabaseClient.from("activities").select("title,details,occurred_at").eq("id", id).limit(1).then(r => r, () => ({}));
+    const cur = now?.[0], was = entryOpenedAs;
+    if (cur && (cur.title !== was.title || (cur.details || "") !== (was.details || "") || +new Date(cur.occurred_at) !== +new Date(was.occurred_at))
+      && !await askConfirm(`${HT("log_edit_conflict_q")}\n\n${HT("log_edit_conflict_body", { title: recTitle(cur.title || "") })}`, { ok: HT("log_edit_conflict_ok"), cancel: HT("common_go_back"), danger: false })) return;
+  }
+  const { error, missing } = await actUpdate(id, patch, a);
+  if (error && (isNetworkError(error) || isOffline()) && OFFLINE_KINDS.includes(a.kind)) { actUpdateFast(id, patch, a); done(true); return; }   // CS-11
+  if (error) { toast(isNetworkError(error) ? NEEDS_NET : refusalText(error), 6000); return; }
+  // CS-05: no row changed (not on the server, or no longer there): never reported as saved; the change is kept under
+  // "Needs attention" through the outbox, where the parent can send it again or discard it.
+  if (missing) { actUpdateFast(id, patch, a); closeSheet(); toast(HT("log_entry_not_found"), 9000); renderApp(); return; }
+  done();
 };
+// Medicine records (matrix rows 17–18, MED-05): the medicine's name is read-only (remove the record and record the right
+// medicine instead); whether and when it was given changes through amend_medicine_entry, which runs the same check as a
+// new dose (one question) and keeps the old version with the server; a note-only change keeps every link of the record.
+const medStatusOf = a => String(a?.data?.prn ?? "") === "true" ? "As needed" : (a?.data?.status || (String(a?.details || "").match(/^Medicine status: (Given|Skipped|As needed)/) || [])[1] || "");
+function medStatusSelect(a) {
+  const el = document.querySelector('#sheet .e-part[data-label="Medicine status"]'), cur = medStatusOf(a); if (!el) return;
+  const sel = document.createElement("select"); sel.id = el.id; sel.className = "e-part"; sel.dataset.label = "Medicine status";
+  sel.innerHTML = [["Given", "log_dv_given"], ["Skipped", "log_c_skipped"], ["As needed", "log_c_as_needed"]].map(([v, k]) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(HT(k))}</option>`).join("");
+  el.replaceWith(sel);
+}
+async function saveMedEntry(id) {
+  const a = actsById[id], time = document.getElementById("e-time")?.value; if (!a) return;
+  if (!time) { toast(HT("log_need_title_time")); return; }
+  if (isFuture(time)) { toast(HT("log_future")); return; }
+  const kid = familyKids.find(k => k.id === a.baby_id) || baby;
+  if (beforeBirth(time, kid)) { toast(HT("log_before_birth", { name: kid?.name || "" })); return; }
+  const was = medStatusOf(a), now = document.querySelector('#sheet .e-part[data-label="Medicine status"]')?.value || was;
+  const statusChanged = !!was && now !== was, timeChanged = localDateTime(a.occurred_at) !== time, newAt = new Date(time).toISOString();
+  const photo = photoPath(a.details), restOf = d => String(d || "").split(/\s*·\s*/).filter(p => p && !/^Medicine status:/.test(p) && !/^Photo:/.test(p)).join(" · ");
+  const rest = restOf(entryDetailsFromForm()), textChanged = rest !== restOf(a.details);
+  if (!statusChanged && !timeChanged && !textChanged) { closeSheet(); return; }
+  if (!childStillOk({ childId: a.baby_id, familyId, name: kid?.name || "" }, { current: false })) return;
+  const word = st => st === "As needed" && !/^Medicine status: As needed/.test(a.details || "") ? "Given" : st;
+  const detailsFor = st => ["Medicine status: " + word(st), rest, photo ? `Photo: ${photo}` : ""].filter(Boolean).join(" · ");
+  // still only on this phone (never reached the server): the queued attempt itself changes, and is checked when it's sent
+  const q = outboxRead().find(r => MED_OPS.includes(r.op) && r.id === id);
+  if (q) {
+    outboxWrite(outboxRead().map(r => r === q || (r.id === id && r.op === q.op) ? { ...r, ...(r.op !== "dose" || statusChanged ? { status: now } : {}), occurred_at: newAt, note: rest } : r));
+    const local = { ...a, occurred_at: newAt, details: detailsFor(now), data: deriveData("medicine", a.title, detailsFor(now)) }; actsById[id] = local; homePatch(id, local);
+    closeSheet(); toast(HT("log_entry_updated_offline")); renderApp(); return;
+  }
+  if (statusChanged || timeChanged) {
+    const row = { op: "amend", id, title: a.title, baby_id: a.baby_id, status: now, occurred_at: timeChanged ? newAt : null };
+    if (isOffline()) {   // sent when the connection is back; if it needs the person, it waits under "Needs attention"
+      outboxWrite([...outboxRead().filter(r => !(r.op === "amend" && r.id === id)), row]);
+      if (textChanged) actUpdateFast(id, { details: detailsFor(now) }, a);
+      closeSheet(); toast(HT("log_entry_updated_offline")); renderApp(); return;
+    }
+    const outcome = await queueDose(row);
+    if (outcome === "cancelled" || outcome === "refused") return;
+    if (outcome === "waiting") { closeSheet(); toast(HT("log_entry_updated_offline")); renderApp(); return; }
+  }
+  if (textChanged) {
+    // the note (and dose text) only; the record's status, time, medicine and links stay as the server has them
+    const st = statusChanged ? now : was, upd = { details: [detailsFor(st), statusChanged ? `Changed later (was ${was === "As needed" ? "Given" : was})` : ""].filter(Boolean).join(" · ") };
+    const res = await supabaseClient.from("activities").update(upd).eq("id", id).select("id");
+    if (res.error && (isNetworkError(res.error) || isOffline())) { actUpdateFast(id, upd, a); closeSheet(); toast(HT("log_entry_updated_offline")); renderApp(); return; }
+    if (res.error) { toast(isNetworkError(res.error) ? NEEDS_NET : refusalText(res.error), 6000); return; }
+  }
+  delete actsById[id]; homeCache = null; closeSheet(); toast(HT("log_entry_updated")); renderApp();
+}
 window.deleteEntry = async id => {
   const a0 = actsById[id];
-  if (a0?.kind === "medicine" && a0.data?.dose_task_id) return correctDoseRecord(id);   // keeps the dose schedule consistent
+  // Every medicine record (scheduled dose, Give now, quick log) is removed through the correction, which says it doesn't
+  // undo a dose given, asks why, and keeps an audit copy (audit C-04); a scheduled dose is reopened.
+  if (a0?.kind === "medicine" && !unsyncedMedEntry(a0)) return correctDoseRecord(id);
   if (!await askConfirm(HT("log_delete_q"), { ok: HT("common_delete"), danger: true })) return;
+  if (a0 && !entryKidOk(a0)) return;   // child-context contract: after the question, before the delete
+  // Still only on this phone (or no internet): removed here at once, and the removal syncs later (audit A-12)
+  if (outboxRead().some(r => !r.op && r.id === id) || (isOffline() && a0?.kind !== "medicine")) {
+    await actDeleteFast(id); scheduleLocalReminders(); closeSheet(); toastK("log_entry_deleted"); renderApp(); return;
+  }
   justSaved.delete(id);
   const { error } = await supabaseClient.from("activities").delete().eq("id", id); if (!error) { delete actsById[id]; homePatch(id, null); } else homeCache = null;
   if (error) { toast(error.message); return; }
@@ -2775,6 +3341,8 @@ function deriveData(kind, title = "", details = "") {
   const d = String(details || ""), m = re => d.match(re), out = {};
   const ml = m(/Amount:\s*(\d+(?:\.\d+)?)\s*ml/i); if (ml) out.ml = Number(ml[1]);
   const side = m(/Side:\s*(Left|Right|Both)/i); if (side) out.side = side[1];
+  const sl = sideList({ details: d }); if (sl.length > 1) { out.side = "Both"; out.last_side = sl[sl.length - 1]; } else if (sl.length) out.last_side = sl[0];
+  const segs = sideSegs({ details: d }); if (segs.length) out.sides = segs;
   const dur = m(/Duration:\s*(\d+(?:\.\d+)?)\+?\s*(min|hour|hours)/i); if (dur) out.duration_min = Math.round(Number(dur[1]) * (/^hour/i.test(dur[2]) ? 60 : 1));
   if (kind === "feeding") out.feed_type = title;
   const burp = m(/Burped:\s*(Yes|No)/i); if (burp) out.burped = /yes/i.test(burp[1]);
@@ -2814,7 +3382,7 @@ async function actInsert(row, select = false) {
 /* ---------- Offline ----------
    With no internet, feeds, diapers, sleep (timers too) and medicine can still be logged: they wait in the
    outbox below and sync when the connection is back. Everything else says it needs internet. */
-const OFFLINE_KINDS = ["feeding", "diaper", "sleep", "medicine"];
+const OFFLINE_KINDS = ["feeding", "diaper", "sleep", "medicine", "health"];   // health: a temperature at night with no signal (audit A-12)
 const OFFLINE_SCREENS = ["home", "log", "sounds", "more", "helper"];   // the helper view logs offline too
 // A message object, so every place that shows it (toasts, status lines) reads it in the language chosen now.
 const NEEDS_NET = { toString: () => HT("common_needs_net") };
@@ -2843,7 +3411,11 @@ function paintNetBar() {
   bar.className = "net-bar " + (tone || "warn") + (attn ? " has-attn" : "");
   bar.innerHTML = (text ? `<span>${esc(text)}</span>` : "") + (attn ? `<button type="button" class="net-attn" onclick="openAttention()">${esc(HT(attn === 1 ? "common_attn_bar_1" : "common_attn_bar", { n: attn }))}</button>` : "");
   document.body.classList.add("net-bar-on");
+  // the page makes room for the pill's real height (it wraps to 2–3 lines on small phones and in Hindi): never covers content
+  netBarRoom();
 }
+const netBarRoom = () => { const bar = document.getElementById("net-bar"); if (bar) document.body.style.setProperty("--net-bar-h", Math.ceil(bar.getBoundingClientRect().height) + "px"); };
+window.addEventListener("resize", () => netBarRoom());
 window.addEventListener("offline", () => { paintNetBar(); if (!OFFLINE_SCREENS.includes(currentTab)) renderApp(); });
 window.addEventListener("online", () => { netDown = false; paintNetBar(); flushOutbox().then(() => { paintNetBar(); if (baby) refreshSoon(); }); });
 // Shown instead of a screen that needs internet.
@@ -2870,9 +3442,15 @@ const isNetworkError = e => !e?.code && /fetch|network|load failed|timeout|offli
 //             body that isn't the database's JSON), and anything not known to be a definite refusal
 //   "auth"    the sign-in has expired (401, PGRST3xx): refresh it and send again
 // The database's refusal in the parent's language (never a raw English server message): by its code, else as sent.
-const refusalText = err => { const c = String(err?.code || ""); return c === "42501" ? HT("common_refused_access") : /^23/.test(c) ? HT("common_refused_conflict") : /^22/.test(c) ? HT("common_refused_data") : (err?.message || "?"); };
+// CS-14: plain words for an access refusal and for an expired or refused sign-in (never "row-level security…" or "JWT expired")
+const refusalText = err => { const c = String(err?.code || ""), st = Number(err?.status || 0); return c === "42501" || /row-level security|permission denied/i.test(err?.message || "") ? HT("common_refused_access") : /^23/.test(c) ? HT("common_refused_conflict") : /^22/.test(c) ? HT("common_refused_data")
+  : /^PGRST3/.test(c) || st === 401 || /\bjwt\b|token (is )?expired|session (has )?expired|refresh token/i.test(err?.message || "") ? HT("common_refused_signin") : (err?.message || "?"); };
 //   "refused" a definite answer from the database: bad data (22xxx), a broken rule (23xxx), not allowed (42501). These
 //             leave the outbox for the "Needs attention" list, where the parent retries or discards them (never deleted silently).
+// A "duplicate" answer (23505) means "already saved" only when the clash is on this entry's own id (a resend of the same
+// entry); a clash on any other unique rule is a real refusal and goes to "Needs attention" (audit C-16).
+const sameIdDuplicate = (e, id) => !!e && (String(e.code || "") === "23505" || /duplicate key/i.test(e.message || ""))
+  && (/_pkey"?/.test(e.message || "") || (!!id && String(e.details || "").includes(id)));
 function saveOutcome(res) {
   const e = res?.error || {}, code = String(e.code || ""), st = Number(res?.status ?? e.status ?? 0);
   if (/^PGRST3/.test(code) || st === 401) return "auth";
@@ -2885,7 +3463,7 @@ const attnRead = () => { try { return JSON.parse(localStorage.getItem(ATTN_KEY()
 const attnWrite = list => { try { localStorage.setItem(ATTN_KEY(), JSON.stringify(list)); } catch { } paintNetBar(); };
 function holdForAttention(row, why, extra = {}) {
   const list = attnRead().filter(x => !(x.row.id === row.id && (x.row.op || "") === (row.op || "")));
-  attnWrite([...list, { row, why, error: extra.error || "", kept: extra.kept || null, at: new Date().toISOString() }]);
+  attnWrite([...list, { row, why, error: extra.error || "", kept: extra.kept || null, ...(extra.check ? { check: extra.check } : {}), at: new Date().toISOString() }]);
 }
 const attnTitle0 = row => row.title ? recTitle(row.title) : row.base?.title ? recTitle(row.base.title) : HT("common_attn_entry");
 // with more than one child, every held or refused entry says whose it was (partial success is never ambiguous)
@@ -2899,9 +3477,49 @@ window.openAttention = () => {
   openSheet(`<div class="sheet-head"><h2>${HT("common_attn_title")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${esc(HT("common_close"))}">×</button></div>
     <p class="small muted">${HT("common_attn_intro")}</p>
     <ul class="attn-list">${list.map((it, i) => `<li class="attn-item" data-i="${i}"><strong>${esc(attnTitle(it.row))}</strong> <small class="muted">${esc(clockAtL(it.row.occurred_at || it.at))}</small>
-      <p class="small">${esc(it.why === "held" ? heldText(it) : it.why === "missing" ? HT("common_attn_missing") : HT("common_attn_refused", { error: it.error || "?" }))}</p>
-      <div class="sheet-actions">${it.why === "held" ? `<button class="primary" onclick="addHeldFinished(${i})">${HT("common_attn_add_finished")}</button>` : `<button class="primary" onclick="retryAttention(${i})">${HT("common_attn_retry")}</button>`}
-      <button class="secondary" onclick="discardAttention(${i})">${HT("common_attn_discard")}</button></div></li>`).join("")}</ul>`, HT("common_attn_title"));
+      <p class="small">${esc(it.why === "held" ? heldText(it) : it.why === "missing" ? HT("common_attn_missing") : it.why === "conflict" ? attnConflictText(it) : attnDoseText(it) || HT("common_attn_refused", { error: it.error || "?" }))}</p>
+      <div class="sheet-actions">${it.why === "conflict" ? (it.check?.skipped   // MSA-03: given vs skipped: "wasn't given" removes this report (audited); "was given" keeps both
+          ? `<button class="secondary" onclick="resolveConflictAttention(${i},'separate_doses')">${HT("med_conflict_was_given")}</button><button class="secondary" onclick="resolveConflictAttention(${i},'same_dose')">${HT("med_conflict_not_given")}</button></div></li>`
+          : `<button class="secondary" onclick="resolveConflictAttention(${i},'same_dose')">${HT("med_conflict_same")}</button><button class="secondary" onclick="resolveConflictAttention(${i},'separate_doses')">${HT("med_conflict_separate")}</button></div></li>`)
+        : `${it.why === "held" ? `<button class="primary" onclick="addHeldFinished(${i})">${HT("common_attn_add_finished")}</button>` : it.why === "dose_check" ? `<button class="primary" onclick="recordAnywayAttention(${i})">${HT("med_safety_record_anyway")}</button>` : `<button class="primary" onclick="retryAttention(${i})">${HT("common_attn_retry")}</button>`}
+      <button class="secondary" onclick="discardAttention(${i})">${HT("common_attn_discard")}</button></div></li>`}`).join("")}</ul>`, HT("common_attn_title"));
+};
+// Doses under "Needs attention" (audit C-01/C-03) say plainly that the dose is NOT in the family's records.
+function attnDoseText(it) {
+  const at = clockAtL(it.row.occurred_at || it.at);
+  if (it.why === "dose_refused") return HT("med_attn_refused", { title: it.row.title || "", time: at, error: it.error || "?" });
+  if (it.why !== "dose_check") return "";
+  const c = it.check || {};
+  if (c.server) return HT("med_attn_check_server", { title: it.row.title || "", time: at, n: (c.server.recent || []).length });
+  return c.kind === "early" ? HT("med_attn_check_early", { title: it.row.title || "", time: at, due: c.due ? clockAtL(c.due) : "?" })
+    : HT("med_attn_check_recent", { title: it.row.title || "", time: at, other: c.at ? clockAtL(c.at) : "?", who: c.by ? doseWho(c.by) : "?" });
+}
+// "Record anyway" on a dose held back: the same question as at the time, then sent once, marked as confirmed
+window.recordAnywayAttention = async i => {
+  const it = attnRead()[i]; if (!it || it.why !== "dose_check") return;
+  if (!await askConfirm(doseCheckQuestion(it.row, it.check || {}), { ok: HT("med_safety_record_anyway"), cancel: HT("med_safety_keep_one"), safe: true })) return;
+  if (!medChildOk(it.row)) return;   // child-context contract: after the question
+  attnWrite(attnRead().filter(x => !(x.row.id === it.row.id && x.why === "dose_check")));
+  closeSheet(); await queueDose(doseConfirmed(it.row)); if (attnRead().length) openAttention(); renderApp();
+};
+// An offline report that clashed with another record (conflict_recorded): both are in the family's records. The family
+// says which it was: the same dose recorded twice (this report is removed through the audited correction) or two
+// separate doses (both kept, marked resolved). Nothing here suggests giving another dose.
+function attnConflictText(it) {
+  const c = it.check || {}, recent = c.server?.recent || [], ids = c.conflict_with || [];
+  if (c.skipped) return HT("med_attn_conflict_skipped", { title: it.row.title || "", skipped: clockAtL(c.skipped.at), given: clockAtL(it.row.occurred_at || it.at) });
+  const times = [it.row.occurred_at, ...recent.filter(x => ids.includes(x.activity_id)).map(x => x.at)].filter(Boolean).sort().map(t => clockAtL(t));
+  return HT("med_attn_conflict", { title: it.row.title || "", times: [...new Set(times)].join(", ") || "?" });
+}
+window.resolveConflictAttention = async (i, how) => {
+  const it = attnRead()[i]; if (!it || it.why !== "conflict" || viewOnly()) return;
+  const { error } = await supabaseClient.rpc("resolve_medicine_conflict", { p_activity_id: it.row.id, p_resolution: how });
+  if (error && !/nothing_to_reconcile|record_missing/.test(error.hint || "")) { toast(isNetworkError(error) ? NEEDS_NET : refusalText(error), 7000); return; }
+  attnWrite(attnRead().filter(x => !(x.why === "conflict" && x.row.id === it.row.id)));
+  if (how === "same_dose") { delete actsById[it.row.id]; homePatch(it.row.id, null); }
+  const done = it.check?.skipped ? (how === "same_dose" ? "med_conflict_not_given_done" : "med_conflict_given_done") : how === "same_dose" ? "med_conflict_same_done" : "med_conflict_separate_done";
+  homeCache = null; helperData = null; toast(HT(done, { title: it.row.title || "" }), 7000);
+  if (attnRead().length) openAttention(); else closeSheet(); renderApp();
 };
 window.retryAttention = i => {
   const list = attnRead(), it = list[i]; if (!it) return;
@@ -2940,6 +3558,7 @@ async function offerHeld(id) {
   else { paintNetBar(); renderApp(); }
 }
 const pendingIds = new Set();
+const insertsInFlight = new Map();   // entry id → its insert request still unanswered (CCA-01)
 // Entries this phone saved in the last 20 s. A Home refresh that started before the save reached the database
 // would otherwise repaint without them (a timer started right after another tap vanished until the next refresh).
 // Only the child on screen: a timer just started for one twin never shows (or can be stopped) on the other's Today.
@@ -2968,7 +3587,17 @@ function actUpdateFast(id, patch, a) {
   return merged;
 }
 async function sendOne(row, auth = false) {   // auth: already refreshed the sign-in once for this send
-  if (row.op === "dose" || row.op === "give") return sendDose(row, false);
+  if (MED_OPS.includes(row.op) || row.op === "amend") return sendDose(row, false);
+  if (row.op === "delete") {
+    // CCA-01: its entry may still be on its way to the server (sent outside the outbox queue by actInsertFast). The delete
+    // waits for that answer, like an update waits for its entry, so a removed entry never lands after its removal.
+    while (insertsInFlight.has(row.id)) await insertsInFlight.get(row.id).catch(() => { });
+    const res = await supabaseClient.from("activities").delete().eq("id", row.id);
+    if (res.error && (isNetworkError(res.error) || saveOutcome(res) !== "refused")) return false;   // offline: sent again later
+    outboxWrite(outboxRead().filter(r => !(r.op === "delete" && r.id === row.id)));
+    if (res.error) toast(res.error.message, 6000);
+    return true;
+  }
   if (row.op === "update") {
     if (outboxRead().some(r => !r.op && r.id === row.id)) return false;   // its entry hasn't gone yet: wait for it
     const b = row.base || {}, full = dataColumn ? { ...row.patch, data: deriveData(b.kind, row.patch.title ?? b.title, row.patch.details ?? b.details) } : row.patch;
@@ -2992,8 +3621,12 @@ async function sendOne(row, auth = false) {   // auth: already refreshed the sig
     toast(row.base?.title ? HT("common_change_kept", { title: recTitle(row.base.title), error: why }) : HT("common_change_kept_entry", { error: why }), 9000); renderApp();
     return false;
   }
-  const res = await actInsert(row, "rows");
-  const dup = res.error && (res.error.code === "23505" || /duplicate key/i.test(res.error.message || ""));
+  const sending = actInsert(row, "rows"); insertsInFlight.set(row.id, sending);
+  let res; try { res = await sending; } finally { if (insertsInFlight.get(row.id) === sending) insertsInFlight.delete(row.id); }
+  const dup = sameIdDuplicate(res.error, row.id);
+  // CCA-01: removed (Undo, a discarded short timer, Delete) while it was on its way: the queued delete removes it; no
+  // "held" or "refused" notice is raised for an entry the parent already took back
+  if (outboxRead().some(r => r.op === "delete" && r.id === row.id)) { pendingIds.delete(row.id); justSaved.delete(row.id); return true; }
   if (!res.error && Array.isArray(res.data) && !res.data.length) {
     // The server added nothing (audit P1-4): another timer of this kind was already running for this child, so this
     // start was held (activity_duplicates_held). Tell the parent and offer to add it as a finished entry; never lose it.
@@ -3007,7 +3640,7 @@ async function sendOne(row, auth = false) {   // auth: already refreshed the sig
   }
   if (!res.error || dup) {
     justSaved.set(row.id, Date.now());   // Home keeps showing it even if a refresh read the database a moment too early
-    outboxWrite(outboxRead().filter(r => r.id !== row.id)); pendingIds.delete(row.id);
+    outboxWrite(outboxRead().filter(r => r.op || r.id !== row.id)); pendingIds.delete(row.id);
     if (["feeding", "diaper"].includes(row.kind)) scheduleLocalReminders();
     return true;
   }
@@ -3016,9 +3649,11 @@ async function sendOne(row, auth = false) {   // auth: already refreshed the sig
   if (how !== "refused") return false; // stays in the outbox; sent again later
   // A definite refusal from the database: off the outbox and the screen, onto "Needs attention" (retry or discard).
   outboxWrite(outboxRead().filter(r => r.id !== row.id)); pendingIds.delete(row.id); homePatch(row.id, null);
-  holdForAttention(row, "refused", { error: res.error.message });
+  // CS-14: plain words (not the server's English text) in "Needs attention" and the message
+  holdForAttention(row, "refused", { error: refusalText(res.error) });
   const kidK = manyKids() && kidOfRow(row);
-  toast(kidK ? HT("common_save_kept_kid", { title: recTitle(row.title || ""), name: kidK.name, error: refusalText(res.error) }) : row.title ? HT("common_save_kept", { title: recTitle(row.title), error: res.error.message }) : HT("common_save_kept_entry", { error: res.error.message }), 9000); renderApp();
+  toast(kidK ? HT("common_save_kept_kid", { title: recTitle(row.title || ""), name: kidK.name, error: refusalText(res.error) }) : row.title ? HT("common_save_kept", { title: recTitle(row.title), error: refusalText(res.error) }) : HT("common_save_kept_entry", { error: refusalText(res.error) }), 9000); renderApp();
+  if (String(res.error?.code || "") === "42501") refreshWorkspace();   // access may have changed: the child list is checked again now
   return false;
 }
 // The sign-in expired (401 / PGRST3xx): refresh it once. "ok" → send again; "offline" → keep waiting; "refused" → the
@@ -3042,25 +3677,58 @@ async function flushOutbox() {
     } while (outboxAgain && !isOffline());
   } finally { outboxBusy = false; paintNetBar(); }
 }
-// Removes an entry that may still be waiting to send (Undo right after a one-tap save).
+// Removes an entry that may still be waiting to send (Undo right after a one-tap save, a discarded short timer, or
+// Delete on an entry still on this phone). Audit A-12: the removal itself goes through the outbox (op "delete"), so it
+// works offline and is sent after anything queued before it; an entry that never reached the server just deletes nothing.
 async function actDeleteFast(id) {
-  outboxWrite(outboxRead().filter(r => r.id !== id)); pendingIds.delete(id); justSaved.delete(id); delete actsById[id]; homePatch(id, null);
-  return supabaseClient.from("activities").delete().eq("id", id);
+  // Undo of a medicine record that already reached the server: through the correction (audit copy, reason "mistake"),
+  // because medicine records aren't deleted directly (audit C-04)
+  if (outboxRead().some(r => MED_OPS.includes(r.op) && r.id === id)) { outboxWrite(outboxRead().filter(r => r.id !== id)); pendingIds.delete(id); justSaved.delete(id); delete actsById[id]; homePatch(id, null); return { error: null }; }
+  const med = actsById[id]?.kind === "medicine" && !outboxRead().some(r => !r.op && r.id === id);
+  if (med) { const res = await supabaseClient.rpc("correct_medicine_dose", { p_activity_id: id, p_reason: "mistake" }); if (!res.error) { pendingIds.delete(id); justSaved.delete(id); delete actsById[id]; homePatch(id, null); } return res; }
+  outboxWrite([...outboxRead().filter(r => r.id !== id), { op: "delete", id }]); pendingIds.delete(id); justSaved.delete(id); delete actsById[id]; homePatch(id, null);
+  flushOutbox();
+  return { error: null };
 }
 window.addEventListener("online", () => flushOutbox());
 setInterval(() => { if (outboxRead().length) flushOutbox(); }, 30000);
 async function actUpdate(id, patch, a = {}) {
-  const build = r => supabaseClient.from("activities").update(r).eq("id", id);
+  const build = r => supabaseClient.from("activities").update(r).eq("id", id).select("id");
   let res = await build(dataColumn ? { ...patch, data: deriveData(a.kind, patch.title ?? a.title, patch.details ?? a.details) } : patch);
   if (noDataColumn(res.error)) { dataColumn = false; res = await build(patch); }
-  if (!res.error && a?.occurred_at && a.kind) homePatch(id, { ...a, ...patch, id, data: deriveData(a.kind, patch.title ?? a.title, patch.details ?? a.details) });
-  else homeCache = null; // not enough of the entry here to patch Home's copy: Home reloads it
-  return res;
+  // CS-05: no row changed is not a save (the entry isn't on the server, or no longer is): the caller keeps the change
+  const missing = !res.error && Array.isArray(res.data) && !res.data.length;
+  if (!res.error && !missing && a?.occurred_at && a.kind) homePatch(id, { ...a, ...patch, id, data: deriveData(a.kind, patch.title ?? a.title, patch.details ?? a.details) });
+  else if (!missing) homeCache = null; // not enough of the entry here to patch Home's copy: Home reloads it
+  return { ...res, missing };
 }
 const mlOf = a => a?.data?.ml ?? mlFrom(a?.details);
 // "When" on a log is when it STARTED; a sleep ends at the timer's stop time, or start + duration.
 const sleepEnd = a => a.ended_at || new Date(new Date(a.occurred_at).getTime() + (minOf(a) || 0) * 60000).toISOString();
+// NU-04: a sleep saved with neither an end nor a duration has no recorded wake-up (never "Wake-up recorded", never awake Boo)
+const sleepHasEnd = a => !!a?.ended_at || minOf(a) > 0;
+/* NU-07, breastfeeding session integrity: switching sides continues ONE feed. The record keeps the first side's start,
+   "Side: Right → Left" and the per-side minutes ("Sides: Right 6 min, Left 4 min"; data.sides, data.last_side), so the
+   feed count and the next-feed estimate count sessions, not side segments. Older history (two records: one side stopped,
+   the other started within 2 minutes) reads as one session too. */
+const sideList = a => ((String(a?.details || "").match(/Side:\s*([^·]+)/) || [])[1] || "").split("→").map(x => x.trim()).filter(x => /^(Left|Right|Both)$/.test(x));
+const lastSideOf = a => { const l = sideList(a); return l.length ? l[l.length - 1] : null; };
+const sideSegs = a => ((String(a?.details || "").match(/Sides:\s*([^·]+)/) || [])[1] || "").split(",").map(x => x.trim().match(/^(Left|Right)\s+(\d+)\s*min$/)).filter(Boolean).map(m => ({ side: m[1], min: Number(m[2]) }));
+const feedEnd = a => a.ended_at ? +new Date(a.ended_at) : +new Date(a.occurred_at) + (minOf(a) || 0) * 60000;
+const isSideContinuation = (prev, cur) => !!prev && !!cur && /breast/i.test(prev.title || "") && /breast/i.test(cur.title || "") && prev.baby_id === cur.baby_id && !prev.in_progress
+  && lastSideOf(prev) && sideList(cur)[0] && !["Both"].includes(lastSideOf(prev)) && lastSideOf(prev) !== sideList(cur)[0]
+  && +new Date(cur.occurred_at) - feedEnd(prev) >= -60000 && +new Date(cur.occurred_at) - feedEnd(prev) <= 120000;
+function feedSessions(rows) {
+  const out = [];
+  for (const a of (rows || []).filter(x => x.kind === "feeding").sort((x, y) => new Date(x.occurred_at) - new Date(y.occurred_at))) {
+    const cur = out[out.length - 1];
+    if (cur && isSideContinuation(cur.last, a)) { cur.last = a; cur.parts.push(a); } else out.push({ start: a, last: a, parts: [a] });
+  }
+  return out;
+}
 const minOf = a => a?.data?.duration_min ?? minutesFrom(a?.details);
+// CCA-03: every feed count (Today, Routine, Summary, weekly averages, the day digest, Ask) counts sessions the same way
+const feedCount = rows => feedSessions(rows).length;
 
 /* ---------- Log screen ---------- */
 const LOG_TITLES = { feeding: "Log a feed", food: "Log a meal", diaper: "Log a diaper change", potty: "Log potty time", sleep: "Log a sleep", bath: "Log a bath", medicine: "Log a medicine", health: "Log a health check", growth: "Log a measurement", vaccine: "Log a vaccine", note: "Save a memory", activity: "Log an activity" };
@@ -3082,13 +3750,17 @@ const lvDur = v => { if (!isHi()) return v; const m = String(v).match(/^([\d.]+)
 // doses, measurements, medicine names) stays exactly as typed.
 const DV_KEYS = { "Medicine status": { Given: "log_dv_given", Skipped: "log_c_skipped", "As needed": "log_c_as_needed" }, "Vaccine status": { Given: "log_c_vax_given", Scheduled: "log_c_scheduled", Pending: "log_c_pending" },
   Measured: { Armpit: "log_c_armpit", Ear: "log_c_ear", Forehead: "log_c_forehead", Mouth: "log_c_mouth", Bottom: "log_c_rectal", "Not sure": "log_c_not_sure" }, Prompt: { "Asked by themselves": "log_c_they_asked", "We reminded": "log_c_we_reminded" } };
-const detailsText = details => { const d = String(details ?? ""); if (!isHi() || !d) return d;
+// A duration of zero or less (a clock that jumped, an old import) says nothing: it is left out of the display (audit D-22)
+const badDur = part => { const m = String(part).match(/^Duration:\s*(-?[\d.]+)\s*(min|hours?)?$/); return !!m && !(Number(m[1]) > 0); };
+const detailsText = details => { let d = String(details ?? ""); if (/Duration:\s*-?[\d.]/.test(d)) d = d.split(/\s*·\s*/).filter(p => !badDur(p)).join(" · "); if (!isHi() || !d) return d;
   return d.split(/\s*·\s*/).map(part => { const m = part.match(/^([A-Z][A-Za-z ]{1,24}):\s*(.*)$/); if (!m || !ENTRY_LABELS[m[1]]) return part;
     const [, k, v] = m, dv = DV_KEYS[k]?.[v], val = dv ? HT(dv) : k === "Duration" ? lvDur(v) : k === "Foods" ? v : lv(v);
     return `${HT(ENTRY_LABELS[k])}: ${val}`; }).join(" · "); };
 const SAVE_WORDS = { feeding: "feed", food: "meal", diaper: "diaper", potty: "potty", sleep: "sleep", bath: "bath", medicine: "medicine", health: "health check", growth: "measurement", vaccine: "vaccine", note: "memory", activity: "activity" };
+// Audit A-05: a form remembers the child it was opened for; the save goes to that child or is refused, never to another.
+let logKidId = null, logKidName = "";
 function renderLog(kind = "feeding") {
-  logFormId++;
+  logFormId++; logKidId = baby?.id || null; logKidName = baby?.name || "";
   app.innerHTML = shell(`<header class="log-hero" id="log-hero"></header>
   <div class="kind-strip chips" data-for="kind" hidden>${Object.keys(KINDS).filter(k => k === kind || kindForAge(k)).map(k => `<button type="button" class="chip kind-chip tone-${KINDS[k].tone}${k === kind ? " on" : ""}" data-value="${k}" onclick="pickKind(this)">${KINDS[k].icon} ${HT("k_" + k)}</button>`).join("")}</div>
   <input type="hidden" id="kind" value="${kind}">
@@ -3117,7 +3789,10 @@ window.pickKind = btn => {
   document.querySelectorAll(".kind-strip .chip").forEach(c => c.classList.toggle("on", c === btn));
   document.getElementById("kind").value = btn.dataset.value; renderLogFields();
 };
-const timerHint = (kind, label) => timersSupported ? `<button type="button" class="timer-hint" onclick="go('home');setTimeout(()=>startTimer('${kind}'${kind === "feeding" ? ",'Left'" : ""}),50)">⏱ ${label}</button>` : "";
+// Audit A-03: the breastfeeding timer starts on the side Today suggests (the other side from the last feed), not always Left.
+let homeSuggest = { kid: null, side: null };
+const suggestedSide = () => (homeSuggest.kid === baby?.id && homeSuggest.side) || "Left";
+const timerHint = (kind, label) => timersSupported ? `<button type="button" class="timer-hint" onclick="go('home');setTimeout(()=>startTimer('${kind}'${kind === "feeding" ? ",suggestedSide()" : ""}),50)">⏱ ${label}</button>` : "";
 // Twins (P1-2): "Also for…" copies a ROUTINE entry to the other child(ren) as separate records with their own ids.
 // Never for medicine, vaccines, health, growth, feeds (amounts and sides differ) or memories.
 const BOTH_KINDS = ["diaper", "sleep", "bath", "activity", "potty"];
@@ -3133,14 +3808,14 @@ const kidNames = ks => { const n = ks.map(k => k.name), and = isHi() ? " और 
 function saveForSiblings(src, ids) {
   if (!src || !BOTH_KINDS.includes(src.kind) || isViewer()) return { done: [], skipped: [] };
   const kids = [...new Set(ids)].map(id => familyKids.find(k => k.id === id)).filter(k => k && k.id !== src.baby_id && !expectingKid(k));
-  const done = [], skipped = [];
+  const done = [], skipped = [], rows = [];
   for (const k of kids) {
     if (src.in_progress && kidRunning(k.id, src.kind)) { skipped.push(k); continue; }
     const row = actInsertFast({ family_id: familyId, baby_id: k.id, kind: src.kind, title: src.title, details: src.details || "", occurred_at: src.occurred_at, ...(src.in_progress ? { in_progress: true } : {}) });
     if (src.in_progress && familyGlance?.[k.id]) familyGlance[k.id].running.push(row);
-    done.push(k);
+    done.push(k); rows.push(row);
   }
-  return { done, skipped };
+  return { done, skipped, rows };
 }
 // What was saved, for whom, and whether it is on the server yet (offline: on this phone, waiting to sync)
 function siblingsSavedText(srcKid, r) {
@@ -3159,7 +3834,21 @@ function alsoForAction(src) {
 function toastSiblings(src, ids) {
   const r = saveForSiblings(src, ids); haptic(10);
   if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); }
-  toast(siblingsSavedText(src.baby_id, r) || HT("also_none"), 5000);
+  // CS-16: the first child's own Undo stays offered next to the copies' Undo ("Undo all" removes every entry this tap made)
+  const undoCopies = siblingsUndo(r), first = familyKids.find(k => k.id === src.baby_id);
+  const undoAll = undoCopies && src.id && { label: HT("also_undo_all"), cls: "also-undo-all", run: async () => {
+    await actDeleteFast(src.id); await undoCopies.run(); toast(HT("also_undone", { list: kidNames([first, ...r.done].filter(Boolean)) })); } };
+  toast(siblingsSavedText(src.baby_id, r) || HT("also_none"), undoCopies ? [undoCopies, undoAll].filter(Boolean) : 5000);
+}
+// Audit A-14: the toast that says "Saved for Aarav and Anaya" offers Undo for the copies it made. Each copy is its own
+// record and is removed on its own (through the outbox, so it works offline); the first child's entry stays.
+function siblingsUndo(r) {
+  if (!r?.rows?.length) return null;
+  const kids = r.done.slice();
+  return { label: HT("also_undo", { list: kidNames(kids) }), cls: "also-undo", run: async () => {
+    for (const row of r.rows) { await actDeleteFast(row.id); const g = familyGlance?.[row.baby_id]; if (g?.running) g.running = g.running.filter(x => x.id !== row.id); }
+    if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); }
+    toast(HT("also_undone", { list: kidNames(kids) })); } };
 }
 window.openAlsoFor = src => {
   const sibs = siblingsFor(src.baby_id); window.__alsoSrc = src;
@@ -3215,7 +3904,7 @@ function renderLogFields() {
       ${chips("medicine-status", L("q_med_status"), [["Given", "✓ " + L("c_med_given")], ["Skipped", L("c_skipped")], ["As needed", L("c_as_needed")]])}`,
     health: `${chips("health-type", L("q_health"), [["Temperature", "🌡️ " + lv("Temperature")], ["Doctor check-up", "🩺 " + L("c_checkup")], ["Symptom", "🤒 " + lv("Symptom")], ["Other", "📝 " + lv("Other")]], { tiles: true })}<div class="field"><label for="health-value">${L("f_value_details")} <em>${HT("optional")}</em></label><input id="health-value" placeholder="${L("ph_temp_c")}"></div>`,
     growth: `${chips("growth-type", L("q_growth"), [["Weight", "⚖️ " + lv("Weight")], ["Height", "📏 " + lv("Height")], ["Head circumference", "⭕ " + L("c_head")]], { tiles: true })}<div class="field inline-field"><label for="growth-value">${L("f_value")}</label><div class="unit-row"><input id="growth-value" inputmode="decimal" autocomplete="off" placeholder="${L("ph_growth")}"><div class="chips unit-chips" id="growth-units"></div></div><input type="hidden" id="growth-unit" value="kg"></div>`,
-    vaccine: `<div class="field"><label for="vaccine-name">${L("f_vax_name")}</label><input id="vaccine-name" placeholder="${L("ph_vax")}"></div>${chips("vaccine-status", L("q_status"), [["Given", "✓ " + L("c_vax_given")], ["Scheduled", L("c_scheduled")], ["Pending", L("c_pending")]], { optional: true })}`,
+    vaccine: `<div class="field"><label for="vaccine-name">${L("f_vax_name")}</label><input id="vaccine-name" placeholder="${L("ph_vax")}"></div>${chips("vaccine-status", L("q_status"), [["Given", "✓ " + L("c_vax_given")], ["Scheduled", L("c_scheduled")], ["Pending", L("c_pending")]])}<div class="field"><label for="vaccine-date">${HT("log_vax_sched_date")} <em>${HT("log_vax_sched_date_hint")}</em></label><input id="vaccine-date" type="date"></div>`,
     note: `${chips("note-type", L("q_memory"), [["Milestone", "🌟 " + lv("Milestone")], ["Photo memory", "📸 " + L("c_photo")], ["First time", "🎉 " + lv("First time")], ["Other", "💛 " + lv("Other")]], { tiles: true })}
       <div class="field"><label for="note-what">${L("f_what_happened")} <em>${HT("optional")}</em></label><input id="note-what" placeholder="${L("ph_memory")}"></div>`,
     activity: `${chips("activity-type", L("q_activity"), [...ACTIVITIES, ...(baby.custom_activities || [])].map(a => [a, (ACTIVITY_ICONS[a] || "⭐") + " " + lv(a)]), { tiles: true })}
@@ -3228,6 +3917,10 @@ function renderLogFields() {
   // "Side" only matters for breastfeeding: it shows once Breast is picked (and is cleared if the type changes).
   if (kind === "feeding") {
     const typeIn = document.getElementById("feed-type"), sideIn = document.getElementById("feed-side"), sideF = sideIn?.closest(".field");
+    const cupOnly = ["feed-duration", "feed-burped"].map(id => document.getElementById(id)?.closest(".field")).filter(Boolean), hint = document.querySelector("#log-fields .timer-hint");
+    const fold = document.querySelector('#log-fields .more-fields[data-fold="log-feeding"]');
+    const syncCup = () => { const cup = typeIn?.value === "Cup"; cupOnly.forEach(f => { f.hidden = cup; }); if (hint) hint.hidden = cup; if (fold) fold.hidden = cup; };
+    typeIn?.addEventListener("change", syncCup); syncCup();
     const syncSide = () => { if (!sideF) return; const show = typeIn.value === "Breastfeeding"; sideF.hidden = !show;
       if (!show && sideIn.value) { sideIn.value = ""; sideF.querySelectorAll(".chip").forEach(c => { c.classList.remove("on"); c.setAttribute("aria-pressed", "false"); }); } };
     sideF?.classList.add("inline-field"); typeIn?.addEventListener("change", syncSide); syncSide();
@@ -3245,6 +3938,9 @@ function renderLogFields() {
   if (kind === "food") fillFoodChips();
   if (kind === "medicine") fillMedicineChips();
   if (kind === "growth") { paintGrowthUnits(); document.getElementById("growth-type")?.addEventListener("change", paintGrowthUnits); }
+  // Audit A-07: picking Temperature here gives the same reading box as the Health tab's Temperature card (°C / °F, how it
+  // was measured, a number keyboard); another choice puts the plain details box back.
+  if (kind === "health") { const ht = document.getElementById("health-type"); ht?.addEventListener("change", () => tempFields(ht.value === "Temperature")); }
   const photoField = document.getElementById("photo-memory-field"); if (photoField) photoField.style.display = kind === "note" ? "" : "none";
 }
 window.renderLogFields = renderLogFields;
@@ -3297,6 +3993,10 @@ window.quickLog = (k, pick, only = false) => {
   if (viewOnly()) return;
   if (expectingKid(baby)) { toast(HT("exp_nothing_to_log", { name: baby.name })); return; }   // chapter 0: nothing to log before the birth
   if (isOffline() && !OFFLINE_KINDS.includes(k)) { toast(NEEDS_NET); return; }
+  // Audit A-04: while a breastfeeding timer runs, the Breast lane opens that running feed (as starting a timer does),
+  // not a blank form that would add a second feed.
+  if (k === "feeding" && pick === "Breastfeeding" && timersSupported) { const run = runningTimer("feeding");
+    if (run) { actsById[run.id] = actsById[run.id] || run; toast(HT("home_feed_running")); openEntry(run.id); return; } }
   if (currentTab !== "log") logFrom = TAB_OF[currentTab] || currentTab;
   closeSheet(); animateNext = currentTab !== "log"; currentTab = "log"; toTop(); renderLog(k);
   if (pick) document.querySelector(`#log-fields .chips.tiles .chip[data-value="${pick}"]`)?.click();
@@ -3315,9 +4015,23 @@ function lockChoice(kind, pick) {
   if (field) field.style.display = "none";   // the choice is already made; its hidden value still saves
   if (kind === "health" && pick === "Temperature") {
     const h = document.querySelector("#log-hero h1"); if (h) h.textContent = HT("log_temp_title");
-    const v = document.getElementById("health-value"), lab = v?.closest(".field")?.querySelector("label");
-    if (lab) lab.textContent = HT("log_val_temperature");
-    if (v && !document.getElementById("temp-unit")) {
+    tempFields(true);
+  }
+}
+function tempFields(on) {
+  const v = document.getElementById("health-value"), field = v?.closest(".field"), lab = field?.querySelector("label");
+  if (!v) return;
+  if (!on) {   // back to the plain "Value / details" box
+    const box = document.querySelector(".temp-box"); if (box) box.replaceWith(v);
+    document.getElementById("temp-method")?.closest(".field")?.remove();
+    if (lab && lab.dataset.plain) lab.innerHTML = lab.dataset.plain;
+    v.placeholder = HT("log_ph_temp_c"); v.removeAttribute("inputmode");
+    const btn = document.getElementById("log-save"); if (btn && btn.dataset.plain) btn.textContent = btn.dataset.plain;
+    return;
+  }
+  {
+    if (lab) { if (!lab.dataset.plain) lab.dataset.plain = lab.innerHTML; lab.textContent = HT("log_val_temperature"); }
+    if (!document.getElementById("temp-unit")) {
       // A number box with a °C / °F dropdown beside it (the last unit used is remembered on this phone).
       let u = "°C"; try { u = localStorage.getItem("bc.tempUnit") || "°C"; } catch {}
       v.placeholder = HT(u === "°F" ? "log_ph_temp_f" : "log_ph_temp"); v.setAttribute("inputmode", "decimal"); v.autocomplete = "off";
@@ -3327,7 +4041,7 @@ function lockChoice(kind, pick) {
     // How it was measured (P0-12): kept with the reading so a doctor can interpret it. It doesn't change any advice yet.
     if (!document.getElementById("temp-method")) row_after(document.querySelector(".temp-box")?.closest(".field"), chips("temp-method", HT("log_q_temp_method"), [["Armpit", HT("log_c_armpit")], ["Ear", HT("log_c_ear")], ["Forehead", HT("log_c_forehead")], ["Mouth", HT("log_c_mouth")], ["Bottom", HT("log_c_rectal")], ["Not sure", HT("log_c_not_sure")]], { optional: true }));
     if (isHi()) document.querySelectorAll("#log-fields label > em").forEach(e => { if (e.textContent === "optional") e.textContent = HT("optional"); });
-    const btn = document.getElementById("log-save"); if (btn) btn.textContent = HT("log_save_temp");
+    const btn = document.getElementById("log-save"); if (btn) { if (!btn.dataset.plain) btn.dataset.plain = btn.textContent; btn.textContent = HT("log_save_temp"); }
   }
 }
 // Growth values always carry a unit: kg or g for weight, cm for lengths (a bare "5" used to save with no unit).
@@ -3370,6 +4084,12 @@ async function growthLooksWrong(type, value, unit, at) {
 let logFormId = 0, savedFormId = -1;
 window.saveActivity = async () => {
   if (!document.getElementById("kind") || savedFormId === logFormId) return; // the form is gone, or this form was already saved (double tap)
+  // Audit A-05: the child this form was opened for. Access to that child may have been taken away meanwhile (the
+  // workspace refresh then moves the screen to another child): the entry is refused, never saved for someone else.
+  const formKid = familyKids.find(k => k.id === logKidId) || (baby?.id === logKidId ? baby : null);
+  if (!formKid) { toast(HT("log_kid_gone", { name: logKidName }), 9000); return; }
+  // Everything below reads the form's child (formKid), never `baby`: the child on screen is not switched behind the
+  // parent's back (no silent `baby = formKid` without the switch's repaint and per-child caches).
   const kind = document.getElementById("kind").value, val = id => document.getElementById(id)?.value?.trim() || "";
   const labels = { feeding: val("feed-type"), diaper: val("diaper-type"), sleep: val("sleep-type"), bath: val("bath-type"), medicine: val("medicine-name"), health: val("health-type"), growth: val("growth-type"), vaccine: val("vaccine-name"), note: val("note-type"), activity: val("activity-custom") || val("activity-type"), food: val("food-meal"), potty: val("potty-result") };
   const title = labels[kind] || { feeding: "Feed", diaper: "Diaper", sleep: "Sleep", bath: "Bath", medicine: "Medicine", health: "Health", growth: "Growth", vaccine: "Vaccination", note: "Memory", activity: "Activity", food: "Meal", potty: "Potty" }[kind];
@@ -3384,8 +4104,26 @@ window.saveActivity = async () => {
   if (["feeding", "diaper", "sleep", "bath", "activity", "food", "potty"].includes(kind) && !labels[kind]) { toast(HT("log_choose_option")); document.querySelector("#log-fields .chips")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
   // Logs are things that already happened (a scheduled vaccine is the one exception).
   if (isFuture(time) && !(kind === "vaccine" && val("vaccine-status") !== "Given")) { toast(HT("log_future")); document.getElementById("occurred")?.focus(); return; }
+  if (beforeBirth(time, formKid)) { toast(HT("log_before_birth", { name: formKid.name })); document.getElementById("occurred")?.focus(); return; }
+  if ((kind === "feeding" && amountBad(val("feed-ml"))) || (kind === "food" && amountBad(val("food-water")))) { toast(HT("log_amount_positive")); return; }
   if (kind === "feeding" && !(await feedAmountOk(Number(val("feed-ml")) || 0))) return;
+  // Audit A-04: a manual breastfeed while a breastfeeding timer runs would record the same feed twice.
+  if (kind === "feeding" && labels.feeding === "Breastfeeding" && timersSupported) {
+    const run = runningTimer("feeding");
+    if (run) {
+      const c = await askConfirm(`${HT("log_feed_running_q", { time: fmtTime(run.occurred_at) })}\n\n${HT("log_feed_running_body")}`, { ok: HT("log_stop_timer_instead"), alt: HT("log_save_separate"), cancel: HT("common_go_back"), danger: false });
+      if (c === true) { actsById[run.id] = actsById[run.id] || run; savedFormId = logFormId; go(logFrom && logFrom !== "log" ? logFrom : "home", { anim: false }); await stopTimer(run.id); return; }
+      if (c !== "alt") return;
+    }
+  }
+  let sleepRunning = false;
+  if (kind === "sleep" && !val("sleep-duration")) {
+    if (timersSupported && Math.abs(Date.now() - new Date(time).getTime()) <= 15 * 60000 && !runningTimer("sleep")) sleepRunning = true;
+    else { toast(HT("log_sleep_need_duration")); document.querySelector("[data-for='sleep-duration']")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  }
   let fever = null;
+  // Audit A-07: a temperature entry needs its reading (an empty one used to save as "Temperature" with nothing in it).
+  if (kind === "health" && labels.health === "Temperature" && !val("health-value")) { toast(HT("log_temp_missing")); document.getElementById("health-value")?.focus(); return; }
   if (kind === "health" && labels.health === "Temperature" && val("health-value")) {
     const c = tempC(healthValueWithUnit());
     if (c === null) { toast(HT(document.getElementById("temp-unit")?.value === "°F" ? "log_temp_bad_f" : "log_temp_bad_c")); return; }
@@ -3394,24 +4132,59 @@ window.saveActivity = async () => {
   let newFoods = [], flagged = [];
   if (kind === "food") {
     const foods = foodsIn(val("food-items"));
-    if (!foods.length && !val("food-water")) { toast(HT("log_food_missing")); return; }
+    if (!foods.length && !val("food-water") && !val("food-meal")) { toast(HT("log_food_missing")); return; }
     await loadFoods(); const known = Object.fromEntries(foodsCache.map(f => [f.food_key || normFood(f.food), f]));
     newFoods = foods.filter(f => !known[normFood(f)] || !known[normFood(f)].times); flagged = foods.filter(f => known[normFood(f)]?.allergy);
     if (flagged.length && !await askConfirm(HT(flagged.length > 1 ? "log_allergy_many" : "log_allergy_one", { list: flagged.join(", ") }), { ok: HT("common_save_anyway"), cancel: HT("common_go_back"), danger: false })) return;
   }
   // A new activity name is remembered for the whole family.
   const customAct = kind === "activity" ? val("activity-custom") : "";
-  if (customAct && ![...ACTIVITIES, ...(baby.custom_activities || [])].some(x => x.toLowerCase() === customAct.toLowerCase())) {
-    const { data: b2, error: e2 } = await supabaseClient.from("babies").update({ custom_activities: [...(baby.custom_activities || []), customAct] }).eq("id", baby.id).select().single();
-    if (!e2 && b2) baby = b2;
+  if (customAct && ![...ACTIVITIES, ...(formKid.custom_activities || [])].some(x => x.toLowerCase() === customAct.toLowerCase())) {
+    const { data: b2, error: e2 } = await supabaseClient.from("babies").update({ custom_activities: [...(formKid.custom_activities || []), customAct] }).eq("id", formKid.id).select().single();
+    if (!e2 && b2) { formKid.custom_activities = b2.custom_activities; if (baby?.id === b2.id && baby !== formKid) baby.custom_activities = b2.custom_activities; }
   }
   if (["medicine", "vaccine"].includes(kind) && !labels[kind]) { toast(HT("log_need_name")); return; }
   // No pre-selected "Given": a dose record is made only when someone says it was given (content audit F-2).
   if (kind === "medicine" && !val("medicine-status")) { toast(HT("log_med_status_missing")); document.querySelector("[data-for='medicine-status']")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  // Audit A-01 (P0): a dose given from Quick log / ＋ › Medicine goes through the same guarded path as Health › Give now.
+  // A medicine with an active plan for this child: the double-dose check (doseCheck) and the server's dose function
+  // (record_unscheduled_dose: linked to the plan, the server's own recent-dose window, covers the scheduled dose it
+  // replaces). A free-text medicine with no plan still saves as an entry, after the same check against records of that
+  // name within the interval of any plan of that name (at least 30 minutes).
+  // Audit A-06: a vaccine from ＋ is written to the vaccination record itself (Vaccines tab, doctor report, passport), not
+  // only to the timeline. Status is required. A dose of the same vaccine already recorded asks first. No date is ever
+  // suggested: "Given" uses the date entered here, "Scheduled" the date chosen, "Pending" has none.
+  let vaxWrite = null;
+  if (kind === "vaccine") {
+    const st = val("vaccine-status");
+    if (!st) { toast(HT("log_vax_status_missing")); document.querySelector("[data-for='vaccine-status']")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    // MED-10: a Scheduled vaccine needs the date the parent chose (never today by default: no date is ever suggested)
+    if (st === "Scheduled" && !val("vaccine-date")) { toast(HT("log_vax_need_date")); document.getElementById("vaccine-date")?.focus(); return; }
+    const day = localDate(new Date(time)), norm = n => String(n || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const { data: have, error: vErr } = await supabaseClient.from("vaccinations").select("id,name,status,given_on,due_on").eq("baby_id", formKid.id);
+    if (vErr) { toast(isNetworkError(vErr) ? NEEDS_NET : vErr.message); return; }
+    const same = (have || []).filter(v => norm(v.name) === norm(labels.vaccine));
+    const given = same.find(v => v.status === "given"), planned = same.find(v => v.status === "scheduled" || v.status === "review");
+    if (given || (st !== "Given" && planned)) {
+      const q = given ? HT("log_vax_dup_given", { name: given.name || labels.vaccine, date: given.given_on ? dshort(given.given_on) : "" }) : HT("log_vax_dup_plan", { name: planned.name || labels.vaccine });
+      if (!await askConfirm(`${q}\n\n${HT("log_vax_dup_body")}`, { ok: HT("log_vax_save_again"), cancel: HT("common_go_back"), danger: false })) return;
+    }
+    vaxWrite = st === "Given" && planned && !given ? { update: planned.id, patch: { status: "given", given_on: day } }
+      : { insert: { id: newId(), family_id: familyId, baby_id: formKid.id, name: labels.vaccine, age_label: "Other", ...(st === "Given" ? { status: "given", given_on: day, due_on: day } : { status: "scheduled", due_on: st === "Scheduled" ? val("vaccine-date") : null }) } };
+  }
+  // Medicine Safety Integrity (matrix rows 1–5): Given, As needed and Skipped all go through record_medicine_entry; a name
+  // that matches an active course of this child goes by the course's id, any other name by the name (a Routine-made
+  // schedule of that name is the server's plan). The server's check is the only one (no app-only window).
+  let medPlan = null;
+  if (kind === "medicine") {
+    const nm = medNormName(labels.medicine), plans = await medPlansFor(formKid.id);
+    medPlan = plans.find(m => m.active !== false && m.baby_id === formKid.id && medNormName(m.name) === nm) || null;
+  }
   if (kind === "growth") {
     if (!labels.growth) { toast(HT("log_growth_type_missing")); return; }
     const g = readGrowthValue(labels.growth);
     if (!g) { toast(HT("log_growth_number")); return; }
+    if (!(g.value > 0)) { toast(HT("log_growth_positive")); return; }
     const warn = await growthLooksWrong(labels.growth, g.value, g.unit, new Date(time));
     if (warn && !await askConfirm(`${HT("common_is_right")}\n\n${warn}`, { ok: HT("common_save_anyway"), cancel: HT("common_go_back"), danger: false })) return;
     details = details.replace(/Measurement:\s*[^·]*/, `Measurement: ${g.value} ${g.unit}`);
@@ -3421,26 +4194,53 @@ window.saveActivity = async () => {
     if (!photo.type.startsWith("image/")) { toast(HT("log_need_image")); return; }
     const small = await shrinkImage(photo, 1600);
     if (small.size > 8 * 1024 * 1024) { toast(HT("log_photo_big")); return; }
-    const safe = small.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "memory.jpg", path = `${familyId}/${baby.id}/timeline-${Date.now()}-${safe}`;
+    const safe = small.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "memory.jpg", path = `${familyId}/${formKid.id}/timeline-${Date.now()}-${safe}`;
     const up = await supabaseClient.storage.from("prescriptions").upload(path, small, { upsert: false });
     if (up.error) { toast(HT("log_photo_failed", { error: up.error.message })); return; }
     details = [details, `Photo: ${path}`].filter(Boolean).join(" · ");
   }
+  // CS-03 (child context contract): checked again AFTER every question and request above, right before anything is
+  // written. Access to the form's child taken away while a question was open: refused with the form's own message.
+  const formCtx = { childId: formKid.id, familyId, name: formKid.name };
+  if (!childStillOk(formCtx, { current: false })) return;
+  if (vaxWrite?.insert) vaxWrite.insert.baby_id = formKid.id;
   const occurred_at = new Date(time).toISOString();
   const saveBtn = document.getElementById("log-save");
+  const saveText = saveBtn?.textContent;
   if (saveBtn) { if (saveBtn.disabled) return; saveBtn.disabled = true; saveBtn.textContent = HT("log_saving"); }
   savedFormId = logFormId;
-  const saved = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details, occurred_at });
+  if (vaxWrite) {
+    const r = vaxWrite.update ? await supabaseClient.from("vaccinations").update(vaxWrite.patch).eq("id", vaxWrite.update)
+      : await supabaseClient.from("vaccinations").insert(vaxWrite.insert);
+    if (r.error && !(vaxWrite.insert && sameIdDuplicate(r.error, vaxWrite.insert.id))) {
+      savedFormId = -1; if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = saveText; }
+      toast(isNetworkError(r.error) ? NEEDS_NET : r.error.message); return;
+    }
+  }
+  if (kind === "medicine") {
+    const st = val("medicine-status"), note = details.split(/\s*·\s*/).filter(x => !/^Medicine status:/.test(x)).join(" · ");
+    const until = medPlan?.end_on ? new Date(new Date(medPlan.end_on + "T00:00:00").getTime() + 86400000).toISOString() : null;
+    const row = medPlan ? { op: "give", id: newId(), medication_id: medPlan.id, title: medPlan.name, baby_id: formKid.id, status: st, occurred_at, until, note, show: true }
+      : { op: "entry", id: newId(), title, baby_id: formKid.id, status: st, occurred_at, note, show: true };
+    const outcome = await queueDose(row);
+    // "Don't record" (or the child is no longer this person's to log for): the form stays, nothing was written
+    if (outcome === "cancelled") { savedFormId = -1; if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = saveText; } return; }
+    viewDate = startOfDay(new Date(occurred_at)); go(logFrom && logFrom !== "log" ? logFrom : "home", { anim: false });
+    return;
+  }
+  const saved = actInsertFast({ family_id: familyId, baby_id: formKid.id, kind, title, details, occurred_at, ...(sleepRunning ? { in_progress: true } : {}) });
+  if (sleepRunning) toast(HT("log_sleep_running_now"), 6000);
   homeAddLocal(saved);
   const alsoIds = BOTH_KINDS.includes(kind) ? [...document.querySelectorAll("#log-both .chip.also-kid.on")].map(b => b.dataset.kid) : [];
-  const alsoR = saveForSiblings({ baby_id: baby.id, kind, title, details, occurred_at }, alsoIds), alsoFor = alsoR.done;
+  const alsoR = saveForSiblings({ baby_id: formKid.id, kind, title, details, occurred_at }, alsoIds), alsoFor = alsoR.done;
   const reaction = kind === "food" && val("food-reaction") && val("food-reaction") !== "None";
   // the reaction warning itself is clinical guidance: it stays in English until reviewed
   if (reaction) toast(HT("log_reaction_noted", { warn: FOOD_REACTION_WARN }), 9000);
   else if (newFoods.length) toastK("log_first_taste", { list: newFoods.join(", ") });
-  else if (alsoFor.length) toast(siblingsSavedText(baby.id, alsoR), 4000);
+  else if (alsoFor.length) toast(siblingsSavedText(formKid.id, alsoR), siblingsUndo(alsoR) || 4000);
+  else if (manyKids()) toast(HT("gj_t_saved", { name: formKid.name }));   // with several children the confirmation names the child
   else toastK("log_saved_shared");
-  if (kind === "activity" || kind === "bath") tickMatchingTask(title);
+  if (kind === "activity" || kind === "bath") tickMatchingTask(title, formKid.id);
   // Back to the screen the log was started from (it used to jump to Home from Routine, Tasks etc.).
   viewDate = startOfDay(new Date(occurred_at)); go(kind === "note" ? "memories" : logFrom && logFrom !== "log" ? logFrom : "home", { anim: false });
   if (fever) showFeverAlert(fever); else booMoment(kind);
@@ -3466,11 +4266,11 @@ function showFeverAlert(level) {
 }
 // Logging an activity also ticks today's matching suggested task ("Tummy time" → "Tummy time: a few short sessions").
 const ACTIVITY_TASK_WORDS = { "tummy time": /tummy/i, "massage": /massage/i, "talking": /talk/i, "reading": /read|book/i, "music": /sing|song|music/i, "outdoor": /outdoor|fresh air|walk/i, "sensory play": /sensory/i, "play time": /\bplay\b/i, "bath": /bath/i, "full bath": /bath/i, "sponge bath": /bath/i };
-async function tickMatchingTask(title) {
+async function tickMatchingTask(title, kidId = baby?.id) {
   try {
     const re = ACTIVITY_TASK_WORDS[String(title).toLowerCase()] || new RegExp(String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     const end = startOfDay(new Date()); end.setDate(end.getDate() + 1);
-    const { data } = await supabaseClient.from("tasks").select("*").eq("baby_id", baby.id).is("completed_at", null).lt("due_at", end.toISOString()).gte("due_at", startOfDay(new Date()).toISOString()).limit(50);
+    const { data } = await supabaseClient.from("tasks").select("*").eq("baby_id", kidId).is("completed_at", null).lt("due_at", end.toISOString()).gte("due_at", startOfDay(new Date()).toISOString()).limit(50);
     const t = (data || []).find(x => re.test(x.title || "") && x.category !== "medicine");
     if (t && await completeRow(t)) { toast(`Saved · “${t.title}” ticked off ✓`); if (currentTab === "home") refreshSoon(); }
   } catch { }
@@ -3482,8 +4282,10 @@ const repeatLabel = h => !h ? "" : h === 24 ? "Daily" : h === 168 ? "Weekly" : h
 const isMedicine = t => t.category === "medicine";
 let tasksById = {};
 async function renderTasks() {
+  const vt = viewToken();
   await ensureAgeTasks();
   const { data, error } = await supabaseClient.from("tasks").select("*").eq("baby_id", baby.id).order("due_at", { ascending: true });
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { toast(error.message); return; }
   const todayStart = startOfDay(new Date()), tomorrow = new Date(todayStart); tomorrow.setDate(tomorrow.getDate() + 1);
   // Vaccines live in Health; yesterday's unticked suggestions quietly drop off.
@@ -3507,16 +4309,18 @@ async function renderTasks() {
   const who = t => t.assigned_to ? `<span class="who-badge${t.assigned_to === me ? " me" : ""}">${t.assigned_to === me ? "👤 " + HT("routine_t_you") : (profiles[t.assigned_to]?.parent_role === "father" ? "👨 " : profiles[t.assigned_to]?.parent_role === "mother" ? "👩 " : "👤 ") + esc(parentName(t.assigned_to))}</span>` : "";
   // repeat_until is stored as the start of the day after the last dose day (exclusive), so the shown date is one ms earlier
   const when = t => { const late = counted(t) && !t.completed_at && t.due_at && new Date(t.due_at) < Date.now(); const until = t.repeat_until ? " " + HT("routine_t_until", { date: new Date(new Date(t.repeat_until).getTime() - 1).toLocaleDateString(DL(), { day: "numeric", month: "short" }) }) : "";
+    // MSA-08: a medicine is never "due": its time is the time planned (neutral, no late styling)
+    if (t.category === "medicine" && t.due_at) return `<small>${HT("routine_t_planned", { time: fmt(t.due_at) })}${t.repeat_hours ? ` · 🔁 ${rep(t.repeat_hours)}` : ""}${until}${t.snoozed_until && !t.completed_at ? " · 😴 " + HT("routine_t_snoozed") : ""}</small>`;
     return `<small class="${late ? "due" : ""}">${t.due_at ? (late ? HT("routine_t_due", { time: fmt(t.due_at) }) : fmt(t.due_at)) : HT("routine_t_no_reminder")}${t.repeat_hours ? ` · 🔁 ${rep(t.repeat_hours)}` : ""}${until}${t.snoozed_until && !t.completed_at ? " · 😴 " + HT("routine_t_snoozed") : ""}</small>`; };
   const badge = t => t.source === "age_based" ? `<span class="sugg-badge">✨ ${HT("routine_t_for_age", { age: esc(ageGroup().label) })}</span>` : "";
   const todoRow = t => `<div class="list-row${t.completed_at ? " done" : ""}">
     <button class="check${t.completed_at ? " on" : ""}" onclick="toggleTask('${t.id}',${t.completed_at ? "false" : "true"})" aria-label="${esc(HT(t.completed_at ? "routine_t_mark_not_done" : "routine_t_mark_done"))}: ${esc(t.title)}">✓</button>
-    <span class="t-body tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${badge(t)}${who(t)}</span></span></div>`;
+    <span class="t-body tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong${enLang(t)}>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${badge(t)}${who(t)}</span></span></div>`;
   // Medicine rows: the buttons RECORD a dose (Given / Skip); they never say the medicine was given by the app.
   const medRow = t => `<div class="list-row rt-med"><span class="t-icon tone-peach" aria-hidden="true">💊</span>
     <span class="t-body"><span class="tap" role="button" tabindex="0" onclick="openTask('${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><strong>${esc(t.title)}</strong>${t.description ? `<small>${esc(t.description)}</small>` : ""}${when(t)}<span class="badges">${who(t)}</span></span>${medSyncNote(doseWaiting(t.id))}
       <span class="row-actions"><button class="primary small-btn" onclick="doseTask('${t.id}','Given')" aria-label="${esc(HT("routine_t_given_aria", { med: t.title }))}">✓ ${HT("routine_t_given")}</button><button class="text-link" onclick="doseTask('${t.id}','Skipped')" aria-label="${esc(HT("routine_t_skip_aria", { med: t.title }))}">${HT("routine_t_skip")}</button></span></span></div>`;
-  const doneRow = t => isMedicine(t) ? `<div class="list-row done"><span class="t-icon tone-peach" aria-hidden="true">💊</span><span class="t-body"><strong>${esc(t.title)}</strong><small>${doneLine(t)}</small></span></div>`
+  const doneRow = t => isMedicine(t) ? `<div class="list-row done"><span class="t-icon tone-peach" aria-hidden="true">💊</span><span class="t-body"><strong${enLang(t)}>${esc(t.title)}</strong><small>${doneLine(t)}</small></span></div>`
     : `<div class="list-row done"><button class="check on" onclick="toggleTask('${t.id}',false)" aria-label="${esc(HT("routine_t_mark_not_done"))}: ${esc(t.title)}">✓</button><span class="t-body"><strong>${esc(t.title)}</strong><small class="done-by">${doneLine(t)}</small></span></div>`;
   app.innerHTML = routineShell("tasks", `${routineHead()}
     <div class="card progress-card"><div><strong>${pct === null ? HT("routine_t_nothing_due") : HT("routine_t_counts", { done: doneToday, left: dueToday })}</strong></div>
@@ -3534,27 +4338,34 @@ window.setTaskFilter = f => { taskFilter = f; renderTasks(); };
 window.openTask = id => {
   const t = id ? tasksById[id] : null;
   const repeatVal = t?.repeat_hours ? String(t.repeat_hours) : "";
-  const assignOpts = [["", HT("routine_ts_either")], ...members.map(m => [m.user_id, m.user_id === session.user.id ? (whoTag(m.user_id) !== "You" ? HT("routine_ts_me_tag", { tag: whoTag(m.user_id) }) : HT("routine_ts_me")) : whoRole(m.user_id)])];
+  // Audit A-24: anyone who can act on this child's tasks can be assigned: owners, parents, and caregivers who look after
+  // this child (all children, or this one). A caregiver records doses through the dose functions, so a dose task can be
+  // assigned to the nanny. Viewers can't act, so they aren't offered.
+  const assignable = m => m.role !== "viewer" && (m.role !== "caregiver" || m.all_children !== false || accessRows.some(r => r.user_id === m.user_id && r.baby_id === baby.id));
+  if (!accessLoaded && members.some(m => m.role === "caregiver" && m.all_children === false)) loadAccess().then(() => { accessLoaded = true; });
+  const assignOpts = [["", HT("routine_ts_either")], ...members.filter(m => assignable(m) || m.user_id === t?.assigned_to).map(m => [m.user_id, m.user_id === session.user.id ? (whoTag(m.user_id) !== "You" ? HT("routine_ts_me_tag", { tag: whoTag(m.user_id) }) : HT("routine_ts_me")) : whoRole(m.user_id)])];
   const repeats = REPEATS.map(([k]) => [k, HT("routine_rep_" + (k || "once"))]);
   const cat = t?.category || taskNewCat || "task";
   // medicine schedules are changed only by the owner or a parent (migration 20261201110000); a caregiver records doses
   const locked = !!t && isMedicine(t) && !canManage();
+  const course = !!t?.medication_id;   // a course's dose: its name, frequency and end change only with the course (MED-06)
   const actions = t && !t.completed_at ? `<div class="sheet-actions">
       <button class="primary" onclick="${isMedicine(t) ? `doseTask('${t.id}','Given')` : `toggleTask('${t.id}',true)`}">✓ ${isMedicine(t) ? HT("routine_t_given") : HT("routine_ts_done")}</button>
       <button class="secondary" onclick="skipTask('${t.id}')">${HT("routine_t_skip")}</button></div>
     ${locked ? `<p class="small muted med-locked">${HT("med_safety_managers_only")}</p>` : `<div class="snooze-row" role="group" aria-label="${esc(HT("routine_ts_snooze"))}"><span class="small muted">${HT("routine_ts_snooze")}</span>${[["1h", 60], ["3h", 180], ["tomorrow", "tomorrow"]].map(([l, v]) => `<button class="chip small-chip" onclick="snoozeTask('${t.id}','${v}')">${HT("routine_ts_" + l)}</button>`).join("")}</div>`}` : locked ? `<p class="small muted med-locked">${HT("med_safety_managers_only")}</p>` : "";
   // Choosing what to add is an everyday entry point: 3D objects (to-do clipboard, medicine dropper); the form below stays plain.
   const opt = HT("routine_ts_optional");
-  openSheet(`<div class="kb-routine rt-task-sheet"><div class="sheet-head"><h2>${t ? esc(t.title) : HT("routine_ts_title_new")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${esc(HT("routine_ts_close"))}">×</button></div>
+  openSheet(`<div class="kb-routine rt-task-sheet"><div class="sheet-head"><h2${enLang(t)}>${t ? esc(t.title) : HT("routine_ts_title_new")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${esc(HT("routine_ts_close"))}">×</button></div>
     ${actions}
     ${t ? `<input type="hidden" id="task-cat" value="${esc(cat)}">` : `<div class="seg-pick" role="tablist">${[["task", "clipboard", HT("routine_ts_todo"), HT("routine_ts_todo_help")], ["medicine", "dropper", HT("routine_ts_med"), HT("routine_ts_med_help")]].map(([k, o, l, d]) => `<button type="button" role="tab" aria-selected="${cat === k}" class="${cat === k ? "on" : ""}" onclick="setTaskCat('${k}')">${kbObj(o, "rt-pick-obj", 40)}<strong>${l}</strong><small>${d}</small></button>`).join("")}</div><input type="hidden" id="task-cat" value="${esc(cat)}">`}
-    <div class="field"><label for="tasktitle">${HT(cat === "medicine" ? "routine_ts_med_name" : "routine_ts_what")}</label><input id="tasktitle" value="${esc(t?.title || "")}" placeholder="${esc(HT(cat === "medicine" ? "routine_ts_med_ph" : "routine_ts_what_ph"))}"></div>
+    ${course ? `<p class="small muted med-course-note">${HT("med_course_dose_note", { name: esc(t.title) })} <button type="button" class="text-link" onclick="openCourseFromTask('${t.id}')">${HT("med_course_dose_link")}</button></p>` : ""}
+    <div class="field"><label for="tasktitle">${HT(cat === "medicine" ? "routine_ts_med_name" : "routine_ts_what")}</label><input id="tasktitle" value="${esc(t?.title || "")}" placeholder="${esc(HT(cat === "medicine" ? "routine_ts_med_ph" : "routine_ts_what_ph"))}"${course ? ' readonly aria-readonly="true"' : ""}></div>
     <div class="field"><label for="taskdesc">${HT(cat === "medicine" ? "routine_ts_dose" : "routine_ts_notes")} <em>${opt}</em></label><textarea id="taskdesc" rows="2" placeholder="${esc(HT(cat === "medicine" ? "routine_ts_dose_ph" : "routine_ts_notes_ph"))}">${esc(t?.description || "")}</textarea></div>
     <div class="field"><label for="taskdue">${HT(t ? "routine_ts_due" : "routine_ts_first")} <em>${HT("routine_ts_needed")}</em></label><input id="taskdue" type="datetime-local" value="${t?.due_at ? localDateTime(t.due_at) : ""}"></div>
-    ${chips("task-repeat", HT("routine_ts_repeat"), repeats, { value: REPEATS.some(r => r[0] === repeatVal) ? repeatVal : "" })}
+    ${course ? `<input type="hidden" id="task-repeat" value="${esc(repeatVal)}">` : chips("task-repeat", HT("routine_ts_repeat"), repeats, { value: REPEATS.some(r => r[0] === repeatVal) ? repeatVal : "" })}
     ${chips("task-who", HT("routine_ts_assign"), assignOpts, { value: t?.assigned_to || "" })}
     <p class="small muted assign-note">${HT(members.length > 1 ? "routine_ts_assign_note" : "routine_ts_partner_note")}</p>
-    ${locked ? "" : t ? `<div class="sheet-actions entry-actions"><button class="danger" onclick="deleteTask('${t.id}')">${SVG.trash} ${HT("routine_ts_delete")}</button><button class="primary" onclick="saveTask('${t.id}')">${HT("routine_ts_save")}</button></div>` : `<button class="primary wide" onclick="saveTask()">${HT("routine_ts_add")}</button>`}
+    ${locked ? "" : t ? `<div class="sheet-actions entry-actions">${course ? "" : `<button class="danger" onclick="deleteTask('${t.id}')">${SVG.trash} ${HT("routine_ts_delete")}</button>`}<button class="primary" onclick="saveTask('${t.id}')">${HT("routine_ts_save")}</button></div>` : `<button class="primary wide" onclick="saveTask()">${HT("routine_ts_add")}</button>`}
     ${t?.source === "age_based" ? `<button class="secondary wide" onclick="hideSuggestion('${t.id}')">${HT("routine_ts_hide")}</button>` : ""}</div>`, HT(t ? "routine_ts_sheet_edit" : "routine_ts_sheet_add"));
 };
 let taskNewCat = null;
@@ -3568,9 +4379,10 @@ window.saveTask = async id => {
   const row = { title, description: document.getElementById("taskdesc").value.trim(), due_at: due ? new Date(due).toISOString() : null };
   if (repeat || id) row.repeat_hours = repeat;
   if (category !== "task" || id) row.category = category;
+  if (id && tasksById[id]?.medication_id) { delete row.title; delete row.repeat_hours; }   // a course's dose: the plan's fields stay the course's
   if (whoEl && (whoEl.value || id)) row.assigned_to = whoEl.value || null;
   const { error } = id ? await supabaseClient.from("tasks").update(row).eq("id", id)
-    : await supabaseClient.from("tasks").insert({ ...row, family_id: familyId, baby_id: baby.id });
+    : await supabaseClient.from("tasks").insert({ ...row, family_id: familyId, baby_id: kidFor(bindChild()) });
   if (error) { toast(/repeat_hours|category|assigned_to/.test(error.message) ? HT("routine_ts_need_db") : error.message); return; }
   taskNewCat = null;
   const forWho = whoEl?.value && whoEl.value !== session.user.id ? parentName(whoEl.value) : "";
@@ -3601,6 +4413,12 @@ function ageGroup(at = new Date()) {
   return AGE_GROUPS.find(g => g.key === key) || AGE_GROUPS[0];
 }
 // Gentle, non-medical daily suggestions by age group. [key, title, hour due, groups]
+// Shown in English (lang="en" in Hindi) until a qualified review approves translations (B-21, localization rule 5)
+const enLang = t => isHi() && t && t.source === "age_based" ? ' lang="en"' : "";
+// A-22: text a parent typed (seed data in the review copies) stays exactly as typed; when it is English inside the Hindi
+// screen it is marked lang="en" so screen readers read it in English
+const isTypedEn = v => /[A-Za-z]/.test(String(v || "")) && !/[\u0900-\u097F]/.test(String(v || ""));
+const enTyped = (v, html = esc(v)) => isHi() && isTypedEn(v) ? `<span lang="en">${html}</span>` : html;
 const AGE_TASKS = [
   ["tummy_time", "Tummy time: a few short sessions", 11, ["0-3m", "3-6m"]],
   ["talk_sing", "Talk and sing to baby", 17, ["0-3m", "3-6m", "6-12m"]],
@@ -3664,16 +4482,25 @@ async function completeRow(t, skipped = false) {
   if (error) { toast(error.message); return false; }
   if (Array.isArray(claimed) && claimed.length === 0) return "already";
   if (t.repeat_hours && !(t.repeat_until && new Date(nextDue(t)) > new Date(t.repeat_until))) {
-    const { error: e2 } = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: baby.id, title: t.title, description: t.description, due_at: nextDue(t), repeat_hours: t.repeat_hours, category: t.category || "task", ...(t.repeat_until ? { repeat_until: t.repeat_until } : {}), ...(t.medication_id ? { medication_id: t.medication_id } : {}), ...(t.assigned_to ? { assigned_to: t.assigned_to } : {}) });
+    const { error: e2 } = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: t.baby_id || baby.id, title: t.title, description: t.description, due_at: nextDue(t), repeat_hours: t.repeat_hours, category: t.category || "task", ...(t.repeat_until ? { repeat_until: t.repeat_until } : {}), ...(t.medication_id ? { medication_id: t.medication_id } : {}), ...(t.assigned_to ? { assigned_to: t.assigned_to } : {}) });
     if (e2) { toast("Done, but the next one couldn't be scheduled: " + e2.message); return false; }
   }
   return true;
 }
 window.toggleTask = async (id, done) => {
+  if (viewOnly()) return;   // audit A-09: viewers see tasks, never tick or untick them
   const t = tasksById[id] || (await supabaseClient.from("tasks").select("*").eq("id", id).single()).data;
   if (t) tasksById[id] = t;
   if (!t) return;
   if (done && isMedicine(t)) return window.doseTask(id, "Given");
+  if (!done && isMedicine(t)) {
+    // a dose with a record is reopened only by removing that record (correct_medicine_dose: it asks why, keeps the audit
+    // copy, says it doesn't undo a dose given, and removes the follow-up); matrix row 12
+    const { data: recs } = await supabaseClient.from("activities").select("id,baby_id,kind,title,details,data,occurred_at,created_by").eq("baby_id", t.baby_id).eq("kind", "medicine").order("occurred_at", { ascending: false }).limit(200);
+    const rec = (recs || []).find(a => a.data?.dose_task_id === t.id);
+    if (rec) { actsById[rec.id] = actsById[rec.id] || rec; await correctDoseRecord(rec.id); renderTasks(); return; }
+    if (medPlanLocked()) return;   // no record (an older app ticked it): only owners and parents reopen it
+  }
   if (done) { const c = await completeRow(t); if (c === "already") { toast("Already done ✓"); renderTasks(); return; } if (c) { closeSheet(); toast(t.repeat_hours && !(t.repeat_until && new Date(nextDue(t)) > new Date(t.repeat_until)) ? `Done · next ${fmt(nextDue(t))}` : "Done ✓"); renderTasks(); } return; }
   const { error } = await supabaseClient.from("tasks").update(t.skipped_at ? { completed_at: null, skipped_at: null } : { completed_at: null }).eq("id", id);
   if (error) { toast(error.message); return; }
@@ -3685,108 +4512,291 @@ window.toggleTask = async (id, done) => {
 };
 window.completeTask = id => window.toggleTask(id, true);
 /* ---------- Medicine doses (safety) ----------
-   A dose is recorded by ONE server transaction (record_medicine_dose / record_unscheduled_dose): the timeline
-   record, marking the dose done and scheduling the next one succeed together or not at all. The request waits
-   in this phone's outbox under an id made here, so a retry after a dropped connection can never record twice,
-   and a dose given offline is kept until it reaches the server. There is deliberately no fallback to writing
-   the tables directly: if the server can't take it yet, it stays saved on this phone and is retried. */
+   Medicine Safety Integrity, phase 2 (docs/kangaboo/safety/MEDICINE-SAFETY-CONTRACT.md): EVERY way a medicine is recorded
+   (a scheduled dose from Health, Routine or Helper Mode, Give now, SOS, ＋ › Medicine Given / As needed / Skipped, a
+   back-dated entry, Speak a log, "Extra dose", Needs attention and the offline queue) is ONE server call,
+   record_medicine_entry. The server runs the one check (the 24-hour history of this medicine for this child, the
+   parent-set plan, the scheduled time) inside its transaction, under a per-child lock. When it answers needs_confirm,
+   nothing was written: the phone asks ONE question (the recent doses with time, who, as needed or plan, and the reason)
+   and sends the SAME call again (same client id) with p_confirm. The record, marking the dose done and scheduling the
+   next one succeed together or not at all. The request waits in this phone's outbox under an id made here, so a retry
+   can never record twice, and a dose given offline is kept until it reaches the server, where it is a factual report:
+   if it clashes with another record it is saved and marked for the family to reconcile (conflict_recorded → "Needs
+   attention": same dose or two separate doses). Nothing is ever discarded and the app never suggests another dose.
+   Outbox rows: { op: "dose" (task_id) | "give" (medication_id) | "entry" (title), id, baby_id, title, status,
+   occurred_at, note?, confirm?, extra?, until?, uncertain?, offline? } ("dose" and "give" keep the names that phones
+   already have queued). A server without record_medicine_entry (before the migration) gets the older functions, as
+   before ("Coordinated release unit" in the contract). */
+const medEntryFn = true;   // the one call is tried first on every send; an older server's "function not found" falls back
 const doseWaiting = taskId => outboxRead().some(r => r.op === "dose" && r.task_id === taskId);
 const giveWaiting = medId => outboxRead().some(r => r.op === "give" && r.medication_id === medId);
 // A dose recorded on this phone without a connection is not the family's record yet, and not proof of anything: another
 // caregiver may already have recorded this dose. Every place that shows the dose says so until the server has it
 // (Today, Routine, Health, Helper, the day's timeline). Wording in i18n/health.js (med_sync_uncertain).
 const medSyncNote = waiting => waiting ? `<small class="med-sync" role="note">⏳ ${HT("med_sync_uncertain")}</small>` : "";
-const unsyncedMedEntry = a => a?.kind === "medicine" && outboxRead().some(r => !r.op && r.id === a.id);
+const MED_OPS = ["dose", "give", "entry"];
+const unsyncedMedEntry = a => a?.kind === "medicine" && outboxRead().some(r => (!r.op || MED_OPS.includes(r.op)) && r.id === a.id);
 const whoDid = uid => !uid ? "" : uid === session.user.id ? "you" : parentName(uid);
 const missingFn = e => e && (e.code === "PGRST202" || e.code === "42883" || /could not find the function|function .* does not exist/i.test(e.message || ""));
-// Returns true when the request has left the outbox (done, already done, or answered); false to keep it waiting.
-async function sendDose(row, interactive) {
-  const res = row.op === "dose"
-    ? await supabaseClient.rpc("record_medicine_dose", { p_task_id: row.task_id, p_status: row.status, p_client_id: row.id, p_occurred_at: row.occurred_at, p_note: row.note || "" })
-    : await supabaseClient.rpc("record_unscheduled_dose", { p_medication_id: row.medication_id, p_client_id: row.id, p_occurred_at: row.occurred_at, p_confirm_extra: !!row.extra, p_until: row.until || null });
+const doseHint = e => (/kangaboo:(dose_too_soon|dose_early)/.exec(e?.hint || "") || [])[1] || "";
+const medHint = e => (/kangaboo:([a-z_]+)/.exec(e?.hint || "") || [])[1] || "";
+const doseDetail = e => { try { return JSON.parse(e?.details || "{}") || {}; } catch { return {}; } };
+const doseWho = uid => uid === session.user.id ? HT("you_word") : parentName(uid);
+const medNormName = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+// a plain medicine row (no op) queued by an older build carries its status in the text: read it the server's way
+// (case/space-insensitive); a row with no recognisable status counts as given (MSA-05/06: never assumed not given)
+const medRowStatus = row => row.op === "dose" ? row.status : row.op ? row.status || "Given"
+  : ({ skipped: "Skipped", "as needed": "As needed" })[String(row.data?.status || (/^\s*medicine status:\s*(given|skipped|as\s+needed)/i.exec(row.details || "") || [])[1] || "").replace(/\s+/g, " ").trim().toLowerCase()] || "Given";
+// a medicine dose still waiting on this phone: the dose calls, and plain medicine rows an older build queued (MSA-05)
+const medQueued = r => MED_OPS.includes(r.op) || (!r.op && r.kind === "medicine");
+const medKeyOf = r => ({ med: r.medication_id || tasksById[r.task_id]?.medication_id || r.data?.medication_id || null, name: medNormName(r.title) });
+const sameMedicine = (a, b) => (!!a.med && a.med === b.med) || (!!a.name && a.name === b.name);
+const medKidName = row => (familyKids.find(k => k.id === row.baby_id) || (baby?.id === row.baby_id ? baby : null))?.name || "";
+// The English note kept with a scheduled dose's record (all readers see it): never the recorder's language (MED-11)
+const fmtEn = d => { const x = new Date(d); return `${x.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][x.getMonth()]}, ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+// Uncertain sync (owner safeguard on D-035): this phone holds another dose of this medicine that the family's records
+// don't have yet (unsent, or under "Needs attention"). The server then asks even when the plan explains the timing.
+function medUncertain(row) {
+  const k = medKeyOf(row), mine = r => r && r.id !== row.id && r.baby_id === row.baby_id && medRowStatus(r) !== "Skipped" && sameMedicine(medKeyOf(r), k);
+  return outboxRead().some(r => medQueued(r) && mine(r))
+    || attnRead().some(it => (["dose_check", "dose_refused", "conflict"].includes(it.why) || (it.why === "refused" && !it.row.op && it.row.kind === "medicine")) && mine(it.row));
+}
+// The arguments of the one call, from a queued row
+const medEntryArgs = (row, offline) => ({ p_client_id: row.id, p_baby_id: row.baby_id, p_status: medRowStatus(row), p_occurred_at: row.occurred_at,
+  p_medication_id: row.op === "give" ? row.medication_id : null, p_task_id: row.op === "dose" ? row.task_id : null, p_title: row.op === "entry" ? row.title : null,
+  p_note: row.note || null, p_confirm: !!row.confirm || (row.op === "give" && !!row.extra), p_offline: !!offline, p_extra: !!row.extra, p_until: row.until || null, p_uncertain: !!row.uncertain });
+// One line per record in the 24-hour list: time, who, as needed / scheduled, and whether the plan's time matches
+const medHistLine = x => `• ${clockAtL(x.at)} · ${x.by ? (x.unsent ? HT("med_c_this_phone") : doseWho(x.by)) : "?"} · ${HT(x.prn ? "med_c_prn" : x.scheduled ? "med_c_sched" : "med_c_given")}${x.expected_by_plan ? " · " + HT("med_c_matches") : ""}${x.reconcile === "needed" ? " · " + HT("med_c_to_check") : ""}`;
+// The ONE question for an attempt the server (or, offline, this phone) can't record without the person: every record
+// listed, the plan's reason, and "Record anyway" / "Don't record" (Don't record is the default). Never clinical advice.
+function medConfirmText(row, chk, { local = false } = {}) {
+  const name = medKidName(row), title = row.title || chk?.medicine?.name || "", rs = chk?.reasons || [], recent = chk?.recent || [];
+  const parts = [HT("med_c_head", { title })];
+  if (recent.length) parts.push(HT(name && manyKids() ? "med_c_list_kid" : "med_c_list", { title, name }) + "\n" + recent.map(medHistLine).join("\n"));
+  const why = [];
+  if (rs.includes("before_plan_time") && chk.plan) why.push(HT("med_c_before_plan", { name: name || HT("med_c_this_child"), h: chk.plan.repeat_hours, time: chk.plan.plan_time_at ? clockAtL(chk.plan.plan_time_at) : "?" }));
+  if (rs.includes("before_scheduled_time") && chk.scheduled?.due_at) why.push(HT(row.op === "dose" && tasksById[row.task_id]?.medication_id ? "med_safety_q_early_extra" : "med_safety_q_early_slot", { title, time: clockAtL(chk.scheduled.due_at) }));
+  if (rs.includes("duplicate_dose")) why.push(HT("med_c_dup"));
+  if (rs.includes("unresolved_conflict")) why.push(HT("med_c_conflict"));
+  if (rs.includes("uncertain_sync") && !local) why.push(HT("med_c_uncertain"));
+  if (local) why.push(HT(isOffline() ? "med_c_offline" : "med_c_older_server"));
+  if (why.length) parts.push(why.join("\n"));
+  parts.push(HT("med_c_q"));
+  return parts.join("\n\n");
+}
+const medAsk = (row, chk, o) => askConfirm(medConfirmText(row, chk, o), { ok: HT("med_safety_record_anyway"), cancel: HT("med_c_dont"), safe: true, danger: false });
+// What this phone itself knows (offline, or an older server): records of this medicine for this child in the 24 hours
+// around the time, and doses of it still waiting on this phone. Shown as facts; offline it says plainly that other
+// caregivers' latest records can't be checked, and never that a dose missing here means none was given.
+async function medLocalHistory(row, fetchOnline = false) {
+  const at = new Date(row.occurred_at).getTime(), k = medKeyOf(row), out = new Map();
+  const near = a => Math.abs(new Date(a.occurred_at).getTime() - at) < 86400000;
+  const admin = a => String(a.data?.prn) === "true" || medRowStatus({ ...a, op: undefined }) !== "Skipped";   // the server's reading (MSA-06)
+  let known = [...Object.values(actsById), ...(homeCache?.res?.[0]?.data || []), ...(homeCache?.res?.[1]?.data || []), ...(readMedCopy(row.baby_id)?.recent || [])];
+  if (fetchOnline && !isOffline()) try {
+    const { data } = await supabaseClient.from("activities").select("id,title,details,data,occurred_at,created_by,baby_id,kind").eq("baby_id", row.baby_id).eq("kind", "medicine").gte("occurred_at", new Date(at - 86400000).toISOString()).order("occurred_at", { ascending: false }).limit(100);
+    known = [...known, ...(data || [])];
+  } catch { }
+  for (const a of known) if (a && a.kind === "medicine" && a.baby_id === row.baby_id && a.id !== row.id && admin(a) && near(a) && sameMedicine(medKeyOf(a), k))
+    out.set(a.id, { at: a.occurred_at, by: a.created_by, prn: String(a.data?.prn) === "true" || /As needed/.test(a.details || ""), scheduled: !!a.data?.dose_task_id });
+  for (const r of outboxRead()) if (medQueued(r) && r.id !== row.id && r.baby_id === row.baby_id && medRowStatus(r) !== "Skipped" && near(r) && sameMedicine(medKeyOf(r), k))
+    out.set(r.id, { at: r.occurred_at, by: session.user.id, unsent: true, prn: medRowStatus(r) === "As needed", scheduled: r.op === "dose" });
+  return [...out.values()].sort((x, y) => new Date(y.at) - new Date(x.at));
+}
+// "Record anyway": the same request (same id: nothing was recorded), marked as confirmed by the person
+const doseConfirmed = row => ({ ...row, confirm: true });
+// Older server (before the migration): the functions the app used before, so this build works with it too
+async function legacyDoseCall(row, interactive) {
+  if (row.op === "dose") return supabaseClient.rpc("record_medicine_dose", { p_task_id: row.task_id, p_status: row.status, p_client_id: row.id, p_occurred_at: row.occurred_at, p_note: row.note || "", ...(row.confirm ? { p_confirm: true } : {}) });
+  if (row.op === "give") return supabaseClient.rpc("record_unscheduled_dose", { p_medication_id: row.medication_id, p_client_id: row.id, p_occurred_at: row.occurred_at, p_confirm_extra: !!row.extra || !!row.confirm, p_until: row.until || null });
+  // a medicine by name: the older server only guards a plain insert, so a person at the screen is shown what this phone
+  // knows first (the 24-hour list, no invented interval), once
+  if (interactive && !row.confirm && medRowStatus(row) !== "Skipped") {
+    const recent = await medLocalHistory(row, true);
+    if (recent.length && !await medAsk(row, { recent, reasons: [] }, { local: true })) return { data: { result: "cancelled" }, error: null };
+  }
+  const res = await actInsert({ id: row.id, family_id: familyId, baby_id: row.baby_id, kind: "medicine", title: row.title,
+    details: ["Medicine status: " + medRowStatus(row), row.note || ""].filter(Boolean).join(" · "), occurred_at: row.occurred_at });
+  if (res.error) return sameIdDuplicate(res.error, row.id) ? { data: { result: "already_recorded" }, error: null } : res;
+  return { data: { result: "recorded", activity_id: row.id, status: medRowStatus(row) }, error: null };
+}
+// Doses under "Needs attention" (audit C-01/C-03) say plainly that the dose is NOT in the family's records; a dose that
+// IS recorded but clashes with another record (an offline report) asks the family which it was (never discarded).
+function doseCheckQuestion(row, chk) {
+  if (chk.server) return medConfirmText(row, chk.server);
+  if (chk.kind === "early") return [HT("med_safety_q_early_slot", { title: row.title, time: clockAtL(chk.due) }), HT("med_safety_q_now")].join("\n\n");
+  return [chk.by ? HT("med_safety_q_already_by", { title: row.title, time: clockAtL(chk.at), who: doseWho(chk.by) }) : HT("med_safety_q_already", { title: row.title, time: clockAtL(chk.at) }), HT("med_safety_q_anyway")].join("\n\n");
+}
+// The person can't be asked any more (the child left this person's care, or the screen moved to another child): nothing is sent
+function medChildOk(row) { return childStillOk({ childId: row.baby_id, familyId, name: medKidName(row) }, { current: false }); }
+// Returns true when the request has left the outbox (done, already done, answered or held); false to keep it waiting.
+// row.__outcome tells the caller what happened: recorded | already | cancelled | conflict | held | refused | waiting.
+async function sendDose(row, interactive, authed = false) {
+  if (row.op === "amend") return sendAmend(row, interactive, authed);
+  const offline = !!row.offline;   // queued without a connection (or the send failed for want of one): an offline report
+  let res = null;
+  if (medEntryFn) {
+    res = await supabaseClient.rpc("record_medicine_entry", medEntryArgs(row, offline));
+    if (res.error && missingFn(res.error) && /record_medicine_entry/.test(res.error.message || "record_medicine_entry")) res = null;
+  }
+  if (!res) res = await legacyDoseCall(row, interactive);
   const drop = () => outboxWrite(outboxRead().filter(r => r.id !== row.id));
-  if (res.error) {
-    if (isNetworkError(res.error)) { if (interactive) toast(HT("med_safety_saved_phone", { title: row.title })); return false; }
-    if (missingFn(res.error)) { if (interactive) toast(HT("med_safety_saved_phone_update", { title: row.title })); return false; }
-    // only the server's own answer that the dose or course is gone (audit P2: not any message containing "not found")
-    if (/kangaboo:(dose|medicine)_missing/.test(res.error.hint || "")) {
-      drop(); toast(HT("med_safety_dose_removed", { title: row.title }), 9000); renderApp(); return true;
+  const out = v => { row.__outcome = v; return true; };
+  // not recorded yet because of an earlier record or an early time (an older server's answers): asked now, or kept under "Needs attention"
+  const held = async chk => {
+    drop();
+    if (interactive) {
+      const msg = chk.kind === "recent" && row.op === "give" ? (chk.by ? HT("med_safety_q_recent_by", { title: row.title, time: fmtTime(chk.at), who: doseWho(chk.by) }) : HT("med_safety_q_recent", { title: row.title, time: fmtTime(chk.at) })) : doseCheckQuestion(row, chk);
+      if (await askConfirm(msg, { ok: HT(row.op === "give" ? "med_safety_record_another" : "med_safety_record_anyway"), cancel: HT("med_safety_keep_one"), safe: true })) {
+        if (!medChildOk(row)) return out("cancelled");
+        await queueDose(doseConfirmed(row)); return out(row.__outcome || "recorded");
+      }
+      if (currentTab !== "log") renderApp(); return out("cancelled");
     }
-    if (interactive) toast(HT("med_safety_not_yet", { title: row.title, error: res.error.message }));
-    return false;
+    holdForAttention(row, "dose_check", { check: chk });
+    toast(HT("med_attn_toast_check", { title: row.title }), 10000); renderApp(); return out("held");
+  };
+  const refuse = (why, toastText) => { drop(); holdForAttention(row, "dose_refused", { error: why }); toast(toastText || HT("med_attn_toast_refused", { title: row.title, error: why }), 10000); renderApp(); return out("refused"); };
+  if (res.error) {
+    if (isNetworkError(res.error)) {
+      // the person was told it is saved on this phone; from now on it is an offline report (a fact, never dropped)
+      outboxWrite(outboxRead().map(r => r.id === row.id ? { ...r, offline: true } : r));
+      if (interactive) toast(HT("med_safety_saved_phone", { title: row.title }), 7000);
+      row.__outcome = "waiting"; return false;
+    }
+    // an older server without any dose function: kept waiting, never re-sent unconfirmed
+    if (missingFn(res.error)) { if (interactive) toast(HT("med_safety_saved_phone_update", { title: row.title })); row.__outcome = "waiting"; return false; }
+    const h = medHint(res.error);
+    // only the server's own answer that the dose or course is gone (audit P2: not any message containing "not found")
+    if (h === "dose_missing" || h === "medicine_missing") { drop(); toast(HT("med_safety_dose_removed", { title: row.title }), 9000); renderApp(); return out("refused"); }
+    const legacy = doseHint(res.error);
+    if (legacy) { const d = doseDetail(res.error); return held(legacy === "dose_early" ? { kind: "early", due: d.due_at } : { kind: "recent", at: d.recorded_at, by: d.recorded_by }); }
+    // a duplicate of this very request (its own id) means it is already recorded
+    if (sameIdDuplicate(res.error, row.id)) { drop(); homeCache = null; renderApp(); return out("already"); }
+    // no (more) permission to record for this child, also when it was taken away while waiting: plain words, kept
+    if (h === "not_allowed" || String(res.error.code || "") === "42501") { const why = HT("med_attn_no_access", { name: medKidName(row) || HT("med_c_this_child") }); refuse(why); refreshWorkspace(); return true; }
+    if (h === "medicine_mismatch") return refuse(HT("med_attn_choose_again"));
+    if (h === "child_mismatch") return refuse(HT("med_attn_other_child"));
+    if (h === "time_in_future") return refuse(HT("log_future"));
+    let how = saveOutcome(res);
+    if (how === "auth") { const a = authed ? "refused" : await refreshAuth(); if (a === "ok") return sendDose(row, interactive, true); how = a === "offline" ? "retry" : "refused"; }
+    // a definite refusal, or the server's own business rule (P0001): never retried by itself
+    if (how === "refused" || String(res.error.code || "") === "P0001") return refuse(refusalText(res.error));
+    if (interactive) toast(HT("med_safety_not_yet", { title: row.title, error: HT("common_err_temporary") }));
+    row.__outcome = "waiting"; return false;
   }
   const r = res.data || {};
-  drop();
-  const who = uid => uid === session.user.id ? HT("you_word") : parentName(uid);
-  if (r.result === "recent") {
-    // Give now: someone recorded this medicine a few minutes ago. Ask before recording another dose.
-    const msg = r.recorded_by ? HT("med_safety_q_recent_by", { title: row.title, time: fmtTime(r.recorded_at), who: who(r.recorded_by) }) : HT("med_safety_q_recent", { title: row.title, time: fmtTime(r.recorded_at) });
-    if (await askConfirm(msg, { ok: HT("med_safety_record_another"), cancel: HT("med_safety_keep_one"), safe: true })) return queueDose({ ...row, id: newId(), extra: true });
-    renderApp(); return true;
+  if (r.result === "cancelled") { drop(); if (currentTab !== "log") renderApp(); return out("cancelled"); }
+  if (r.result === "recent") return held({ kind: "recent", at: r.recorded_at, by: r.recorded_by });
+  if (r.result === "needs_confirm") {
+    drop();
+    if (!interactive) { holdForAttention(row, "dose_check", { check: { server: r.check } }); toast(HT("med_attn_toast_check", { title: row.title }), 10000); renderApp(); return out("held"); }
+    // ONE question for this attempt; "Record anyway" sends the same id again with p_confirm (the server records it once)
+    if (!await medAsk(row, r.check)) { if (currentTab !== "log") renderApp(); return out("cancelled"); }
+    if (!medChildOk(row)) return out("cancelled");   // child-context contract: checked again after the question
+    // a course dose recorded more than an hour before its time: an extra record, so the
+    // scheduled dose stays and the next time keeps following the plan (row 13 of the contract's matrix)
+    const t0 = row.op === "dose" && tasksById[row.task_id], rs = r.check?.reasons || [];
+    const asExtra = !!t0?.medication_id && rs.includes("before_scheduled_time");
+    await queueDose(asExtra ? { op: "give", id: row.id, medication_id: t0.medication_id, title: row.title, baby_id: row.baby_id, status: "Given", occurred_at: row.occurred_at, extra: true, confirm: true, until: t0.repeat_until || null } : doseConfirmed(row));
+    return out(row.__outcome || "recorded");
   }
+  drop();
+  if (r.result === "already_recorded") { homeCache = null; renderApp(); return out("already"); }
   if (r.result === "already_done") {
     const sk = String(r.status || "Given") === "Skipped" ? "skipped" : "given";
-    toast(r.recorded_by && r.recorded_at ? HT(`med_safety_already_${sk}_full`, { title: row.title, who: who(r.recorded_by), time: fmtTime(r.recorded_at) }) : HT(`med_safety_already_${sk}`, { title: row.title }), 7000);
+    toast(r.recorded_by && r.recorded_at ? HT(`med_safety_already_${sk}_full`, { title: row.title, who: doseWho(r.recorded_by), time: fmtTime(r.recorded_at) }) : HT(`med_safety_already_${sk}`, { title: row.title }), 7000);
+    homeCache = null; renderApp(); return out("already");
   }
-  else if (row.op === "dose") row.status === "Given" ? (r.next_due_at ? toastK("med_safety_given_next", { title: row.title, when: fmtL(r.next_due_at) }) : row.repeat ? toastK("med_safety_given_done", { title: row.title }) : toastK("med_safety_given", { title: row.title })) : toastK("med_safety_skipped", { title: row.title });
-  else if (r.result === "recorded") r.next_due_at ? toastK(row.extra ? "med_safety_given_extra_next" : "med_safety_given_next", { title: row.title, when: fmtL(r.next_due_at) }) : toastK(row.extra ? "med_safety_given_extra" : "med_safety_given", { title: row.title });
+  if (r.result === "conflict_recorded") {
+    // saved as a fact, marked for the family: which was it? (never discarded, never "give another dose")
+    // MSA-03: a "Given" on a dose another caregiver marked Skipped is kept too; the family says whether it was given
+    const skipped = r.skipped_at ? { by: r.skipped_by || null, at: r.skipped_at } : null;
+    holdForAttention({ ...row, id: r.activity_id || row.id }, "conflict", { check: { server: r.check, conflict_with: r.conflict_with || [], ...(skipped ? { skipped } : {}) } });
+    toast(skipped ? HT("med_attn_toast_skip_conflict", { title: row.title, who: skipped.by ? doseWho(skipped.by) : "?", time: fmtTime(skipped.at) }) : HT("med_attn_toast_conflict", { title: row.title }), 10000);
+    homeCache = null; renderApp(); return out("conflict");
+  }
+  // recorded: the history the plan explains is shown, without a question (owner rule 1); never "safe" or "due"
+  const hist = (r.check?.recent || []).filter(x => x.activity_id !== row.id).slice(0, 2), histText = hist.length && !row.confirm
+    ? HT(hist.every(x => x.expected_by_plan) ? "med_hist_matches" : "med_hist_earlier", { list: hist.map(x => `${fmtTime(x.at)}${x.by ? " " + doseWho(x.by) : ""}`).join(", ") }) : "";
+  const say = (k, v) => histText ? toast(histText + "\n" + HT(k, v), 7000) : toastK(k, v);   // history first: a plain "given" line alone stays quiet
+  const status = medRowStatus(row), extra = row.extra && row.op === "give";
+  if (status === "Skipped") say("med_safety_skipped", { title: row.title });
+  else if (r.next_due_at) say(extra ? "med_safety_given_extra_next" : "med_safety_given_next", { title: row.title, when: fmtL(r.next_due_at) });
+  else if (row.op === "dose" && row.repeat) say("med_safety_given_done", { title: row.title });
+  else say(extra ? "med_safety_given_extra" : "med_safety_given", { title: row.title });
   homeCache = null; renderApp();
-  return true;
+  return out("recorded");
 }
+// Puts a dose in the outbox and, with a connection, sends it while the person is still there to answer one question.
+// Offline (or an older server, by name): this phone's own facts are shown first, once, and the message says other
+// caregivers' latest records can't be checked. Returns row.__outcome.
 async function queueDose(row) {
-  outboxWrite([...outboxRead(), row]);
-  if (isOffline()) { toast(HT("med_safety_saved_phone", { title: row.title })); renderApp(); return; }
-  await sendDose(row, true);
-}
-// Before recording "Given" (product audit, release blocker): a dose of this plan already recorded within its interval,
-// or a scheduled dose that isn't due for over an hour, asks first, and Cancel is the default. A dose recorded early is
-// saved as an extra record (record_unscheduled_dose), so the scheduled dose stays and the next due time keeps following
-// the schedule. One child at a time: only this child's records are read. Returns "ok" (nothing to ask), "again" (asked,
-// confirmed), "extra" (asked about an early dose, confirmed: record it as an extra record) or "cancel".
-async function doseCheck(t) {
-  const step = (t.repeat_hours || 0) * 3600000, now = Date.now(), same = a => t.medication_id && a.data?.medication_id ? a.data.medication_id === t.medication_id : String(a.title || "").toLowerCase() === String(t.title || "").toLowerCase();
-  let last = null;
-  if (step) {
-    const waiting = outboxRead().filter(r => (r.op === "give" || (r.op === "dose" && r.status === "Given")) && r.baby_id === t.baby_id && same({ title: r.title, data: { medication_id: r.medication_id || tasksById[r.task_id]?.medication_id } }) && now - new Date(r.occurred_at) < step);
-    if (waiting.length) last = { at: waiting[waiting.length - 1].occurred_at, by: session.user.id };
-    if (!last) try {
-      const { data } = await supabaseClient.from("activities").select("title,details,data,occurred_at,created_by").eq("baby_id", t.baby_id).eq("kind", "medicine").gte("occurred_at", new Date(now - step).toISOString()).order("occurred_at", { ascending: false }).limit(50);
-      const a = (data || []).filter(x => /Given/.test(x.details || "") && same(x) && new Date(x.occurred_at) <= now + 60000).sort((x, y) => new Date(y.occurred_at) - new Date(x.occurred_at))[0];
-      if (a) last = { at: a.occurred_at, by: a.created_by };
-    } catch { }   // offline: the scheduled time below still guards an early dose
+  if (row.op === "amend") { outboxWrite([...outboxRead().filter(r => !(r.op === "amend" && r.id === row.id)), row]); if (!isOffline()) await sendDose(row, true); else row.__outcome = "waiting"; return row.__outcome; }
+  if (medRowStatus(row) !== "Skipped" && !row.confirm && !row.uncertain && medUncertain(row)) row.uncertain = true;
+  if (isOffline() && !row.confirm && medRowStatus(row) !== "Skipped") {
+    const recent = await medLocalHistory(row);
+    if (recent.length) {
+      if (!await medAsk(row, { recent, reasons: [] }, { local: true })) { row.__outcome = "cancelled"; if (currentTab !== "log") renderApp(); return row.__outcome; }
+      if (!medChildOk(row)) { row.__outcome = "cancelled"; return row.__outcome; }
+    }
   }
-  const early = t.due_at && new Date(t.due_at).getTime() - now > 3600000;
-  if (!last && !early) return "ok";
-  const extra = early && !!t.medication_id;
-  const parts = [];
-  if (last) parts.push(last.by ? HT("med_safety_q_already_by", { title: t.title, time: clockAtL(last.at), who: last.by === session.user.id ? HT("you_word") : parentName(last.by) }) : HT("med_safety_q_already", { title: t.title, time: clockAtL(last.at) }));
-  if (early) parts.push(HT(extra ? "med_safety_q_early_extra" : "med_safety_q_early_slot", { title: t.title, time: clockAtL(t.due_at) }));
-  parts.push(HT(last ? "med_safety_q_anyway" : "med_safety_q_now"));
-  if (!await askConfirm(parts.join("\n\n"), { ok: HT("med_safety_record_anyway"), cancel: HT("common_cancel"), safe: true })) return "cancel";
-  return extra ? "extra" : "again";
+  if (isOffline()) row.offline = true;
+  const { __outcome, ...keep } = row;
+  outboxWrite([...outboxRead().filter(r => r.id !== row.id), keep]);
+  if (isOffline()) {
+    toast(HT(medRowStatus(row) === "Skipped" ? "med_safety_saved_phone_skip" : "med_safety_saved_phone", { title: row.title }), 8000);
+    row.__outcome = "waiting"; renderApp(); return row.__outcome;
+  }
+  await sendDose(row, true);
+  return row.__outcome;
 }
+// Changing a record's status or time (Skipped → Given, a corrected time) is an administration: amend_medicine_entry runs
+// the same check; one question; the old version is kept by the server with the reason.
+async function sendAmend(row, interactive, authed = false) {
+  const drop = () => outboxWrite(outboxRead().filter(r => !(r.op === "amend" && r.id === row.id)));
+  const res = await supabaseClient.rpc("amend_medicine_entry", { p_activity_id: row.id, p_status: row.status, p_occurred_at: row.occurred_at || null, p_confirm: !!row.confirm, p_reason: row.reason || null });
+  if (res.error) {
+    if (isNetworkError(res.error)) { row.__outcome = "waiting"; return false; }
+    if (missingFn(res.error)) { drop(); toast(HT("med_amend_needs_update"), 9000); row.__outcome = "refused"; return true; }
+    let how = saveOutcome(res);
+    if (how === "auth") { const a = authed ? "refused" : await refreshAuth(); if (a === "ok") return sendAmend(row, interactive, true); how = a === "offline" ? "retry" : "refused"; }
+    if (how !== "refused" && String(res.error.code || "") !== "P0001" && !medHint(res.error)) { row.__outcome = "waiting"; return false; }
+    drop(); const why = medHint(res.error) === "not_allowed" || String(res.error.code) === "42501" ? HT("med_attn_no_access", { name: medKidName(row) || HT("med_c_this_child") }) : refusalText(res.error);
+    holdForAttention(row, "refused", { error: why }); toast(HT("common_change_kept", { title: recTitle(row.title || ""), error: why }), 9000); renderApp(); row.__outcome = "refused"; return true;
+  }
+  const r = res.data || {};
+  if (r.result === "needs_confirm") {
+    drop();
+    if (!interactive) { holdForAttention(row, "dose_check", { check: { server: r.check } }); toast(HT("med_attn_toast_check", { title: row.title }), 10000); renderApp(); row.__outcome = "held"; return true; }
+    if (!await medAsk(row, r.check) || !medChildOk(row)) { row.__outcome = "cancelled"; return true; }
+    return sendAmend({ ...row, confirm: true }, true).then(v => { row.__outcome = "recorded"; return v; });
+  }
+  drop(); homeCache = null; row.__outcome = "recorded"; return true;
+}
+// A scheduled dose (Health, Routine row or sheet, Helper Mode, a Routine tick): the same one call. Early or repeated
+// doses are the server's question now (no app-only window); "Extra dose" is not a separate path any more.
 window.doseTask = async (id, status) => {
   const t = tasksById[id]; if (!t || viewOnly()) return;
   if (doseWaiting(id)) { toast(HT("med_safety_waiting", { title: t.title })); return; }
-  if (status === "Given") {
-    const c = await doseCheck(t);
-    if (c === "cancel") return;
-    if (c === "extra") { const xid = newId(); closeSheet(); await queueDose({ op: "give", id: xid, medication_id: t.medication_id, title: t.title, baby_id: t.baby_id, occurred_at: new Date().toISOString(), extra: true, until: t.repeat_until || null }); return xid; }
-  }
+  const ctx = bindChild(familyKids.find(k => k.id === t.baby_id) || null);   // the dose's own child, never the one on screen
   closeSheet();
-  const note = [t.due_at ? `Scheduled: ${fmt(t.due_at)}` : "", t.description || ""].filter(Boolean).join(" · ");
+  const note = [t.due_at ? `Scheduled: ${fmtEn(t.due_at)}` : "", t.description || ""].filter(Boolean).join(" · ");
   const cid = newId();
-  await queueDose({ op: "dose", id: cid, task_id: id, status, title: t.title, baby_id: t.baby_id, note, occurred_at: new Date().toISOString(), repeat: !!t.repeat_hours });
-  return cid;   // the record's id if the server recorded it (Helper Mode offers Undo only for its own record)
+  if (!childStillOk({ ...ctx, childId: t.baby_id }, { current: false })) return;
+  const outcome = await queueDose({ op: "dose", id: cid, task_id: id, status, title: t.title, baby_id: t.baby_id, note, occurred_at: new Date().toISOString(), repeat: !!t.repeat_hours });
+  return outcome === "recorded" ? cid : outcome === "waiting" ? cid : null;   // the record's id (Helper Mode offers Undo only for its own record)
 };
 // Supabase returns no error when RLS blocks a delete, so check that a row was actually removed.
 async function deleteTaskRow(id) {
   const { data, error } = await supabaseClient.from("tasks").delete().eq("id", id).select("id");
-  if (error) { toast(error.message); return false; }
+  if (error) { toast(/course_task_locked/.test(error.hint || "") ? HT("med_course_dose_locked") : error.message); return false; }
   if (!data?.length) { toast("Couldn't delete yet: the latest database update hasn't been applied."); return false; }
   return true;
 }
-window.deleteTask = async id => { if (!await askConfirm(HT("routine_ts_delete_q"), { ok: HT("routine_ts_delete_ok"), cancel: HT("routine_ts_cancel") })) return; if (await deleteTaskRow(id)) { closeSheet(); toast(HT("routine_ts_deleted")); renderTasks(); } };
+window.deleteTask = async id => { if (tasksById[id]?.medication_id) { toast(HT("med_course_dose_locked"), 7000); return; } if (!await askConfirm(HT("routine_ts_delete_q"), { ok: HT("routine_ts_delete_ok"), cancel: HT("routine_ts_cancel") })) return; if (await deleteTaskRow(id)) { closeSheet(); toast(HT("routine_ts_deleted")); renderTasks(); } };
+// "Change it in Health": a course's doses are part of its plan (MED-06), so the Routine sheet links to Health › Edit
+window.openCourseFromTask = id => { const t = tasksById[id]; closeSheet(); careTab = "meds"; go("health"); if (t?.medication_id) setTimeout(() => { if (medsById[t.medication_id] && canManage()) openCourse(t.medication_id); }, 400); };
 
 /* ---------- Care: vaccines, health history, doctor visits ---------- */
 let careTab = "health";
@@ -3812,9 +4822,9 @@ const hDue = d => { if (window.I18N?.lang !== "hi") return dueWords(d); const n 
 // A Boo's Little Things object for an empty state (an entry point, never a clinical warning).
 const healthEmpty = (obj, title, body = "", actions = "") => `<div class="kb-hempty">${kbObj(obj, "kb-hempty-obj", 72)}<strong>${title}</strong>${body ? `<p>${body}</p>` : ""}${actions}</div>`;
 async function renderDoctor() {
-  const head = pageHead(HT("health_title")) + segmentsHTML([["health", "🩺 " + HT("health_tab_overview")], ["vaccines", "💉 " + HT("health_tab_vaccines")], ["meds", "💊 " + HT("health_tab_meds")], ["visits", "📅 " + HT("health_tab_visits")]], careTab, "setCareTab");
+  const head = pageHead(HT("health_title"), kidSub()) + segmentsHTML([["health", "🩺 " + HT("health_tab_overview")], ["vaccines", "💉 " + HT("health_tab_vaccines")], ["meds", "💊 " + HT("health_tab_meds")], ["visits", "📅 " + HT("health_tab_visits")]], careTab, "setCareTab");
   I18N.pageLang?.(true);
-  if (careTab === "health") { const [up, top] = await Promise.all([healthUpcomingHTML(), overviewTopHTML()]); return renderHealth(head + up + top + `<div class="section-head kb-hsec"><h2>🤒 ${HT("health_illness_history")}</h2></div>`); }
+  if (careTab === "health") { const vt = viewToken(); const [up, top] = await Promise.all([healthUpcomingHTML(), overviewTopHTML()]); if (viewStale(vt)) return; return renderHealth(head + up + top + `<div class="section-head kb-hsec"><h2>🤒 ${HT("health_illness_history")}</h2></div>`); }
   if (careTab === "meds") return renderMeds(head);
   // medical records follow the member's health access (the server returns nothing otherwise): say why it's empty
   if (!canSeeHealth()) { app.innerHTML = shell(head + `<div class="card notice-card kb-gate"><span class="kb-gate-ico" aria-hidden="true">🔒</span><div><h3>${HT("health_gate_title")}</h3><p class="small muted">${HT(careTab === "visits" ? (myRole() === "caregiver" ? "health_gate_visits_cg" : "health_gate_visits") : (myRole() === "caregiver" ? "health_gate_vax_cg" : "health_gate_vax"), { owner: esc(ownerName()), name: esc(baby.name) })}</p></div></div>`); return; }
@@ -3839,9 +4849,11 @@ async function healthUpcomingHTML() {
   const vd = firstDue ? new Date(firstDue + "T12:00:00") : null, m = (md.data || [])[0], a = (ap.data || [])[0];
   return `<section class="card hs-card"><div class="section-head tight"><h3>${HT("health_coming_up")}</h3></div>
     ${row("blue", "💉", HT("health_next_vaccine"), firstDue ? esc(vNames.slice(0, 2).join(", ") + (vNames.length > 2 ? ` +${vNames.length - 2}` : "")) : HT("health_nothing_scheduled"), vd ? `${dshort(vd)} · ${esc(hDue(vd))}` : "", vd, "vaccines")}
-    ${m ? row("butter", "💊", HT("health_next_dose"), esc(m.title), m.due_at ? `${fmt(m.due_at)} · ${esc(hDue(new Date(m.due_at)))}` : "", m.due_at ? new Date(m.due_at) : null, "meds")
+    ${m ? (m.due_at && new Date(m.due_at) < Date.now()   // MSA-08 (as MED-07 on Home): a medicine is never "overdue": neutral "Not recorded yet"
+        ? `<button class="hs-row" onclick="setCareTab('meds')"><span class="t-icon tone-butter">💊</span><span class="hs-body"><small>${HT("health_next_dose")}</small><strong>${esc(m.title)}</strong><em>${HT("routine_t_planned", { time: fmt(m.due_at) })}</em></span><span class="hs-pill none hs-med-not-recorded">${HT("health_pill_not_recorded")}</span></button>`
+        : row("butter", "💊", HT("health_next_dose"), esc(m.title), m.due_at ? HT("routine_t_planned", { time: fmt(m.due_at) }) : "", m.due_at ? new Date(m.due_at) : null, "meds"))
       : course ? row("butter", "💊", HT("health_medicine"), esc(course.name), course.repeat_hours ? HT("health_no_next_dose") : HT("health_only_when_needed"), null, "meds") : ""}
-    ${row("mint", "📅", HT("health_next_appt"), a ? esc(a.reason || HT("health_doctor_appt")) : HT("health_none_booked"), a ? `${fmt(a.starts_at)} · ${esc(hDue(new Date(a.starts_at)))}` : "", a ? new Date(a.starts_at) : null, "visits")}</section>`;
+    ${row("mint", "📅", HT("health_next_appt"), a ? (a.reason ? enTyped(a.reason) : esc(HT("health_doctor_appt"))) : HT("health_none_booked"), a ? `${fmt(a.starts_at)} · ${esc(hDue(new Date(a.starts_at)))}` : "", a ? new Date(a.starts_at) : null, "visits")}</section>`;
 }
 /* --- vaccines (Phase 3: one row per dose in `vaccinations`) --- */
 let vaxRows = [], vaxGroups = [], vaxView = "timeline", calVaxMonth = null;
@@ -3878,7 +4890,9 @@ function groupVaccines(rows) {
   }).sort((a, b) => (a.due || 0) - (b.due || 0));
 }
 async function renderVaccines(head) {
+  const vt = viewToken();
   const { data, error } = await supabaseClient.from("vaccinations").select("*").eq("baby_id", baby.id).order("due_on").order("name");
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { app.innerHTML = shell(head + `<div class="notice">${HT("health_vax_needs_update")}</div>`); return; }
   vaxRows = data || []; vaxGroups = groupVaccines(vaxRows);
   const drafts = vaxGroups.filter(g => g.review), confirmed = vaxGroups.filter(g => !g.review), name = esc(baby.name);
@@ -3887,7 +4901,7 @@ async function renderVaccines(head) {
     // D-023 A: no suggested dates, ever. The parent adds what their paediatrician planned.
     html += `<div class="card vax-empty">${healthEmpty("syringe", HT("health_vax_empty_title", { name }), HT("health_vax_empty_body", { name }),
       `<button class="primary wide" onclick="openAddVaccine()">＋ ${HT("health_vax_add_planned")}</button>
-      <button class="secondary wide" onclick="openAddVaccine(true)">${HT("health_vax_record_given")}</button>`)}</div>`;
+      ${expectingKid(baby) ? "" : `<button class="secondary wide" onclick="openAddVaccine(true)">${HT("health_vax_record_given")}</button>`}`)}</div>`;   // nothing given before the birth (GJ-R07)
   }
   if (drafts.length) {
     html += `<div class="card vax-review"><div class="section-head tight"><h3>${HT("health_vax_review_title")}</h3><span class="pill warm">${HT("health_vax_to_check", { n: drafts.length })}</span></div>
@@ -3999,7 +5013,7 @@ window.unmarkVaccine = i => setDoseStatus(i, "scheduled");
 async function syncGroupNames(g, names, due) {
   const keep = g.doses.filter(d => names.includes(d.name)), drop = g.doses.filter(d => !names.includes(d.name)), add = names.filter(n => !g.doses.some(d => d.name === n));
   if (drop.length) { const r = await supabaseClient.from("vaccinations").delete().in("id", drop.map(d => d.id)); if (r.error) return r.error; }
-  if (add.length) { const r = await supabaseClient.from("vaccinations").insert(add.map(name => ({ family_id: familyId, baby_id: baby.id, name, age_label: g.age, due_on: due, status: g.review ? "review" : "scheduled" }))); if (r.error) return r.error; }
+  if (add.length) { const r = await supabaseClient.from("vaccinations").insert(add.map(name => ({ family_id: familyId, baby_id: kidFor(bindChild()), name, age_label: g.age, due_on: due, status: g.review ? "review" : "scheduled" }))); if (r.error) return r.error; }
   if (keep.length) { const r = await supabaseClient.from("vaccinations").update({ due_on: due }).in("id", keep.map(d => d.id)); if (r.error) return r.error; }
   return null;
 }
@@ -4043,7 +5057,7 @@ window.addVaccine = async () => {
   if (!(await confirmVaccineNames(names))) return;
   const label = document.getElementById("nv-age").value.trim() || "Other";
   const extra = givenOn ? { status: "given", given_on: givenOn, due_on: givenOn, place: document.getElementById("nv-place")?.value.trim() || null } : { due_on: due };
-  const { error } = await supabaseClient.from("vaccinations").insert(names.map(name => ({ family_id: familyId, baby_id: baby.id, name, age_label: label, ...extra })));
+  const { error } = await supabaseClient.from("vaccinations").insert(names.map(name => ({ family_id: familyId, baby_id: kidFor(bindChild()), name, age_label: label, ...extra })));
   if (error) { toast(error.message); return; } closeSheet(); hToast(givenOn ? "health_t_vax_recorded" : "health_t_vax_added"); renderDoctor();
 };
 window.saveVaccineDraft = async i => {
@@ -4119,7 +5133,7 @@ window.openMedProfile = async (doctorFirst = false) => {
 };
 window.saveMedProfile = async () => {
   const v = id => document.getElementById(id).value.trim(), num = id => v(id) === "" ? null : Number(v(id));
-  const row = { baby_id: baby.id, family_id: familyId, blood_group: v("mp-blood") || null, allergies: splitNames(v("mp-allergies")), conditions: splitNames(v("mp-conditions")),
+  const row = { baby_id: kidFor(bindChild()), family_id: familyId, blood_group: v("mp-blood") || null, allergies: splitNames(v("mp-allergies")), conditions: splitNames(v("mp-conditions")),
     paediatrician: v("mp-doc") || null, paediatrician_phone: v("mp-phone") || null, gestation_weeks: num("mp-weeks"), birth_weight_kg: num("mp-bw"), birth_length_cm: num("mp-bl"),
     delivery: v("mp-delivery") || null, notes: v("mp-notes") || null, updated_at: new Date().toISOString() };
   const { error } = await supabaseClient.from("medical_profiles").upsert(row, { onConflict: "baby_id" });
@@ -4136,15 +5150,20 @@ const hRepeat = h => window.I18N?.lang !== "hi" ? repeatLabel(h) : !h ? "" : h =
 // Translated toast that stays quiet exactly when the English one would (QUIET_SAVE matches English); shared by all screens.
 window.toastKey = (key, v, ms) => hToast(key, v, ms);
 const hToast = (key, v, ms) => { const en = String(I18N.raw.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ""); if (QUIET_SAVE.test(en)) return; toast(HT(key, v), ms); };
+// NCA-08: each dose button names its medicine for screen readers ("Given: Calpol"), the visible words first
+const medAria = (key, m) => esc(HT("health_med_btn_aria", { action: HT(key), name: m.name }));
 async function renderMeds(head) {
-  const todayStart = startOfDay(new Date());
-  const [{ data: meds, error }, { data: open }, { data: given }] = await Promise.all([
-    supabaseClient.from("medications").select("*").eq("baby_id", baby.id).order("created_at", { ascending: false }),
-    supabaseClient.from("tasks").select("*").eq("baby_id", baby.id).eq("category", "medicine").is("completed_at", null).order("due_at"),
-    supabaseClient.from("activities").select("title,details,occurred_at").eq("baby_id", baby.id).eq("kind", "medicine").gte("occurred_at", todayStart.toISOString())
+  const todayStart = startOfDay(new Date()), vt = viewToken(), cid = baby.id;
+  const [{ data: meds, error }, { data: open }, { data: given0 }] = await Promise.all([
+    supabaseClient.from("medications").select("*").eq("baby_id", cid).order("created_at", { ascending: false }),
+    supabaseClient.from("tasks").select("*").eq("baby_id", cid).eq("category", "medicine").is("completed_at", null).order("due_at"),
+    supabaseClient.from("activities").select("id,title,details,data,occurred_at,created_by").eq("baby_id", cid).eq("kind", "medicine").gte("occurred_at", new Date(Math.min(todayStart.getTime(), Date.now() - 86400000)).toISOString())
   ]);
+  if (viewStale(vt)) return;   // CS-02: a quick switch between children never paints this child's medicines under the other
   if (error) { app.innerHTML = shell(head + `<div class="notice">${HT("health_meds_needs_update")}</div>`); return; }
   medsById = Object.fromEntries((meds || []).map(m => [m.id, m]));
+  saveMedCopy(cid, meds || [], (given0 || []).map(a => ({ ...a, baby_id: cid, kind: "medicine" })));
+  const given = (given0 || []).filter(a => new Date(a.occurred_at) >= todayStart);
   (open || []).forEach(t => { tasksById[t.id] = t; });
   const today = localDate(new Date()), isActive = m => m.active && (!m.end_on || m.end_on >= today);
   const active = (meds || []).filter(isActive), past = (meds || []).filter(m => !isActive(m));
@@ -4154,17 +5173,18 @@ async function renderMeds(head) {
     const g = givenToday.length, sk = doses.filter(a => /Skipped/.test(a.details || "")).length, last = givenToday[0];
     // Given within the current interval (or in the last hour for "as needed"): show it as done, not another big "Give now".
     const recent = last && Date.now() - new Date(last.occurred_at) < (m.repeat_hours || 1) * 3600000;
-    return `<div class="med-course"><div class="mc-top"><span class="kind-badge ${m.kind}">${medKind(m.kind)}</span><button class="text-link" onclick="openCourse('${m.id}')">${HT("health_edit")}</button></div>
-      <strong>${esc(m.name)}</strong><small>${[m.dose ? esc(m.dose) : "", m.repeat_hours ? hRepeat(m.repeat_hours) : HT("health_as_needed"), m.end_on ? HT("health_until", { date: dshort(m.end_on + "T12:00:00") }) : HT("health_ongoing")].filter(Boolean).join(" · ")}</small>
+    return `<div class="med-course"><div class="mc-top"><span class="kind-badge ${m.kind}">${medKind(m.kind)}</span>${canManage() ? `<button class="text-link" onclick="openCourse('${m.id}')">${HT("health_edit")}</button>` : ""}</div>
+      <strong>${esc(m.name)}</strong><small>${[m.dose ? enTyped(m.dose) : "", m.repeat_hours ? hRepeat(m.repeat_hours) : HT("health_as_needed"), m.end_on ? HT("health_until", { date: dshort(m.end_on + "T12:00:00") }) : HT("health_ongoing")].filter(Boolean).join(" · ")}</small>
       ${last ? `<small class="mc-given">✓ ${HT(g > 1 ? "health_dose_recorded_at_n" : "health_dose_recorded_at", { time: fmtTime(last.occurred_at), n: g })}</small>` : `<small>${HT("health_no_dose_today")}</small>`}${sk ? `<small>${HT("health_skipped_today", { n: sk })}</small>` : ""}${nextDose ? `<small>${HT("health_next_dose_at", { when: fmt(nextDose.due_at) })}</small>` : ""}${medSyncNote((nextDose && doseWaiting(nextDose.id)) || giveWaiting(m.id))}
-      <div class="row-actions">${nextDose ? `<button class="primary small-btn" onclick="doseTask('${nextDose.id}','Given')">✓ ${HT("health_med_given")}</button><button class="text-link" onclick="doseTask('${nextDose.id}','Skipped')">${HT("health_med_skip")}</button>` : recent ? `<button class="text-link" onclick="giveNow('${m.id}')">${HT("health_record_another")}</button>` : `<button class="primary small-btn" onclick="giveNow('${m.id}')">✓ ${HT("health_given_now")}</button>`}
-        <button class="text-link muted" onclick="stopCourse('${m.id}')">${HT("health_stop")}</button></div></div>`;
+      <div class="row-actions">${isViewer() ? "" : nextDose ? `<button class="primary small-btn" onclick="doseTask('${nextDose.id}','Given')" aria-label="${medAria("health_med_given", m)}">✓ ${HT("health_med_given")}</button><button class="text-link" onclick="doseTask('${nextDose.id}','Skipped')" aria-label="${medAria("health_med_skip", m)}">${HT("health_med_skip")}</button>` : recent ? `<button class="text-link" onclick="giveNow('${m.id}')" aria-label="${medAria("health_record_another", m)}">${HT("health_record_another")}</button>` : `<button class="primary small-btn" onclick="giveNow('${m.id}')" aria-label="${medAria("health_given_now", m)}">✓ ${HT("health_given_now")}</button>`}
+        ${canManage() ? `<button class="text-link muted" onclick="stopCourse('${m.id}')">${HT("health_stop")}</button>` : ""}</div></div>`;
   };
-  app.innerHTML = shell(head + `<div class="task-tools"><p class="small muted">${HT("health_meds_intro")}</p><button class="secondary small-btn" onclick="openCourse()">＋ ${HT("forms_add")}</button></div>
+  app.innerHTML = shell(head + `<div class="task-tools"><p class="small muted">${HT("health_meds_intro")}</p>${canManage() ? `<button class="secondary small-btn" onclick="openCourse()">＋ ${HT("forms_add")}</button>` : ""}</div>
     ${active.length ? `<section class="course-list">${active.map(card).join("")}</section>` : `<div class="empty kb-empty-plain">${healthEmpty("dropper", HT("health_meds_empty"), HT("health_meds_empty_body"))}</div>`}
     ${past.length ? `<details class="done-list"><summary>${HT("health_past_courses", { n: past.length })}</summary><section class="list">${past.map(m => `<div class="list-row done"><span class="t-icon tone-peach">${(MED_KINDS[m.kind] || MED_KINDS.medicine).split(" ")[0]}</span><span class="t-body"><strong>${esc(m.name)}</strong><small>${dshort(m.start_on + "T12:00:00")} – ${m.end_on ? dshort(m.end_on + "T12:00:00") : HT("health_stopped")}</small></span></div>`).join("")}</section></details>` : ""}`);
 }
 window.openCourse = id => {
+  if (medPlanLocked()) return;
   const m = id ? medsById[id] : null, now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
   openSheet(`<div class="sheet-head"><h2>${m ? HT("health_edit") : HT("forms_course_title")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
     ${chips("mc-kind", HT("forms_type"), Object.keys(MED_KINDS).map(k => [k, medKind(k)]), { value: m?.kind || "" })}
@@ -4172,45 +5192,74 @@ window.openCourse = id => {
     <div class="field"><label for="mc-dose">${HT("forms_dose")} <em>${HT("forms_dose_hint")}</em></label><input id="mc-dose" value="${esc(m?.dose || "")}" placeholder="${HT("forms_dose_ph")}"></div>
     ${chips("mc-freq", HT("forms_how_often"), FREQS.map(([h]) => [h, HT("forms_freq_" + h)]), { value: m ? String(m.repeat_hours || 0) : "24" })}
     ${m ? "" : `<div class="field"><label for="mc-first">${HT("forms_first_dose")}</label><input id="mc-first" type="datetime-local" value="${localDateTime(now)}"></div>`}
-    <div class="field"><label for="mc-days">${HT("forms_days")} <em>${HT("forms_days_hint")}</em></label><input id="mc-days" type="number" min="1" value=""></div>
+    <div class="field"><label for="mc-days">${HT("forms_days")} <em>${HT(m ? "forms_days_hint_edit" : "forms_days_hint")}</em></label><input id="mc-days" type="number" min="1" value="${m?.end_on && m.start_on ? Math.max(1, Math.round((new Date(m.end_on + "T12:00:00") - new Date(m.start_on + "T12:00:00")) / 86400000) + 1) : ""}">${m?.start_on ? `<small class="muted">${HT("forms_days_from", { date: dshort(m.start_on + "T12:00:00") })}</small>` : ""}</div>
     <div class="field"><label for="mc-notes">${HT("forms_notes")}</label><input id="mc-notes" value="${esc(m?.notes || "")}"></div>
     <button class="primary wide" onclick="saveCourse(${m ? `'${m.id}'` : ""})">${m ? HT("save") : HT("forms_add")}</button>`, HT("health_medicine"));
 };
+// Medicine plans are added, changed and stopped only by owners and parents (D-019; RLS on medications and medicine
+// tasks); a caregiver records doses. Audit A-09: the handlers say so instead of appearing to succeed.
+const medPlanLocked = () => { if (viewOnly()) return true; if (!canManage()) { toast(HT("med_plan_parents_only"), 6000); return true; } return false; };
 window.saveCourse = async id => {
+  if (medPlanLocked()) return;
   const v = x => document.getElementById(x)?.value.trim() || "", name = v("mc-name"); if (!name) { toast(HT("health_t_enter_name")); return; }
   const rh = Number(v("mc-freq")) || null, days = Number(v("mc-days")) || null, kind = v("mc-kind") || "medicine";
   const row = { kind, name, dose: v("mc-dose") || null, repeat_hours: rh, notes: v("mc-notes") || null };
-  if (days) row.end_on = localDate(new Date(Date.now() + (days - 1) * 86400000));
+  // MED-08: "for how many days" counts from the course's first day (a doctor's "7 days" re-entered on day 3 still ends on
+  // day 7); on a new course from the first dose's day; empty on an edit means ongoing
+  const startDay = id && medsById[id]?.start_on ? new Date(medsById[id].start_on + "T12:00:00") : v("mc-first") ? new Date(v("mc-first")) : new Date();
+  if (days) row.end_on = localDate(new Date(startOfDay(startDay).getTime() + (days - 1) * 86400000 + 12 * 3600000));
   if (id) {
-    const { error } = await supabaseClient.from("medications").update(row).eq("id", id);
-    if (error) { toast(error.message); return; }
-    await supabaseClient.from("tasks").update({ title: name, description: row.dose, repeat_hours: rh }).eq("medication_id", id).is("completed_at", null);
+    // Audit A-02 (P0): the plan and its open dose follow the edit together, in one server transaction: a longer or
+    // shorter course moves the end of the schedule (and adds or removes the next dose), a new frequency moves the next dose.
+    const until = row.end_on ? new Date(new Date(row.end_on + "T00:00:00").getTime() + 86400000).toISOString() : null;
+    const ongoing = !days && !!medsById[id]?.end_on;
+    const res = await supabaseClient.rpc("update_medicine_course", { p_medication_id: id, p_name: name, p_dose: row.dose, p_kind: kind, p_repeat_hours: rh, p_notes: row.notes, p_end_on: row.end_on || null, p_until: until, ...(ongoing ? { p_ongoing: true } : {}) });
+    // never a direct two-step update instead (it would change the plan without its doses; the server refuses it, MED-06)
+    if (res.error) { toast(isNetworkError(res.error) ? NEEDS_NET : missingFn(res.error) ? HT("health_t_meds_needs_update") : String(res.error.code || "") === "42501" ? HT("med_plan_parents_only") : HT("health_t_course_not_saved", { error: refusalText(res.error) }), 7000); return; }
   } else {
     const first = v("mc-first") ? new Date(v("mc-first")) : new Date();
-    const { data: med, error } = await supabaseClient.from("medications").insert({ ...row, family_id: familyId, baby_id: baby.id, start_on: localDate(first) }).select().single();
+    const { data: med, error } = await supabaseClient.from("medications").insert({ ...row, family_id: familyId, baby_id: kidFor(bindChild()), start_on: localDate(first) }).select().single();
     if (error) { toast(/medications/.test(error.message) ? HT("health_t_meds_needs_update") : error.message); return; }
     if (rh) {
       const until = days ? new Date(startOfDay(first).getTime() + days * 86400000).toISOString() : null;
-      const r = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: baby.id, title: name, description: row.dose || "", due_at: first.toISOString(), repeat_hours: rh, category: "medicine", medication_id: med.id, ...(until ? { repeat_until: until } : {}) });
+      const r = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: kidFor(bindChild()), title: name, description: row.dose || "", due_at: first.toISOString(), repeat_hours: rh, category: "medicine", medication_id: med.id, ...(until ? { repeat_until: until } : {}) });
       if (r.error) { toast(HT("health_t_schedule_failed", { msg: r.error.message })); }
     }
   }
   closeSheet(); id ? hToast("health_t_saved") : hToast("health_t_course_added", { name }); careTab = "meds"; renderDoctor();
 };
+// This child's medicine plans (courses), from the server, or from this phone's copy when offline (audit A-01). MED-03:
+// the list (and the last 24 hours of this child's medicine records, when Health loaded them) is kept on this phone per
+// child (bc.home.meds.<user>.<child>, removed at log out and when the child's access is removed), so an offline
+// ＋ › Medicine still knows the course without opening Health first.
+const MED_COPY_KEY = cid => `bc.home.meds.${session?.user?.id || "x"}.${cid}`;
+function readMedCopy(cid) { try { return JSON.parse(localStorage.getItem(MED_COPY_KEY(cid)) || "null"); } catch { return null; } }
+function saveMedCopy(cid, meds, recent) { try { const was = readMedCopy(cid); localStorage.setItem(MED_COPY_KEY(cid), JSON.stringify({ at: new Date().toISOString(), meds: meds || [], recent: recent || was?.recent || [] })); } catch { } }
+const medCopied = new Set();
+async function medPlansFor(babyId) {
+  const cached = () => { const c = Object.values(medsById).filter(m => m.baby_id === babyId); return c.length ? c : (readMedCopy(babyId)?.meds || []); };
+  if (isOffline()) return cached();
+  try {
+    const { data, error } = await supabaseClient.from("medications").select("id,baby_id,name,dose,repeat_hours,end_on,active").eq("baby_id", babyId);
+    if (error) return cached();
+    saveMedCopy(babyId, data || []); medCopied.add(babyId); return data || [];
+  } catch { return cached(); }
+}
 window.giveNow = async id => {
   const m = medsById[id]; if (!m || viewOnly()) return;
   if (giveWaiting(id)) { toast(HT("health_t_waiting_sync", { name: m.name })); return; }
   // the course's last day ends at midnight on this phone (same rule as before)
   const until = m.end_on ? new Date(new Date(m.end_on + "T00:00:00").getTime() + 86400000).toISOString() : null;
-  // a dose already recorded within the course's interval asks first (Cancel is the default); confirmed → an extra record
-  const c = m.repeat_hours ? await doseCheck({ title: m.name, baby_id: m.baby_id, medication_id: m.id, repeat_hours: m.repeat_hours, due_at: null }) : "ok";
-  if (c === "cancel") return;
-  await queueDose({ op: "give", id: newId(), medication_id: id, title: m.name, baby_id: m.baby_id, occurred_at: new Date().toISOString(), until, ...(c !== "ok" ? { extra: true } : {}) });
+  // the server's check (24-hour list, the course's plan) asks once when needed; an "Only if needed (SOS)" course has no
+  // interval, so its dose is an as-needed dose and any dose of it in the last 24 hours asks (MED-04, no invented interval)
+  if (!medChildOk({ baby_id: m.baby_id })) return;
+  await queueDose({ op: "give", id: newId(), medication_id: id, title: m.name, baby_id: m.baby_id, status: m.repeat_hours ? "Given" : "As needed", occurred_at: new Date().toISOString(), until });
 };
 window.stopCourse = async id => {
-  const m = medsById[id]; if (!m || !await askConfirm(HT("health_q_stop", { name: m.name }))) return;
-  const { error } = await supabaseClient.from("medications").update({ active: false, end_on: localDate(new Date()) }).eq("id", id);
+  const m = medsById[id]; if (!m || medPlanLocked() || !await askConfirm(HT("health_q_stop", { name: m.name }))) return;
+  const { data: chg, error } = await supabaseClient.from("medications").update({ active: false, end_on: localDate(new Date()) }).eq("id", id).select("id");
   if (error) { toast(error.message); return; }
+  if (Array.isArray(chg) && !chg.length) { toast(HT("med_plan_parents_only"), 6000); return; }   // nothing changed: never say "stopped"
   await supabaseClient.from("tasks").delete().eq("medication_id", id).is("completed_at", null);
   hToast("health_t_stopped", { name: m.name }); renderDoctor();
 };
@@ -4221,7 +5270,7 @@ async function appointmentsHTML() {
   if (error) return "";
   apptsById = Object.fromEntries((data || []).map(a => [a.id, a]));
   return `<div class="section-head kb-hsec"><h2>📅 ${HT("health_upcoming_appts")}</h2><button class="text-link" onclick="openAppt()">＋ ${HT("health_book")}</button></div>
-    <section class="list">${(data || []).length ? data.map(a => `<button class="list-row" onclick="openAppt('${a.id}')"><span class="t-icon tone-blue">📅</span><span class="t-body"><strong>${esc(a.reason || HT("health_doctor_appt"))}</strong><small class="${new Date(a.starts_at) < new Date() ? "due" : ""}">${fmt(a.starts_at)} · ${esc(hDue(new Date(a.starts_at)))}</small>${a.doctor_name || a.place ? `<small>${esc([a.doctor_name, a.place].filter(Boolean).join(" · "))}</small>` : ""}</span><span class="chev">${SVG.right}</span></button>`).join("") : `<div class="empty small">${HT("health_no_appts")}</div>`}</section>
+    <section class="list">${(data || []).length ? data.map(a => `<button class="list-row" onclick="openAppt('${a.id}')"><span class="t-icon tone-blue">📅</span><span class="t-body"><strong>${a.reason ? enTyped(a.reason) : esc(HT("health_doctor_appt"))}</strong><small class="${new Date(a.starts_at) < new Date() ? "due" : ""}">${fmt(a.starts_at)} · ${esc(hDue(new Date(a.starts_at)))}</small>${a.doctor_name || a.place ? `<small>${esc([a.doctor_name, a.place].filter(Boolean).join(" · "))}</small>` : ""}</span><span class="chev">${SVG.right}</span></button>`).join("") : `<div class="empty small">${HT("health_no_appts")}</div>`}</section>
     <div class="section-head kb-hsec"><h2>🩺 ${HT("health_past_visits")}</h2></div>`;
 }
 window.openAppt = id => {
@@ -4238,7 +5287,7 @@ window.saveAppt = async id => {
   const v = x => document.getElementById(x).value.trim(), at = v("ap-at");
   if (!at) { toast(HT("health_t_choose_datetime")); return; }
   const row = { starts_at: new Date(at).toISOString(), reason: v("ap-reason") || null, doctor_name: v("ap-doc") || null, place: v("ap-place") || null, notes: v("ap-notes") || null };
-  const { error } = id ? await supabaseClient.from("appointments").update(row).eq("id", id) : await supabaseClient.from("appointments").insert({ ...row, family_id: familyId, baby_id: baby.id });
+  const { error } = id ? await supabaseClient.from("appointments").update(row).eq("id", id) : await supabaseClient.from("appointments").insert({ ...row, family_id: familyId, baby_id: kidFor(bindChild()) });
   if (error) { toast(/appointments/.test(error.message) ? HT("health_t_appts_needs_update") : error.message); return; }
   closeSheet(); hToast(id ? "health_t_saved" : "health_t_appt_booked"); careTab = "visits"; renderDoctor();
 };
@@ -4250,7 +5299,7 @@ window.apptCancel = async id => {
 // Turns an appointment into a doctor visit record, then opens it to add notes.
 window.apptDone = async id => {
   const a = apptsById[id]; if (!a) return;
-  const { data: doc, error } = await supabaseClient.from("documents").insert({ family_id: familyId, baby_id: baby.id, doctor_name: a.doctor_name || "", visit_date: localDate(a.starts_at), notes: [a.reason, a.notes].filter(Boolean).join(" · ") }).select().single();
+  const { data: doc, error } = await supabaseClient.from("documents").insert({ family_id: familyId, baby_id: kidFor(bindChild()), doctor_name: a.doctor_name || "", visit_date: localDate(a.starts_at), notes: [a.reason, a.notes].filter(Boolean).join(" · ") }).select().single();
   if (error) { toast(error.message); return; }
   await supabaseClient.from("appointments").update({ status: "done", document_id: doc.id }).eq("id", id);
   closeSheet(); careTab = "visits"; await renderDoctor(); visitsById[doc.id] = doc; openVisit(doc.id); hToast("health_t_visit_saved_notes");
@@ -4264,10 +5313,12 @@ function sinceDays(dateStr) {
 }
 const medLine = m => [m.name, m.dose, freqLabel(m), m.duration_days ? `${m.duration_days} days` : ""].filter(Boolean).join(" · ");
 async function renderHealth(head) {
+  const vt = viewToken();
   const [{ data: ills, error }, { data: docs }] = await Promise.all([
     supabaseClient.from("illnesses").select("*").eq("baby_id", baby.id).order("started_on", { ascending: false }),
     supabaseClient.from("documents").select("id,doctor_name,visit_date,file_path").eq("baby_id", baby.id)
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { app.innerHTML = shell(head + `<div class="notice">${HT("health_ill_needs_update")}</div>`); return; }
   illById = Object.fromEntries((ills || []).map(i => [i.id, i]));
   const docMap = Object.fromEntries((docs || []).map(d => [d.id, d]));
@@ -4350,17 +5401,17 @@ window.saveIllness = async () => {
   const row = { was_sick: wasSick, title, symptoms: document.getElementById("ill-symptoms").value.trim(), diagnosis: document.getElementById("ill-diagnosis").value.trim(), medicines, notes: document.getElementById("ill-notes").value.trim(), started_on: start, ended_on: end };
   let res;
   if (ctx.id) res = await supabaseClient.from("illnesses").update(row).eq("id", ctx.id).select().single();
-  else res = await supabaseClient.from("illnesses").insert({ ...row, family_id: familyId, baby_id: baby.id, document_id: ctx.documentId, source: ctx.source || "manual" }).select().single();
+  else res = await supabaseClient.from("illnesses").insert({ ...row, family_id: familyId, baby_id: kidFor(bindChild()), document_id: ctx.documentId, source: ctx.source || "manual" }).select().single();
   if (res.error) { toast(/illnesses/.test(res.error.message) ? HT("health_ill_needs_update") : res.error.message); return; }
   if (!ctx.id && wasSick) {
-    await actInsert({ family_id: familyId, baby_id: baby.id, kind: "health", title: `Unwell: ${title}`, details: [row.symptoms, row.diagnosis, medicines.length ? "Medicines: " + medicines.map(m => m.name).join(", ") : ""].filter(Boolean).join(" · "), occurred_at: new Date(start + "T" + (start === localDate(new Date()) ? new Date().toTimeString().slice(0, 5) : "12:00")).toISOString() });
+    await actInsert({ family_id: familyId, baby_id: kidFor(bindChild()), kind: "health", title: `Unwell: ${title}`, details: [row.symptoms, row.diagnosis, medicines.length ? "Medicines: " + medicines.map(m => m.name).join(", ") : ""].filter(Boolean).join(" · "), occurred_at: new Date(start + "T" + (start === localDate(new Date()) ? new Date().toTimeString().slice(0, 5) : "12:00")).toISOString() });
     if (document.getElementById("ill-schedule")?.checked) {
       const sched = medicines.filter(m => m.repeat_hours);
       for (const m of sched) {
         const until = m.duration_days ? new Date(new Date(start + "T00:00:00").getTime() + m.duration_days * 86400000).toISOString() : null;
         // A course (linked to this illness) plus its dose schedule.
-        const course = await supabaseClient.from("medications").insert({ family_id: familyId, baby_id: baby.id, illness_id: res.data?.id || null, kind: "medicine", name: m.name, dose: m.dose || null, repeat_hours: m.repeat_hours, start_on: start, end_on: until ? localDate(new Date(new Date(until).getTime() - 86400000)) : null, notes: [m.notes, `For: ${title}`].filter(Boolean).join(" · ") }).select().single();
-        const r = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: baby.id, title: m.name, description: [m.dose, m.notes, `For: ${title}`].filter(Boolean).join(" · "), due_at: new Date().toISOString(), repeat_hours: m.repeat_hours, category: "medicine", ...(until ? { repeat_until: until } : {}), ...(course.data ? { medication_id: course.data.id } : {}) });
+        const course = await supabaseClient.from("medications").insert({ family_id: familyId, baby_id: kidFor(bindChild()), illness_id: res.data?.id || null, kind: "medicine", name: m.name, dose: m.dose || null, repeat_hours: m.repeat_hours, start_on: start, end_on: until ? localDate(new Date(new Date(until).getTime() - 86400000)) : null, notes: [m.notes, `For: ${title}`].filter(Boolean).join(" · ") }).select().single();
+        const r = await supabaseClient.from("tasks").insert({ family_id: familyId, baby_id: kidFor(bindChild()), title: m.name, description: [m.dose, m.notes, `For: ${title}`].filter(Boolean).join(" · "), due_at: new Date().toISOString(), repeat_hours: m.repeat_hours, category: "medicine", ...(until ? { repeat_until: until } : {}), ...(course.data ? { medication_id: course.data.id } : {}) });
         if (r.error) { toast(HT("health_t_med_schedule_failed", { msg: r.error.message })); break; }
       }
       if (sched.length) hToast(sched.length > 1 ? "health_t_schedules_added" : "health_t_schedule_added", { n: sched.length });
@@ -4393,7 +5444,7 @@ window.uploadAndRead = async file => {
   if (!file) return;
   toast(HT("health_t_uploading_rx"));
   const path = await uploadPrescription(file); if (!path) return;
-  const { data: doc, error } = await supabaseClient.from("documents").insert({ family_id: familyId, baby_id: baby.id, visit_date: localDate(new Date()), notes: "", file_path: path }).select().single();
+  const { data: doc, error } = await supabaseClient.from("documents").insert({ family_id: familyId, baby_id: kidFor(bindChild()), visit_date: localDate(new Date()), notes: "", file_path: path }).select().single();
   if (error) { toast(error.message); return; }
   readPrescription(doc.id);
 };
@@ -4413,12 +5464,14 @@ window.readPrescription = async docId => {
     return openIllness(null, res.data.draft, ctx);
   }
   const notConfigured = res?.data?.error === "not_configured" || !res?.data;
-  if (res?.data?.message && !notConfigured) toast(res.data.message);
+  // the server's reason in the parent's language, never the AI service's raw text (audit C-10/C-16)
+  if (res?.data?.error && !notConfigured) toast(HT({ limit: "health_t_rx_limit", too_large: "health_t_rx_too_large", no_consent: "health_t_rx_not_read" }[res.data.error] || "health_t_rx_failed"), 7000);
   openIllness(null, null, { ...ctx, notConfigured });
 };
 
 /* --- doctor visits --- */
 async function renderVisits(head) {
+  const vt = viewToken();
   const [{ data: visits, error }, { data: ills }] = await Promise.all([
     supabaseClient.from("documents").select("*").eq("baby_id", baby.id).order("visit_date", { ascending: false }),
     supabaseClient.from("illnesses").select("id,document_id,title,was_sick").eq("baby_id", baby.id)
@@ -4427,6 +5480,7 @@ async function renderVisits(head) {
   visitsById = Object.fromEntries((visits || []).map(v => [v.id, v]));
   const illByDoc = Object.fromEntries((ills || []).filter(i => i.document_id).map(i => [i.document_id, i]));
   const apptHTML = await appointmentsHTML();
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   app.innerHTML = shell(head + apptHTML + `
     <details class="card add-card"><summary>＋ ${HT("forms_visit_add")}</summary>
       <div class="field"><label for="doctorname">${HT("forms_doctor_clinic")}</label><input id="doctorname" placeholder="${HT("forms_doctor_name_ph")}"></div>
@@ -4449,7 +5503,7 @@ window.saveVisit = async () => {
   if (visitDate && visitDate > localDate(new Date())) { toast(HT("health_t_visit_future")); return; }
   let file_path = null;
   if (file) { file_path = await uploadPrescription(file); if (!file_path) return; }
-  const { data: doc, error } = await supabaseClient.from("documents").insert({ family_id: familyId, baby_id: baby.id, doctor_name: document.getElementById("doctorname").value.trim(), visit_date: visitDate || localDate(new Date()), notes: document.getElementById("visitnotes").value.trim(), file_path }).select().single();
+  const { data: doc, error } = await supabaseClient.from("documents").insert({ id: newId(), family_id: familyId, baby_id: kidFor(bindChild()), doctor_name: document.getElementById("doctorname").value.trim(), visit_date: visitDate || localDate(new Date()), notes: document.getElementById("visitnotes").value.trim(), file_path }).select().single();
   if (error) { toast(error.message); return; }
   hToast("health_t_visit_saved");
   await renderDoctor();
@@ -4488,39 +5542,46 @@ function ruleMinutes(kind, at) {
   const r = rules.filter(x => x.kind === kind && new Date(x.effective_from) <= new Date(at)).sort((a, b) => new Date(b.effective_from) - new Date(a.effective_from))[0];
   return r ? r.interval_minutes : RULE_DEFAULT_MIN;
 }
+// CCA-02: the rules and this parent's notification settings are the child's they were asked for. An answer that arrives
+// after a switch to the other child (or after a newer request) is dropped, never kept as the child now shown.
+let rulesSeq = 0, prefsSeq = 0;
 async function loadRules() {
-  const { data, error } = await supabaseClient.from("reminder_rules").select("*").eq("baby_id", baby.id).order("effective_from");
+  const kid = baby?.id, n = ++rulesSeq; if (!kid) return;
+  const { data, error } = await supabaseClient.from("reminder_rules").select("*").eq("baby_id", kid).order("effective_from");
+  if (n !== rulesSeq || baby?.id !== kid) return;
   rulesSupported = !error; rules = data || [];
-  if (rulesSupported && !rules.length) await migratePhoneSettings();
+  if (rulesSupported && !rules.length) await migratePhoneSettings(kid, n);
 }
 // One-time move of the old per-phone schedule into the shared rules.
-async function migratePhoneSettings() {
-  let old = null; try { old = JSON.parse(localStorage.getItem(`bc.reminders.${familyId}.${baby.id}`) || "null"); } catch {}
+async function migratePhoneSettings(kid, n) {
+  let old = null; try { old = JSON.parse(localStorage.getItem(`bc.reminders.${familyId}.${kid}`) || "null"); } catch {}
   if (!old) return;
   const base = "2000-01-01T00:00:00Z", rows = [
     { kind: "feeding", interval_minutes: Math.round((old.feedingHours || 2) * 60), effective_from: base },
     { kind: "diaper", interval_minutes: Math.round((old.diaperHours || 2) * 60), effective_from: base }];
   if (old.changeDate && old.feedingNextHours) rows.push({ kind: "feeding", interval_minutes: Math.round(old.feedingNextHours * 60), effective_from: new Date(old.changeDate + "T00:00:00").toISOString() });
-  const { error } = await supabaseClient.from("reminder_rules").insert(rows.map(r => ({ ...r, family_id: familyId, baby_id: baby.id })));
-  if (!error) { localStorage.removeItem(`bc.reminders.${familyId}.${baby.id}`); const r2 = await supabaseClient.from("reminder_rules").select("*").eq("baby_id", baby.id).order("effective_from"); rules = r2.data || []; }
+  const { error } = await supabaseClient.from("reminder_rules").insert(rows.map(r => ({ ...r, family_id: familyId, baby_id: kid })));
+  if (!error) { localStorage.removeItem(`bc.reminders.${familyId}.${kid}`); const r2 = await supabaseClient.from("reminder_rules").select("*").eq("baby_id", kid).order("effective_from"); if (n === rulesSeq && baby?.id === kid) rules = r2.data || []; }
 }
 // Old and new names of the same zone (phones in India often report "Asia/Calcutta").
 const TZ_ALIAS = { "Asia/Calcutta": "Asia/Kolkata", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Saigon": "Asia/Ho_Chi_Minh", "Asia/Rangoon": "Asia/Yangon", "US/Eastern": "America/New_York", "US/Pacific": "America/Los_Angeles" };
 const normTz = z => TZ_ALIAS[z] || z;
 const deviceTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 async function loadMyPrefs() {
-  const { data, error } = await supabaseClient.from("notification_prefs").select("*").eq("user_id", session.user.id).eq("baby_id", baby.id);
+  const kid = baby?.id, n = ++prefsSeq; if (!kid) return;
+  const { data, error } = await supabaseClient.from("notification_prefs").select("*").eq("user_id", session.user.id).eq("baby_id", kid);
+  if (n !== prefsSeq || baby?.id !== kid) return;
   myPrefs = error ? null : (data?.[0] || { enabled: true, feeding: true, diaper: true, tasks: true, medicines: true, vaccines: true, advance_minutes: 10, quiet_start: null, quiet_end: null });
   // Each parent's reminders are worded in their own phone's time zone; keep it current without touching other settings.
   // Saved under the current name (Asia/Kolkata, not Asia/Calcutta) so every database recognises it.
   const tz = deviceTz() && normTz(deviceTz());
   if (!error && tz && data?.[0] && data[0].timezone !== tz) {
-    const r = await supabaseClient.from("notification_prefs").update({ timezone: tz }).eq("user_id", session.user.id).eq("baby_id", baby.id);
-    if (!r.error) myPrefs.timezone = tz;
+    const mine = myPrefs, r = await supabaseClient.from("notification_prefs").update({ timezone: tz }).eq("user_id", session.user.id).eq("baby_id", kid);
+    if (!r.error && mine) mine.timezone = tz;
   } else if (!error && tz && !data?.[0] && tz !== "Asia/Kolkata") {
-    const row = { user_id: session.user.id, baby_id: baby.id, family_id: familyId, timezone: tz };
-    const r = await supabaseClient.from("notification_prefs").upsert(row, { onConflict: "user_id,baby_id" });
-    if (!r.error) myPrefs.timezone = tz;
+    const row = { user_id: session.user.id, baby_id: kid, family_id: familyId, timezone: tz };
+    const mine = myPrefs, r = await supabaseClient.from("notification_prefs").upsert(row, { onConflict: "user_id,baby_id" });
+    if (!r.error && mine) mine.timezone = tz;
   }
 }
 const visibleNote = n => !n.dismissed_at && (!n.snoozed_until || new Date(n.snoozed_until) <= new Date());
@@ -4532,7 +5593,7 @@ function paintBadges() {
   const n = unreadNoticeCount();
   document.querySelectorAll(".bell-badge-slot").forEach(el => {
     el.innerHTML = noticeBadge();
-    el.closest("button")?.setAttribute("aria-label", n ? `Notifications, ${n} unread` : "Notifications");
+    el.closest("button")?.setAttribute("aria-label", n ? HT("home_notes_unread", { n }) : HT("home_notes"));
     if (n > lastBadgeCount) el.querySelector(".badge")?.classList.add("pop");
   });
   lastBadgeCount = n;
@@ -4603,7 +5664,9 @@ async function startReminderEngine() {
 
 /* --- notification inbox + my settings --- */
 async function renderNotifications(reload = true) {
+  const vt = viewToken();
   if (reload) await refreshNotifications(false);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   const now = new Date(), active = myNotes.filter(visibleNote), snoozed = myNotes.filter(n => !n.dismissed_at && n.snoozed_until && new Date(n.snoozed_until) > now);
   const icon = k => ({ feeding: "🍼", diaper: "🧷", medicine: "💊", task: "✓", vaccine: "💉" })[k] || "🔔";
   // One short line per reminder: the time that matters (check-up time, last feed), then Snooze and Dismiss.
@@ -4611,7 +5674,11 @@ async function renderNotifications(reload = true) {
   const plainTitle = s => String(s || "").replace(/^(?:\p{Extended_Pictographic}|️|‍|\s)+/u, "");
   const detail = n => {
     let b = String(n.body || "").trim();
-    if (baby?.name && b.toLowerCase().startsWith(baby.name.toLowerCase() + " · ")) b = b.slice(baby.name.length + 3);
+    // the row already names the child (audit A-17): a body that starts with (or is just) that name doesn't repeat it
+    for (const nm of [familyKids.find(k => k.id === n.baby_id)?.name, baby?.name].filter(Boolean)) {
+      if (b.toLowerCase() === nm.toLowerCase()) b = "";
+      else if (b.toLowerCase().startsWith(nm.toLowerCase() + " · ")) b = b.slice(nm.length + 3);
+    }
     if (/^\d{1,2}:\d{2}\s?[AP]M$/i.test(b)) b = HT("notif_at", { time: b });
     b = b.replace(/^last feed at/i, "Last feed");
     return b ? b.charAt(0).toUpperCase() + b.slice(1) : "";
@@ -4633,6 +5700,8 @@ async function renderNotifications(reload = true) {
 window.openNote = async id => {
   const n = myNotes.find(x => x.id === id); if (!n) return;
   await supabaseClient.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
+  // CS-13: a reminder for a child no longer in this person's care says so; it never opens a form for the child on screen
+  if (n.baby_id && !familyKids.some(k => k.id === n.baby_id)) { toast(HT("notif_kid_gone"), 7000); return; }
   // A reminder about another child opens that child first (twins: never log against the wrong one).
   if (n.baby_id && n.baby_id !== baby?.id && familyKids.some(k => k.id === n.baby_id)) { if (currentTab === "log") return; await switchChild(n.baby_id); }
   if (n.kind === "feeding" || n.kind === "diaper") return quickLog(n.kind);
@@ -4672,7 +5741,7 @@ function notifSettingsHTML() {
     + fold("push", HT("notif_push"), `<div class="push-box"><small id="push-status" aria-live="polite">${HT("notif_push_checking")}</small><div id="push-actions"></div></div>`, { icon: "📱", tone: "blue", sub: HT("notif_push_sub") });
 }
 window.saveNotifPrefs = async () => {
-  const v = id => document.getElementById(id), row = { user_id: session.user.id, baby_id: baby.id, family_id: familyId, enabled: v("np-enabled").checked,
+  const v = id => document.getElementById(id), row = { user_id: session.user.id, baby_id: kidFor(bindChild()), family_id: familyId, enabled: v("np-enabled").checked,
     feeding: v("np-feeding").checked, diaper: v("np-diaper").checked, medicines: v("np-medicines").checked, tasks: v("np-tasks").checked, vaccines: v("np-vaccines").checked,
     ...(v("np-appointments") ? { appointments: v("np-appointments").checked } : {}), ...(v("np-weekly_report") ? { weekly_report: v("np-weekly_report").checked } : {}),
     advance_minutes: Number(v("np-adv").value || 10), quiet_start: v("np-qs").value || null, quiet_end: v("np-qe").value || null,
@@ -4839,7 +5908,7 @@ function dailySummary(acts, days) {
     const day = acts.filter(a => !a.in_progress && new Date(a.occurred_at) >= d && new Date(a.occurred_at) < next);
     const feeds = day.filter(a => a.kind === "feeding"), diapers = day.filter(a => a.kind === "diaper"), sleeps = day.filter(a => a.kind === "sleep");
     out.push({
-      date: d, feeds: feeds.length, ml: feeds.reduce((s, a) => s + mlOf(a), 0),
+      date: d, feeds: feedCount(feeds), ml: feeds.reduce((s, a) => s + mlOf(a), 0),
       breastMin: feeds.filter(a => a.title === "Breastfeeding").reduce((s, a) => s + minOf(a), 0),
       sleepMin: sleeps.reduce((s, a) => s + minOf(a), 0), sleeps: sleeps.length,
       wet: diapers.filter(a => /wet/i.test(a.title)).length, poop: diapers.filter(a => /poop/i.test(a.title)).length,
@@ -4854,7 +5923,7 @@ const isWet = a => a.data?.pee ?? /wet/i.test(a.title || ""), isDirty = a => a.d
 function dailySummaryFor(acts, now = Date.now()) {
   const d = acts.filter(a => !a.in_progress), feeds = d.filter(a => a.kind === "feeding"), di = d.filter(a => a.kind === "diaper");
   const running = acts.filter(a => a.in_progress && a.kind === "sleep").reduce((s, a) => s + Math.max(0, Math.round((now - new Date(a.occurred_at)) / 60000)), 0);
-  return { feeds: feeds.length, ml: feeds.reduce((s, a) => s + mlOf(a), 0), sleepMin: d.filter(a => a.kind === "sleep").reduce((s, a) => s + minOf(a), 0) + running,
+  return { feeds: feedCount(feeds), ml: feeds.reduce((s, a) => s + mlOf(a), 0), sleepMin: d.filter(a => a.kind === "sleep").reduce((s, a) => s + minOf(a), 0) + running,
     wet: di.filter(isWet).length, poop: di.filter(isDirty).length, diapers: di.length, meds: d.filter(a => a.kind === "medicine").length };
 }
 const hrs = m => m ? (Math.round(m / 6) / 10) + HT("sh_h_unit") : "—";
@@ -4907,10 +5976,12 @@ const gmSheetLang = () => { const s = document.querySelector("#sheet .sheet"); i
 const MS_AREAS = ["movement", "thinking", "talking", "social"];
 const msDomainName = d => HT("growth_dom_" + d);
 async function renderMilestones() {
+  const vt = viewToken();
   const [{ data, error }, { data: words, error: wErr }] = await Promise.all([
     supabaseClient.from("baby_milestones").select("*").eq("baby_id", baby.id).order("achieved_on", { ascending: false }),
     supabaseClient.from("baby_words").select("*").eq("baby_id", baby.id).order("first_said_on", { ascending: true })
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { app.innerHTML = shell(growthHead() + `<div class="notice">${HT("growth_ms_needs_update")}</div>`); gmMark("scr-growth"); return; }
   msRows = Object.fromEntries((data || []).map(r => [r.milestone_key, r]));
   wordsById = Object.fromEntries((words || []).map(w => [w.id, w]));
@@ -4986,10 +6057,10 @@ window.saveMilestone = async key => {
   let memory_id = null;
   if (document.getElementById("ms-memory")?.checked) {
     const at = day === localDate(new Date()) ? new Date() : new Date(day + "T12:00:00");
-    const res = await actInsert({ family_id: familyId, baby_id: baby.id, kind: "note", title: "Milestone", details: [title, note, photo_path ? `Photo: ${photo_path}` : ""].filter(Boolean).join(" · "), occurred_at: at.toISOString(), data: { milestone_key: msKey } }, true);
+    const res = await actInsert({ family_id: familyId, baby_id: kidFor(bindChild()), kind: "note", title: "Milestone", details: [title, note, photo_path ? `Photo: ${photo_path}` : ""].filter(Boolean).join(" · "), occurred_at: at.toISOString(), data: { milestone_key: msKey } }, true);
     if (!res.error) memory_id = res.data?.id || null;
   }
-  const { error } = await supabaseClient.from("baby_milestones").insert({ family_id: familyId, baby_id: baby.id, milestone_key: msKey, domain, title, achieved_on: day, note, photo_path, memory_id });
+  const { error } = await supabaseClient.from("baby_milestones").insert({ family_id: familyId, baby_id: kidFor(bindChild()), milestone_key: msKey, domain, title, achieved_on: day, note, photo_path, memory_id });
   if (error && !/duplicate|unique/i.test(error.message)) { toast(error.message); return; }
   closeSheet(); toast(`🌟 ${title}!`); renderApp(); booMoment("milestone");   // quiet confirmation (QUIET_SAVE); Boo celebrates
 };
@@ -5006,7 +6077,7 @@ function wordsCardHTML(words, err) {
 }
 window.addWord = async () => {
   const input = document.getElementById("word-new"), word = input?.value.trim(); if (!word) { toast(HT("growth_words_err_empty")); return; }
-  const { error } = await supabaseClient.from("baby_words").insert({ family_id: familyId, baby_id: baby.id, word, first_said_on: localDate(new Date()) });
+  const { error } = await supabaseClient.from("baby_words").insert({ family_id: familyId, baby_id: kidFor(bindChild()), word, first_said_on: localDate(new Date()) });
   if (error) { toast(/duplicate|unique/i.test(error.message) ? HT("growth_words_dup", { word }) : error.message); return; }
   toast(`🗣️ “${word}” added`); renderApp();   // quiet confirmation (QUIET_SAVE)
 };
@@ -5072,6 +6143,7 @@ const ideaFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(fa
 window.toggleFav = (t) => { const f = ideaFavs(); f.has(t) ? f.delete(t) : f.add(t); try { localStorage.setItem(favKey(), JSON.stringify([...f])); } catch { } haptic(6); animateNext = false; renderApp(); };
 let ideasFavOnly = false;
 async function renderIdeas() {
+  const vt = viewToken();
   const g = ideasGroup || ageGroup().key, list = IDEAS[g] || [], label = AGE_GROUPS.find(x => x.key === g)?.label || "";
   const from = startOfDay(new Date()).toISOString();
   const [{ data }, { data: tdone }] = await Promise.all([
@@ -5099,7 +6171,7 @@ async function renderIdeas() {
 }
 window.doIdea = async (g, i) => {
   const it = IDEAS[g]?.[i]; if (!it) return;
-  const { error } = await actInsert({ family_id: familyId, baby_id: baby.id, kind: "activity", title: it[0], details: `Duration: ${it[2]} min · Play idea`, occurred_at: new Date().toISOString() });
+  const { error } = await actInsert({ family_id: familyId, baby_id: kidFor(bindChild()), kind: "activity", title: it[0], details: `Duration: ${it[2]} min · Play idea`, occurred_at: new Date().toISOString() });
   if (error) { toast(error.message); return; } toast(`🧩 ${it[0]} – logged`); renderApp();
 };
 
@@ -5154,15 +6226,18 @@ const monthKey = d => new Date(d).toLocaleDateString(DL(), { month: "long", year
 const memN = (key, n) => HT(n === 1 ? key + "_one" : key, { n });   // "1 photo" / "3 photos" (one full phrase per key)
 // Grid tiles: just the photo (title, note and date show when it's opened). A memory without a photo shows its icon and a
 // few words in the tile, so it isn't a blank square.
-const memCard = a => { const ph = photoPath(a.details), text = stripPhoto(a.details); return `<button class="mem-card mem-tile" onclick="openEntry('${a.id}')" aria-label="${esc(a.title)}${text ? ": " + esc(text) : ""}, ${esc(dshort(a.occurred_at))}">
+const memCard = a => { const ph = photoPath(a.details), text = stripPhoto(a.details); return `<button class="mem-card mem-tile" onclick="openEntry('${a.id}')" aria-label="${esc(recTitle(a.title))}${text ? ": " + esc(text) : ""}, ${esc(dshort(a.occurred_at))}">
   <div class="mem-photo tone-${ph ? "pink" : "butter"}"${ph ? ` data-photo="${esc(ph)}"` : ""}><span>${ph ? "" : memEmoji(a.title)}</span>${!ph && text ? `<small>${esc(text)}</small>` : ""}</div></button>`; };
 const byMonth = list => { const groups = []; list.forEach(a => { const k = monthKey(a.occurred_at); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [], at: a.occurred_at }); g.items.push(a); });
   return groups.map(g => `<div class="section-head mem-month"><h2><i class="mm-dot" aria-hidden="true"></i>${esc(g.k)}</h2><span class="mm-age">${esc(ageAt(g.at))} · ${g.items.length}</span></div><section class="mem-grid">${g.items.map(memCard).join("")}</section>`).join(""); };
 async function renderMemories() {
+  const vt = viewToken();
   const [{ data, error }, albRes] = await Promise.all([
     supabaseClient.from("activities").select("*").eq("baby_id", baby.id).eq("kind", "note").order("occurred_at", { ascending: false }).limit(1000),
     supabaseClient.from("albums").select("*").eq("baby_id", baby.id).order("created_at", { ascending: false })
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (error) { toast(error.message); return; }
   memList = mergePending(data || [], a => a.kind === "note"); memList.forEach(a => { actsById[a.id] = a; });
   const albums = albRes.error ? null : (albRes.data || []); albumsById = Object.fromEntries((albums || []).map(a => [a.id, a]));
@@ -5187,11 +6262,13 @@ async function renderMemories() {
 }
 window.setMemFilter = f => { memFilter = f; memAlbum = null; renderApp(); };
 async function renderFirsts(head) {
+  const vt = viewToken();
   const [ms, foods, words] = await Promise.all([
     supabaseClient.from("baby_milestones").select("title,achieved_on,memory_id,milestone_key").eq("baby_id", baby.id),
     supabaseClient.from("baby_foods").select("food,first_tried_at,times").eq("baby_id", baby.id),
     supabaseClient.from("baby_words").select("word,first_said_on").eq("baby_id", baby.id)
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   // Built-in milestone titles stay English until reviewed (lang="en"); the family's own words are kept as written.
   const items = [
     ...memList.filter(a => a.title === "First time").map(a => ({ at: a.occurred_at, icon: "🎉", title: esc(stripPhoto(a.details) || HT("mem_sub_first_time")), sub: HT("mem_sub_first_time"), open: `openEntry('${a.id}')` })),
@@ -5205,8 +6282,10 @@ async function renderFirsts(head) {
   gmMark("scr-memories");
 }
 async function renderAlbums(head, albums) {
+  const vt = viewToken();
   if (memAlbum && albumsById[memAlbum]) return renderAlbum(head, albumsById[memAlbum]);
   const { data: items } = await supabaseClient.from("album_items").select("album_id,activity_id").in("album_id", albums.map(a => a.id).concat(["-"]));
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   const of = id => (items || []).filter(i => i.album_id === id).map(i => actsById[i.activity_id]).filter(Boolean);
   const cover = al => { const list = of(al.id), c = actsById[al.cover_activity_id] || list.find(a => photoPath(a.details)); return c && photoPath(c.details) ? photoPath(c.details) : null; };
   app.innerHTML = shell(head + `<button class="primary wide add-mem" onclick="newAlbum()">＋ ${HT("mem_new_album")}</button>
@@ -5216,11 +6295,13 @@ async function renderAlbums(head, albums) {
 }
 window.openAlbum = id => { memAlbum = id; renderApp(); };
 async function renderAlbum(head, al) {
+  const vt = viewToken();
   const { data: items } = await supabaseClient.from("album_items").select("activity_id").eq("album_id", al.id);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   const list = (items || []).map(i => actsById[i.activity_id]).filter(Boolean).sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
   const nPh = list.filter(a => photoPath(a.details)).length, nNotes = list.length - nPh;
   const tileOf = a => { const ph = photoPath(a.details), text = stripPhoto(a.details);
-    return `<button class="mem-card ap-tile" onclick="openEntry('${a.id}')" aria-label="${esc(text || a.title)}, ${esc(dshort(a.occurred_at))}"><div class="mem-photo"${ph ? ` data-photo="${esc(ph)}"` : ""}><span>${ph ? "" : memEmoji(a.title)}</span>${!ph && text ? `<small>${esc(text)}</small>` : ""}</div></button>`; };
+    return `<button class="mem-card ap-tile" onclick="openEntry('${a.id}')" aria-label="${esc(text || recTitle(a.title))}, ${esc(dshort(a.occurred_at))}"><div class="mem-photo"${ph ? ` data-photo="${esc(ph)}"` : ""}><span>${ph ? "" : memEmoji(a.title)}</span>${!ph && text ? `<small>${esc(text)}</small>` : ""}</div></button>`; };
   app.innerHTML = shell(head + `<div class="album-head"><button class="text-link al-back" onclick="memAlbum=null;renderApp()">${HT("mem_back_albums")}</button><h2>${albumEmoji(al.name)} ${esc(al.name)}</h2>
       <span class="small muted">${nNotes ? HT("mem_album_photos_notes", { photos: memN("mem_photos", nPh), notes: memN("mem_notes", nNotes) }) : memN("mem_photos", nPh)}</span>
       <span class="row-actions"><button class="primary small-btn" onclick="document.getElementById('al-files').click()">📷 ${HT("mem_add_photos")}</button><button class="secondary small-btn" onclick="pickAlbumItems('${al.id}')">＋ ${HT("mem_add_remove")}</button><button class="text-link muted" onclick="albumMenu('${al.id}')">${HT("mem_edit")}</button></span>
@@ -5240,7 +6321,7 @@ window.albumPreset = (i) => {
   el.value = name; el.focus(); if (name.endsWith(" ")) el.setSelectionRange(name.length, name.length);
   document.querySelectorAll(".al-presets .chip").forEach((c, j) => { c.classList.toggle("on", j === i); c.setAttribute("aria-pressed", j === i); });
 };
-window.newAlbum = () => { openSheet(`<div class="sheet-head"><h2>${HT("mem_new_album")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${esc(HT("mem_close"))}">×</button></div>
+window.newAlbum = () => { if (viewOnly()) return; openSheet(`<div class="sheet-head"><h2>${HT("mem_new_album")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${esc(HT("mem_close"))}">×</button></div>
   <div class="chips al-presets" role="group" aria-label="${esc(HT("mem_presets_label"))}">${ALBUM_PRESETS.map(([e, k], i) => `<button type="button" class="chip" aria-pressed="false" onclick="albumPreset(${i})">${e} ${esc(HT(k).trim())}</button>`).join("")}</div>
   <div class="field"><label for="al-name">${HT("mem_album_name")}</label><input id="al-name" maxlength="80" placeholder="${esc(HT("mem_album_name_ph"))}"></div>
   <div class="field"><label for="al-new-files">${HT("mem_photos_label")} <em>${HT("mem_photos_label_help")}</em></label><input id="al-new-files" type="file" accept="image/*" multiple></div>
@@ -5248,7 +6329,7 @@ window.newAlbum = () => { openSheet(`<div class="sheet-head"><h2>${HT("mem_new_a
 window.createAlbum = async () => {
   const name = document.getElementById("al-name").value.trim(); if (!name) { toast(HT("mem_err_name")); return; }
   const files = [...(document.getElementById("al-new-files")?.files || [])];
-  const { data, error } = await supabaseClient.from("albums").insert({ family_id: familyId, baby_id: baby.id, name }).select().single();
+  const { data, error } = await supabaseClient.from("albums").insert({ family_id: familyId, baby_id: kidFor(bindChild()), name }).select().single();
   if (error) { toast(error.message); return; }
   closeSheet(); memAlbum = data.id; albumsById[data.id] = data; await renderApp();
   if (files.length) await addAlbumPhotos(data.id, files); else if (memList.length) pickAlbumItems(data.id);
@@ -5273,7 +6354,7 @@ window.addAlbumPhotos = async (albumId, fileList) => {
       if (up.error) { failed++; continue; }
       // Date the memory by the photo's own date when the phone provides one; otherwise now.
       const lm = files[i].lastModified, at = lm && lm <= now && lm >= dob ? new Date(lm) : new Date();
-      const { data: row, error } = await actInsert({ family_id: familyId, baby_id: baby.id, kind: "note", title: "Photo memory", details: `Photo: ${path}`, occurred_at: at.toISOString() }, true);
+      const { data: row, error } = await actInsert({ family_id: familyId, baby_id: kidFor(bindChild()), kind: "note", title: "Photo memory", details: `Photo: ${path}`, occurred_at: at.toISOString() }, true);
       if (error || !row) { await supabaseClient.storage.from("prescriptions").remove([path]); failed++; continue; }
       ids.push(row.id); actsById[row.id] = row;
     } catch { failed++; }
@@ -5341,7 +6422,7 @@ function periodMetrics(acts, s, e) {
   const logged = days.filter(d => d.length).length || 1, all = days.flat(), k = kind => all.filter(a => a.kind === kind);
   const sleep = k("sleep"), feeds = k("feeding"), di = k("diaper");
   return { days, logged, n: all.length,
-    feeds: feeds.length / logged, ml: feeds.reduce((t, a) => t + mlOf(a), 0) / logged,
+    feeds: feedCount(feeds) / logged, ml: feeds.reduce((t, a) => t + mlOf(a), 0) / logged,
     sleep: sleep.reduce((t, a) => t + minOf(a), 0) / logged, night: sleep.filter(isNight).reduce((t, a) => t + minOf(a), 0) / logged,
     diapers: di.length / logged, wet: di.filter(a => a.data?.pee ?? /wet/i.test(a.title)).length / logged, poop: di.filter(a => a.data?.poop ?? /poop/i.test(a.title)).length / logged,
     meals: k("food").length / logged, play: k("activity").concat(k("bath")).length / logged, playMin: k("activity").reduce((t, a) => t + minOf(a), 0) / logged,
@@ -5381,6 +6462,7 @@ function dayStrip(acts, s) {
     <svg class="day-strip" viewBox="0 0 ${W} 80" role="img" aria-label="${esc(HT("summary_glance_aria"))}">${ticks}${sleeps}${dots("feeding", 40, "s-feed")}${dots("food", 40, "s-feed")}${dots("diaper", 56, "s-diaper")}</svg></div>`;
 }
 async function renderSummary() {
+  const vt = viewToken();
   const [s, e] = sumRange(sumPeriod, sumOffset), [ps, pe] = sumRange(sumPeriod, sumOffset - 1);
   // Today is still going: compare it with yesterday up to the same time of day, not with all of yesterday.
   const liveDay = sumPeriod === "day" && sumOffset === 0, cutoff = liveDay ? new Date(ps.getTime() + (Date.now() - s.getTime())) : pe;
@@ -5397,6 +6479,7 @@ async function renderSummary() {
     supabaseClient.from("tasks").select("completed_at,skipped_at").eq("baby_id", baby.id).gte("completed_at", iso(s)).lt("completed_at", iso(e)),
     supabaseClient.from("growth_records").select("measure,value,measured_at").eq("baby_id", baby.id).eq("measure", "weight").lt("measured_at", iso(e)).order("measured_at", { ascending: true })
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   if (actRes.error) { toast(actRes.error.message); return; }
   // Entries dated in the future (a slip on the date picker) aren't counted as given/done yet.
   const acts = (actRes.data || []).filter(a => new Date(a.occurred_at) <= Date.now() + 300000), cur = acts.filter(a => new Date(a.occurred_at) >= s), prev = acts.filter(a => new Date(a.occurred_at) < s);
@@ -5413,7 +6496,7 @@ async function renderSummary() {
   if (M.potty) tiles.push(tile("🚽", M.potty, HT("summary_potty"), ""));
   const days = M.days, charts = !M.n ? "" : isDay ? dayStrip(cur, s) : [
     barChart(HT("summary_c_sleep"), days, s, [{ label: HT("summary_c_night"), cls: "s-night", value: d => d.filter(a => a.kind === "sleep" && isNight(a)).reduce((t, a) => t + minOf(a), 0) }, { label: HT("summary_c_naps"), cls: "s-nap", value: d => d.filter(a => a.kind === "sleep" && !isNight(a)).reduce((t, a) => t + minOf(a), 0) }], hrs, ""),
-    barChart(HT("summary_c_feeds"), days, s, [{ label: HT("summary_c_feeds"), cls: "s-feedbar", value: d => d.filter(a => a.kind === "feeding").length }], v => String(v), HT("summary_c_feeds_unit")),
+    barChart(HT("summary_c_feeds"), days, s, [{ label: HT("summary_c_feeds"), cls: "s-feedbar", value: d => feedCount(d) }], v => String(v), HT("summary_c_feeds_unit")),
     barChart(HT("summary_c_diapers"), days, s, [{ label: HT("summary_c_diapers"), cls: "s-diaperbar", value: d => d.filter(a => a.kind === "diaper").length }], v => String(v), "")
   ].join("");
   // Highlights
@@ -5488,13 +6571,13 @@ window.toggleDictation = (targetId, btn) => { if (!startDictation(targetId, btn)
 async function callAI(body) {
   // Nothing goes to the AI service without the parent's permission (DPDP consent); otherwise the built-in guide answers.
   if (!(await aiAllowed())) return { error: "not_configured", declined: true };
-  let res; try { res = await supabaseClient.functions.invoke("ai-assistant", { body: { ...body, baby_id: baby.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" } }); } catch (e) { res = { error: e }; }
+  let res; try { res = await supabaseClient.functions.invoke("ai-assistant", { body: { ...body, baby_id: body.baby_id || baby.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" } }); } catch (e) { res = { error: e }; }
   if (res?.error) return { error: "network", message: "Couldn't reach the assistant. Check your connection and try again." };
   return res.data || { error: "ai_error" };
 }
 
 // --- Speak a log ---
-let voiceDrafts = [];
+let voiceDrafts = [], voiceCtx = null;
 window.openVoice = () => {
   if (isOffline()) { toast(NEEDS_NET); return; }
   closeSheet();
@@ -5511,9 +6594,12 @@ window.setVoiceLang = v => { try { localStorage.setItem("bc.voiceLang", v); } ca
 window.parseVoice = async () => {
   if (recognizer) recognizer.stop();
   const text = document.getElementById("voice-text").value.trim(); if (!text) { toast(HT("log_v_empty")); return; }
+  const ctx = bindChild();   // child context contract: what was said is for the child this sheet was opened for
   const btn = document.getElementById("voice-go"); btn.disabled = true; btn.textContent = HT("log_v_reading");
   const out = await callAI({ action: "parse_log", text, now_local: localDateTime(new Date()) });
   btn.disabled = false; btn.textContent = HT("log_v_create");
+  if (!childStillOk(ctx)) { closeSheet(); return; }
+  voiceCtx = ctx;
   let entries = out.entries || [], quick = false;
   if (out.error) { entries = localParse(text, new Date()); quick = true;
     // Never show parents a technical/billing message here: say what to try instead.
@@ -5522,7 +6608,7 @@ window.parseVoice = async () => {
   voiceDrafts = entries; showVoiceDrafts(text, quick ? HT(out.error === "not_configured" ? "log_v_quick_off" : "log_v_quick_down") : "");
 };
 function showVoiceDrafts(text, note) {
-  openSheet(`<div class="sheet-head"><h2>${HT("log_v_check")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("common_close")}">×</button></div>
+  openSheet(`<div class="sheet-head"><div><h2>${HT("log_v_check")}</h2>${manyKids() && voiceCtx ? `<p class="sheet-sub">${esc(HT("more_notes_for_name", { name: voiceCtx.name }))}</p>` : ""}</div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("common_close")}">×</button></div>
     <p class="small muted">“${esc(text)}”</p>${note ? `<p class="notice small">${esc(note)}</p>` : ""}
     <section class="voice-drafts">${voiceDrafts.map((e, i) => `<div class="voice-draft${e.uncertain ? " unsure" : ""}" id="vd-${i}">
       <span class="t-icon tone-${kindOf(e.kind).tone}">${kindOf(e.kind).icon}</span>
@@ -5537,15 +6623,27 @@ window.saveVoiceDrafts = async () => {
   const rows = voiceDrafts.map((e, i) => e && { e, at: document.getElementById("vd-at-" + i)?.value }).filter(Boolean);
   if (rows.some(r => !r.at)) { toast(HT("log_v_need_time")); return; }
   if (rows.some(r => new Date(r.at) > new Date(Date.now() + 60000))) { toast(HT("log_v_future")); return; }
+  const ctx = voiceCtx || bindChild();
   for (const { e } of rows) if (e.kind === "feeding" && !(await feedAmountOk(mlFrom(e.details) || 0))) return;
   let saved = 0;
   for (const { e, at } of rows) {
-    const { error } = await actInsert({ family_id: familyId, baby_id: baby.id, kind: e.kind, title: e.title, details: e.details, occurred_at: new Date(at).toISOString() });
+    // child context contract (CS-06): checked before each write, after the questions above; never the sibling now shown
+    if (!childStillOk(ctx)) { if (!saved) closeSheet(); break; }
+    if (e.kind === "medicine") {
+      // matrix row 29: the same one call as ＋ › Medicine; a draft with no "given / skipped / as needed" is never
+      // recorded as given (content audit F-2): it is left for the parent to log from ＋ › Medicine
+      const st = (String(e.details || "").match(/Medicine status:\s*(Given|Skipped|As needed)/i) || [])[1];
+      if (!st) { toast(HT("log_v_med_status", { title: e.title || "" }), 8000); continue; }
+      const outcome = await queueDose({ op: "entry", id: newId(), title: e.title, baby_id: ctx.childId, status: st[0].toUpperCase() + st.slice(1).toLowerCase(), occurred_at: new Date(at).toISOString(), note: String(e.details || "").split(/\s*·\s*/).filter(x => !/^Medicine status:/i.test(x)).join(" · "), show: true });
+      if (outcome === "cancelled") continue;
+      saved++; continue;
+    }
+    const { error } = await actInsert({ family_id: familyId, baby_id: ctx.childId, kind: e.kind, title: e.title, details: e.details, occurred_at: new Date(at).toISOString() });
     if (error) { toast(error.message); break; } saved++;
   }
   if (!saved) return;
   const feverDraft = rows.map(({ e, at }) => isTempEntry(e) ? feverLevel(tempC(e.details), new Date(at)) : null).find(Boolean);
-  closeSheet(); toastK(saved > 1 ? "log_v_saved_n" : "log_v_saved_1", { n: saved }); scheduleLocalReminders(); homeCache = null; go("home");
+  closeSheet(); toast(HT(saved > 1 ? "log_v_saved_n" : "log_v_saved_1", { n: saved }) + (manyKids() ? ` · ${ctx.name}` : "")); scheduleLocalReminders(); homeCache = null; go("home");
   if (feverDraft) showFeverAlert(feverDraft);
 };
 // A small offline reader for the most common phrases, used when the AI is off or unreachable.
@@ -5679,18 +6777,23 @@ function paintChat(pending) {
   const c = document.getElementById("chat"); c?.lastElementChild?.scrollIntoView({ block: "end" });
 }
 // Guide answers are HELD unless listed here (content audit F-2): every answer that states a number, an age, a "normal"
-// or a "should" waits for a paediatrician's review (clinical register CR-G*). Only practical, number-free answers show.
-const GUIDE_SHOWN = new Set(["formula-amount", "burping", "nails", "car-travel", "breastfeeding"]);
+// or a "should" waits for a paediatrician's review (clinical register CR-G*). Audit v3 C-13: the five that were shown
+// before review (formula amounts, burping, nails, car travel, breastfeeding/latch) also carry care instructions, so they
+// are held too until the paediatrician approves them (clinical-review-package.md, G-held list). Nothing is shown unreviewed.
+const GUIDE_SHOWN = new Set([]);
 const GUIDE_HELD = { has: id => !GUIDE_SHOWN.has(id) };
 // Free, offline answers from the built-in guide (guide.js), used whenever the AI can't answer.
-async function guideAnswer(msg, reason) {
-  const g = window.BCGuide?.answer(msg, ageMonths(new Date()));
+async function guideAnswer(msg, reason, k = baby) {   // k: the child the question was asked for (CCA-05)
+  const g = window.BCGuide?.answer(msg, k?.date_of_birth ? (Date.now() - new Date(k.date_of_birth + "T00:00:00")) / (86400000 * 30.4375) : ageMonths(new Date()));
   const why = HT("assistant_g_why_" + (["not_configured", "billing", "bad_key", "network"].includes(reason) ? reason : "other"));
   const parts = [`📘 **${HT("assistant_g_source")}** (${why})`];
-  urgentLines(msg).forEach(u => parts.push(`⚠️ **${u}**`));
+  const urgent = urgentLines(msg);
+  urgent.forEach(u => parts.push(`⚠️ **${u}**`));
   if (g?.entry && GUIDE_HELD.has(g.entry.id)) {
-    // interim: detailed advice on medical symptoms waits for a paediatrician's review; only the path to care is shown
-    parts.push(`**${g.entry.q}**`, baby?.name ? HT("assistant_g_held", { name: baby.name }) : HT("assistant_g_held_nobaby"));
+    // interim: detailed advice on medical symptoms waits for a paediatrician's review; only the path to care is shown.
+    // Audit C-02: the way to emergency help is always a prominent urgent block on a held answer, never only plain text.
+    if (!urgent.length) parts.push(`⚠️ **${HT("assistant_urgent_emergency")}**`);
+    parts.push(`**${g.entry.q}**`, k?.name ? HT("assistant_g_held", { name: k.name }) : HT("assistant_g_held_nobaby"));
     if (g.entry.id === "parent-wellbeing") parts.push(HT("assistant_g_wellbeing"));
   } else if (g?.entry) parts.push(`**${g.entry.q}**`, g.entry.a);
   if (g?.entry) {
@@ -5699,17 +6802,17 @@ async function guideAnswer(msg, reason) {
       // Numbers for the days the question asks about ("yesterday", "this week"…), not always today.
       const p = window.BCGuide.periodOf?.(msg, (new Date().getDay() + 6) % 7) || { label: "so far today", from: 0, to: 1 };
       const dayAt = n => { const d = startOfDay(new Date()); d.setDate(d.getDate() + n); return d; };
-      const { data } = await supabaseClient.from("activities").select("kind,title,details,data,in_progress").eq("baby_id", baby.id).gte("occurred_at", dayAt(p.from).toISOString()).lt("occurred_at", dayAt(p.to).toISOString());
+      const { data } = await supabaseClient.from("activities").select("kind,title,details,data,in_progress,occurred_at,ended_at,baby_id").eq("baby_id", k.id).gte("occurred_at", dayAt(p.from).toISOString()).lt("occurred_at", dayAt(p.to).toISOString());
       const d = (data || []).filter(a => !a.in_progress), days = p.to - p.from;
       const count = g.entry.stat === "diapers" ? d.filter(a => a.kind === "diaper" && (a.data?.pee ?? /wet/i.test(a.title))).length
-        : g.entry.stat === "feeds" ? d.filter(a => a.kind === "feeding").length : d.filter(a => a.kind === "sleep").reduce((t, a) => t + minOf(a), 0);
+        : g.entry.stat === "feeds" ? feedCount(d) : d.filter(a => a.kind === "sleep").reduce((t, a) => t + minOf(a), 0);
       const avg = days > 1 && count ? HT("assistant_g_avg", { x: g.entry.stat === "sleep" ? hrs(count / days) : (count / days).toFixed(1) }) : "";
       // the guide names the period in English; each known one has its own key
       const lastN = p.label.match(/^in the last (\d+) full days$/);
       const period = lastN ? HT("assistant_p_lastn", { n: lastN[1] }) : p.label === "so far today" && g.entry.stat === "sleep" ? HT("assistant_p_today_sleep")
         : HT({ "so far today": "assistant_p_today", yesterday: "assistant_p_yesterday", "the day before yesterday": "assistant_p_daybefore", "last week": "assistant_p_lastweek", "this week so far": "assistant_p_thisweek" }[p.label] || "") || p.label;
-      const line = g.entry.stat === "sleep" ? HT("assistant_g_sleep", { name: baby.name, h: hrs(count), period, avg })
-        : HT(`assistant_g_${g.entry.stat === "diapers" ? "diapers" : "feeds"}${count === 1 ? "_one" : ""}`, { name: baby.name, n: count, period, avg });
+      const line = g.entry.stat === "sleep" ? HT("assistant_g_sleep", { name: k.name, h: hrs(count), period, avg })
+        : HT(`assistant_g_${g.entry.stat === "diapers" ? "diapers" : "feeds"}${count === 1 ? "_one" : ""}`, { name: k.name, n: count, period, avg });
       parts.push(`📊 ${line}`);
     }
     if (g.related.length && !GUIDE_HELD.has(g.entry.id)) parts.push(HT("assistant_g_also", { list: g.related.map(r => r.q).join(" · ") }));
@@ -5724,28 +6827,32 @@ window.sendChat = async text => {
   if (chatBusy) return;
   const msg = (text ?? document.getElementById("chat-input")?.value ?? "").trim(); if (!msg) return;
   if (recognizer) recognizer.stop();
+  // CCA-05: the question and its answer belong to the child it was asked for, even if the parent switches child meanwhile
+  const k = baby, fam = familyId, here = () => baby?.id === k?.id;
   chatBusy = true; chatError = ""; chatUrgent = []; paintChat(msg);
-  const out = await callAI({ action: "chat", message: msg });
+  const out = await callAI({ action: "chat", message: msg, baby_id: k.id });
   chatBusy = false;
   if (out.error && out.error !== "limit" && window.BCGuide) {
     // never fail silently: if the built-in answer can't be put together, keep the question and say so
     let reply;
-    try { reply = await guideAnswer(msg, out.error); }
+    try { reply = await guideAnswer(msg, out.error, k); }
     catch (e) {
       chatError = HT("assistant_err_show");
       paintChat(); const inp = document.getElementById("chat-input"); if (inp) { inp.value = msg; inp.dispatchEvent(new Event("input")); }
       toast(chatError, 6000); return;
     }
-    await supabaseClient.from("ai_messages").insert([{ family_id: familyId, baby_id: baby.id, kind: "chat", role: "user", content: msg }, { family_id: familyId, baby_id: baby.id, kind: "chat", role: "assistant", content: reply }]);
+    await supabaseClient.from("ai_messages").insert([{ family_id: fam, baby_id: k.id, kind: "chat", role: "user", content: msg }, { family_id: fam, baby_id: k.id, kind: "chat", role: "assistant", content: reply }]);
+    if (!here()) return;   // kept under the child it was asked for; that child's chat shows it when opened
     chatMsgs.push({ role: "user", content: msg }, { role: "assistant", content: reply });
     if (currentTab === "assistant") paintChat(); return;
   }
   if (out.error) {
-    chatError = out.error === "not_configured" ? HT("assistant_ai_off") : out.error === "limit" ? HT("assistant_limit_hit") : isHi() ? HT("assistant_err_generic") : out.message || HT("assistant_err_generic");
+    chatError = out.error === "not_configured" ? HT("assistant_ai_off") : out.error === "limit" ? HT("assistant_limit_hit") : HT("assistant_err_generic");   // never the AI service's own text (audit C-16)
     chatUrgent = urgentLines(msg);   // the daily limit (or any failure) never hides the urgent line (audit P0-2)
     paintChat(); const inp = document.getElementById("chat-input"); if (inp) { inp.value = msg; inp.dispatchEvent(new Event("input")); }
     toast(chatError, 6000); return;
   }
+  if (!here()) return;
   chatMsgs.push({ role: "user", content: msg }, { role: "assistant", content: out.reply });
   if (currentTab === "assistant") paintChat();
 };
@@ -5981,7 +7088,9 @@ function gmPc(p, short) {
   return HT(short ? "growth_pc_short" : "growth_pc", { ord, n: parseInt(ord, 10) });
 }
 async function renderStats() {
+  const vt = viewToken();
   const pts = await loadGrowthPoints();
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   // --- physical growth: one card per measure (the cards pick the chart), one chart at a time ---
   const icon = { "Weight": "⚖️", "Length": "📏", "Head circumference": "⭕" };
   const types = Object.keys(GROWTH), series = t => pts.filter(p => p.type === t), unitOf = t => GROWTH[t].unit;
@@ -6049,6 +7158,7 @@ async function renderPassport() {
 let reportDays = 7;
 window.setReportDays = n => { reportDays = n; renderReport(); };
 async function renderReport() {
+  const vt = viewToken();
   const from = startOfDay(new Date()); from.setDate(from.getDate() - (reportDays - 1));
   const [{ data: acts, error }, { data: growthActs }, { data: tasks }, { data: visits }, illRes, vaxRepRes, medRes, tempRes, msRes, foodRes, wordRes, apptRes] = await Promise.all([
     supabaseClient.from("activities").select("*").eq("baby_id", baby.id).gte("occurred_at", from.toISOString()).lte("occurred_at", new Date(Date.now() + 300000).toISOString()).order("occurred_at", { ascending: true }).limit(5000),
@@ -6064,6 +7174,7 @@ async function renderReport() {
     supabaseClient.from("baby_words").select("word").eq("baby_id", baby.id),
     supabaseClient.from("appointments").select("starts_at,doctor_name,reason,notes,status").eq("baby_id", baby.id).eq("status", "scheduled").gte("starts_at", new Date(Date.now() - 6 * 3600000).toISOString()).order("starts_at").limit(1)
   ]);
+  if (viewStale(vt)) return;   // child context contract: a late answer for another child or screen is dropped
   const nextVisit = apptRes?.data?.[0] || null;
   const msAll = msRes?.data || [], msPeriod = msAll.filter(m => m.achieved_on >= localDate(from)), foodsAll = foodRes?.data || [], wordsN = (wordRes?.data || []).length;
   const foodWatch = foodsAll.filter(f => f.allergy || f.reaction), pottyActs = (acts || []).filter(a => a.kind === "potty");
@@ -6208,7 +7319,7 @@ window.openPrivacy = () => {
   const ai = session?.user?.user_metadata?.ai_consent === true;
   openSheet(`<div class="sheet-head"><h2>${HT("more_privacy")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
   <div class="info-list kb-priv-lead"><p><b>${HT("more_priv_only_family")}</b> ${HT("more_priv_only_family_body")}</p>
-  <p><button class="text-link" onclick="openPrivacyNotice()">${HT("more_priv_read_notice")}</button> · ${HT("more_priv_notice_what")}</p></div>
+  <p><button class="text-link inline-link" onclick="openPrivacyNotice()">${HT("more_priv_read_notice")}</button> · ${HT("more_priv_notice_what")}</p></div>
   <h3 class="priv-h">${HT("more_priv_your_data")}</h3>
   <button class="secondary wide" onclick="exportData()">⬇️ ${HT("more_priv_download")}</button>
   <p class="small muted">${HT("more_priv_correct")}</p>
@@ -6316,7 +7427,7 @@ window.deleteMyAccount = async () => {
   clearJoin();
   // Nothing of a deleted account stays on this phone (security audit P3): unsent entries, chosen child, reminders, helper
   // view, lock-screen registration (the server row went with the account).
-  const me = session.user.id; await forgetPushOnLogout(); forgetAccountOnPhone(me);
+  const me = session.user.id; selfSignOut = true; setTimeout(() => { selfSignOut = false; }, 3000); await forgetPushOnLogout(); forgetAccountOnPhone(me);
   try { localStorage.removeItem("kb.welcome." + me); localStorage.removeItem("kb.push." + me); } catch { }
   try { await supabaseClient.auth.signOut(); } catch { }
   resetWorkspace(); session = null; renderAuth(); toast(HT("more_t_deleted"));
@@ -6330,10 +7441,10 @@ window.exportData = () => {
     <div class="child-list"><button class="child-pick" onclick="closeSheet();runExport(null)"><span class="cp-ava">★</span><span><strong>${HT("more_export_everyone")}</strong><small>${HT("more_export_everyone_sub", { n: familyKids.length })}</small></span></button>
     ${familyKids.map(k => `<button class="child-pick" onclick="closeSheet();runExport('${k.id}')"><span class="cp-ava">${esc((k.name || "?").slice(0, 1).toUpperCase())}</span><span><strong>${esc(k.name)}</strong><small>${HT("more_export_one_sub", { name: esc(k.name) })}</small></span></button>`).join("")}</div>`, HT("more_export_title"));
 };
-async function readAll(table, filter) {
+async function readAll(table, filter, cols = "*") {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await filter(supabaseClient.from(table).select("*")).range(from, from + 999);
+    const { data, error } = await filter(supabaseClient.from(table).select(cols)).range(from, from + 999);
     if (error) return { error };
     rows.push(...(data || [])); if (!data || data.length < 1000) return { data: rows };
   }
@@ -6356,8 +7467,13 @@ window.runExport = async onlyKid => {
     const r = albumIds.length ? await readAll("album_items", q => q.in("album_id", albumIds)) : { data: [] };
     if (r.error) out.incomplete.push({ table: "album_items", reason: r.error.message }); else out.album_items = r.data; }
   const own = [["profile", "profiles", q => q.eq("user_id", me)], ["ai_messages", "ai_messages", q => q.eq("user_id", me).in("baby_id", ids)], ["notification_prefs", "notification_prefs", q => q.eq("user_id", me)],
-    ["notifications", "notifications", q => q.eq("user_id", me)], ["note_acknowledgements", "care_note_acks", q => q.eq("user_id", me)], ["feedback", "feedback", q => q.eq("user_id", me)]];
-  for (const [k, t, f] of own) { const r = await readAll(t, f); if (r.error) out.incomplete.push({ table: t, reason: r.error.message }); else out.yours[k] = r.data; }
+    ["notifications", "notifications", q => onlyKid ? q.eq("user_id", me).in("baby_id", ids) : q.eq("user_id", me)],   // one child: never a sibling's (audit A-16) ["note_acknowledgements", "care_note_acks", q => q.eq("user_id", me)], ["feedback", "feedback", q => q.eq("user_id", me)],
+    // audit C-11: also your phones registered for reminders (without the delivery keys), your AI use count, the invites
+    // you made (without their codes) and your own per-child access
+    ["reminder_devices", "push_subscriptions", q => q.eq("user_id", me), "id,user_agent,app_host,install_id,created_at,updated_at"], ["ai_usage", "ai_usage", q => q.eq("user_id", me)],
+    ["invites_created", "family_invites", q => q.eq("created_by", me), "family_id,role,all_children,child_ids,health_access,created_at,expires_at,used_at,revoked_at"],
+    ["child_access", "member_child_access", q => q.eq("user_id", me)]];
+  for (const [k, t, f, cols] of own) { const r = await readAll(t, f, cols); if (r.error) out.incomplete.push({ table: t, reason: r.error.message }); else out.yours[k] = r.data; }
   out.yours.account = { email: session.user.email, privacy_consent: session.user.user_metadata?.privacy_consent_version || null, ai_consent: session.user.user_metadata?.ai_consent === true };
   out.files_note = "Photos and documents are listed by path in the records; the files themselves aren't inside this file. Open them in the app to save them.";
   downloadJSON(out, `${onlyKid ? (kids[0]?.name || "child").replace(/[^a-z0-9]+/gi, "-").toLowerCase() : "kangaboo-family"}-records-${localDate(new Date())}.json`);
@@ -6378,7 +7494,7 @@ window.saveRules = async () => {
   if (feed !== ruleMinutes("feeding", at)) rows.push({ kind: "feeding", interval_minutes: feed });
   if (diaper !== ruleMinutes("diaper", at)) rows.push({ kind: "diaper", interval_minutes: diaper });
   if (!rows.length) { toast(HT("more_t_no_changes")); return; }
-  const { error } = await supabaseClient.from("reminder_rules").insert(rows.map(r => ({ ...r, family_id: familyId, baby_id: baby.id, effective_from: at.toISOString() })));
+  const { error } = await supabaseClient.from("reminder_rules").insert(rows.map(r => ({ ...r, family_id: familyId, baby_id: kidFor(bindChild()), effective_from: at.toISOString() })));
   if (error) { toast(/reminder_rules/.test(error.message) ? HT("more_schedule_needs_update") : error.message); return; }
   await loadRules(); refreshNotifications();
   hToast(at > new Date() ? "more_t_saved_from" : "more_t_schedule_saved", { date: at.toLocaleDateString(DL(), { day: "numeric", month: "short" }) }); renderMore();
@@ -6544,19 +7660,48 @@ function askLogoutChoice(n) {
   });
 }
 // The copy: exactly the entries that would otherwise be lost (unsent + "Needs attention"), readable and as sent.
-function saveUnsentCopy(unsent, attention) {
+function saveUnsentCopy(unsent, attention, care = [], acks = []) {
   const kid = id => familyKids.find(k => k.id === id)?.name || baby?.name || "";
   const line = (r, why) => ({ child: kid(r.baby_id || tasksById[r.task_id]?.baby_id), what: r.title || r.base?.title || r.kind || r.op || "",
     details: r.details || r.note || "", when: r.occurred_at || null, change: r.op || "new entry", why_not_saved: why });
   const out = { file: "Kangabooh entries that did not reach your family's records", exported_at: new Date().toISOString(), account: session?.user?.email || "",
     important: "These entries are NOT in your family's records. To keep them there, add them again in the app. This file holds your child's care details: keep it private and delete it when you no longer need it.",
-    entries: [...unsent.map(r => line(r, "waiting to sync")), ...attention.map(it => line(it.row, it.why === "held" ? "held as a duplicate" : it.why === "missing" ? "the entry it changes was not found" : "refused by the server: " + (it.error || "")))],
-    raw: { unsent, needs_attention: attention } };
+    entries: [...unsent.map(r => line(r, "waiting to sync")), ...attention.map(it => line(it.row, it.why === "held" ? "held as a duplicate" : it.why === "missing" ? "the entry it changes was not found"
+      : it.why === "conflict" ? "recorded; the family still has to say whether it was the same dose as another record or a separate dose"
+      : it.why === "dose_check" ? "dose NOT recorded: another dose was already recorded, or it was not due yet" : it.why === "dose_refused" ? "dose NOT recorded, refused by the server: " + (it.error || "") : "refused by the server: " + (it.error || ""))),
+      ...care.map(q => ({ child: kid(q.baby), what: "care profile change", details: JSON.stringify(Object.fromEntries(Object.entries(q.changes || {}).map(([k, e]) => [k, e?.v]))), when: Object.values(q.changes || {})[0]?.at || null, change: "care profile", why_not_saved: "waiting to sync" })),
+      ...acks.map(a => ({ child: "", what: "\"Got it\" on a parents' note", details: a.note_id, when: a.at || null, change: "acknowledgement", why_not_saved: "waiting to sync" }))],
+    raw: { unsent, needs_attention: attention, care_profile_changes: care, acknowledgements: acks } };
   try { downloadJSON(out, `kangabooh-unsent-entries-${localDate(new Date())}.json`); return true; } catch { toast(HT("more_lo_save_failed"), 8000); return false; }
 }
 // Everything on this phone that belongs to one account or its family. Device settings stay (theme, night mode, language,
 // sounds, temperature unit, open sections, navigation, the animation tier, backend config); so do other accounts' unsent
 // entries (never deleted for someone who isn't here) and kb.welcome.<id> (only "the welcome was seen").
+let selfSignOut = false;   // a sign-out this phone started itself (Log out, Delete account, a password reset)
+// PSD-10: what this account still holds on this phone (read by the account's id: the session may already be gone)
+function waitingFor(uid) {
+  const rd = k => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
+  const unsent = rd(`bc.outbox.${uid}`), attention = rd(`bc.attention.${uid}`), care = rd(`bc.cp.q.${uid}`), acks = rd(`bc.ackq.${uid}`);
+  return { unsent, attention, care, acks, total: unsent.length + attention.length + care.length + acks.length };
+}
+// CCA-04: only an explicit Remove, confirmed a second time (as Log out asks), removes what was still waiting. Closing the
+// question (tap outside, Escape) or going back keeps it on this phone; the question comes back the next time the app
+// opens signed out, and the same parent signing in again sends it.
+const KEPT_UNSENT = "bc.signedOutKept";
+async function forgetAfterSignOut(uid, why) {
+  if (!uid) return;
+  const w = waitingFor(uid);
+  if (w.total) {
+    const pick = await askConfirm(`${HT(why === "reset" ? "auth_so_reset_head" : "auth_so_remote_head")}\n\n${HT(w.total === 1 ? "auth_so_waiting_1" : "auth_so_waiting", { n: w.total })}`,
+      { ok: HT("more_lo_save"), cancel: HT("auth_so_remove"), danger: false, dismissed: null });
+    const keep = () => { forgetPhoneCopies(); try { localStorage.setItem(KEPT_UNSENT, uid); } catch { } };
+    if (pick === true) { if (!saveUnsentCopy(w.unsent, w.attention, w.care, w.acks)) return keep(); }
+    else if (pick !== false || !await askConfirm(HT(w.total === 1 ? "more_lo_sure_1" : "more_lo_sure", { n: w.total }), { ok: HT("common_delete"), cancel: HT("common_go_back"), danger: true, safe: true })) return keep();
+  }
+  try { if (localStorage.getItem(KEPT_UNSENT) === uid) localStorage.removeItem(KEPT_UNSENT); } catch { }
+  forgetAccountOnPhone(uid); pendingIds.clear();
+  if (why === "remote" && w.total) toast(HT("auth_so_done"), 7000);
+}
 function forgetAccountOnPhone(uid) {
   forgetPhoneCopies();
   const family = ["bc.toasted", "bc.tasks.ensured", "bc.join", "bc.install", "bc.replaces", "bc.pushMoved"];
@@ -6578,19 +7723,36 @@ async function forgetPushOnLogout() {
 }
 window.logout = async () => {
   closeSheet();
-  if (outboxRead().length && !isOffline()) await flushOutbox();
-  const unsent = outboxRead(), attention = attnRead(), waiting = unsent.length + attention.length;
+  if (!isOffline()) { if (outboxRead().length) await flushOutbox(); if (cpQueue().length) await flushCareQueue(); if (ackQueue().length) await flushAckQueue(); }
+  // everything this phone still holds for the account (audit C-06): entries, "Needs attention", care-profile changes, "Got it"s
+  const w = localWaiting(), { unsent, attention, care, acks } = w, waiting = w.total;
   if (waiting) {
     const pick = await askLogoutChoice(waiting);
-    if (pick === "save") { if (!saveUnsentCopy(unsent, attention)) return; }
+    if (pick === "save") { if (!saveUnsentCopy(unsent, attention, care, acks)) return; }
     else if (pick === "remove") { if (!await askConfirm(HT(waiting === 1 ? "more_lo_sure_1" : "more_lo_sure", { n: waiting }), { ok: HT("more_lo_sure_ok"), cancel: HT("common_go_back"), danger: true, safe: true })) return; }
-    else { if (!isOffline()) flushOutbox(); if (attention.length) openAttention(); return; }
+    else { if (!isOffline()) { flushOutbox(); flushCareQueue(); flushAckQueue(); } if (attention.length) openAttention(); return; }
   }
   const uid = session?.user?.id;
+  selfSignOut = true; setTimeout(() => { selfSignOut = false; }, 3000);
   await forgetPushOnLogout();
   // Offline, the server can't be told: the session is still removed from this phone (scope "local").
   try { const r = await supabaseClient.auth.signOut(); if (r?.error) await supabaseClient.auth.signOut({ scope: "local" }); } catch { try { await supabaseClient.auth.signOut({ scope: "local" }); } catch { } }
   forgetAccountOnPhone(uid); pendingIds.clear(); resetWorkspace(); renderAuth();
   if (waiting) toast(HT("more_lo_done"));
 };
+// Audit A-13: a save tapped twice (a slow network, an impatient second tap) runs once. While a save is on its way, the
+// same action ignores further taps and its button shows it is busy; new notes and visits also carry an id made here.
+const ONCE_ACTIONS = ["addCareNote", "helperHandover", "addChild", "createFamily", "joinFamily", "createBaby", "saveEntry", "addHeldFinished", "saveTask", "saveVaccineGiven", "saveVaccineEdit", "addVaccine",
+  "saveVaccineDraft", "saveMedProfile", "saveCourse", "saveAppt", "saveIllness", "saveVisit", "saveVisitEdit", "uploadAndRead", "saveMilestone", "addWord", "saveWord", "saveFood", "createAlbum", "addAlbumPhotos",
+  "saveAlbumItems", "saveVoiceDrafts", "saveRules", "saveMember", "saveBabyProfile", "saveNotifPrefs"];
+const onceBusy = new Set();
+ONCE_ACTIONS.forEach(name => { const f = window[name]; if (typeof f !== "function") return;
+  window[name] = async (...args) => {
+    if (onceBusy.has(name)) return;
+    onceBusy.add(name);
+    const btn = window.event?.target?.closest?.("button"), was = btn?.disabled;
+    if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+    try { return await f(...args); }
+    finally { onceBusy.delete(name); if (btn) { btn.disabled = !!was; btn.removeAttribute("aria-busy"); } }
+  }; });
 init();

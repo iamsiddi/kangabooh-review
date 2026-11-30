@@ -49,16 +49,14 @@ body[data-mode="dark"] .next-list .list-row.due-later { background: rgba(233, 17
 
 /* The Living Embrace (Mother & Boo, owner-approved art, 30 Nov 2026), embedded in the card's own living environment:
    no frame, no rounded photo, no shadow. The mother's fur fills the card's right side up to its top and right edges
-   (the card's own corner clips it) and dissolves into the card's aqua-mint light on the left and towards the tiles
-   below, so Boo sits in the same air as the words. Same footprint as Boo's figure (128 px; 98 px on small phones),
-   no intrinsic height: the card is exactly as tall as before. Colours come from the engine's Day / Dark / Night tint. */
+   (the card's own corner clips it). Edge: owner decision D-033 (1 Dec 2026), B "belly curve": one crisp curve down the
+   mother's belly on the left that sweeps round into a soft bottom (clip path #kb-emb-clip in index.html), so the art
+   never meets the status tiles in a straight line. No mask, feathering, blur or frame. Same footprint as Boo's figure
+   (128 px; 98 px on small phones), no intrinsic height: the card is exactly as tall as before. Colours come from the
+   engine's Day / Dark / Night tint (the only dimming: no CSS filter on top). */
 .now-card .now-boo.now-embrace { position: relative; display: block; flex: none; align-self: stretch; width: 128px; min-height: 146px;
   margin: -18px 0 0 0; border-radius: 0; overflow: hidden; container-type: size; background: none; box-shadow: none; filter: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.55) 14%, #000 34%), linear-gradient(to top, transparent 0, rgba(0,0,0,.6) 10%, #000 24%);
-  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.55) 14%, #000 34%), linear-gradient(to top, transparent 0, rgba(0,0,0,.6) 10%, #000 24%);
-  mask-composite: intersect; }
-.now-card .now-embrace::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, var(--kb-teal, #2A8C88) 10%, transparent), transparent 70%); mix-blend-mode: soft-light; }
+  -webkit-mask-image: none; mask-image: none; -webkit-clip-path: url(#kb-emb-clip); clip-path: url(#kb-emb-clip); }
 .now-card .now-embrace .rn-embrace-host { --emb-z: 1.06; position: absolute; left: 54%; top: 0; height: auto;
   width: calc(100% * var(--emb-z)); width: max(calc(100% * var(--emb-z)), calc(100cqh * .72)); transform: translateX(-50%); }
 .now-card .now-embrace canvas.living-pouch { display: block; }
@@ -66,9 +64,7 @@ body[data-mode="dark"] .next-list .list-row.due-later { background: rgba(233, 17
   .now-card .now-boo.now-embrace { width: 98px; margin-right: 0; }
   .now-card .now-embrace .rn-embrace-host { --emb-z: 1.14; }
 }
-body[data-mode="dark"] .now-card .now-boo.now-embrace { background: none; box-shadow: none; filter: none; }
-body[data-mode="dark"] .now-card .now-embrace::after { background: radial-gradient(90% 70% at 0% 100%, rgba(11, 31, 37, .35), transparent 70%); mix-blend-mode: normal; }
-body.night-care .now-card .now-boo.now-embrace { filter: none; }
+body[data-mode="dark"] .now-card .now-boo.now-embrace, body.night-care .now-card .now-boo.now-embrace { background: none; box-shadow: none; filter: none; }
 
 /* Long words in the status tiles (Hindi "3 घंटे 15 मिनट", "दूध पी रही है"): they wrap inside the tile, never cut off */
 html[lang="hi"] .now-card .since { min-width: 0; overflow: visible; }
@@ -94,17 +90,6 @@ html[lang="hi"] .now-card .since-top { line-height: 1.25 !important; }
 body[data-mode="dark"] .view-only-note { color: var(--muted); background: rgba(114, 196, 185, .08); }
 /* Viewers see records only: the dock keeps its shape but the Add pouch is hidden */
 body.is-viewer .tabbar .tab-pouch { visibility: hidden; pointer-events: none; }
-
-/* Living Embrace edge alternatives for the owner's visual choice (review: ?edge=belly | ?edge=wide; default = soft dissolve).
-   Both are crisp: no mask, no feathering, no blur, no frame. The left edge is one clean curve, like the mother's belly
-   entering the card from the right; the card's own corner clips the top right. Same card height. */
-body[data-embrace-edge="belly"] .now-card .now-boo.now-embrace,
-body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { -webkit-mask-image: none; mask-image: none; clip-path: ellipse(100% 118% at 100% 44%); }
-body[data-embrace-edge="belly"] .now-card .now-embrace::after,
-body[data-embrace-edge="wide"] .now-card .now-embrace::after { background: none; box-shadow: inset 10px 0 14px -14px rgba(11, 53, 54, .35); }
-body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 150px; clip-path: ellipse(88% 128% at 100% 42%); }
-body[data-embrace-edge="wide"] .now-card .now-embrace .rn-embrace-host { --emb-z: .98; left: 58%; }
-@media (max-width: 359px) { body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 112px; } }
 
 /* Family overview (WS3, mandate V3 §5): one calm card per child, all visible at once. A two-column grid (two rows for
    3–4 children) was chosen over sideways scrolling: nothing hides off-screen, and a child never needs a swipe to be seen.
@@ -184,3 +169,12 @@ body.night-care .handover.dg-many > .handover-actions { grid-column: 2; margin: 
 body.night-care .handover.dg-many .handover-boo { display: none; }
 body.night-care .handover.dg-many .handover-head { padding-right: 0; }
 body.night-care .handover details.dg-fold + details.dg-fold { margin-top: 0; padding-top: 0; }
+
+/* One design language (audit v3): the family overview cards are tinted, borderless lanes like Quick log; the child on
+   screen is lifted in white with a teal ring; a quiet "needs a look" card is butter, never red. */
+.family-strip .fk-card { border: 0; border-radius: 20px; background: color-mix(in srgb, var(--kb-mint, #DDF3EC) 60%, var(--card, #fff)); box-shadow: none; }
+.family-strip .fk-card.on { background: var(--card); box-shadow: 0 0 0 2px var(--kb-teal), var(--kb-e1); }
+.family-strip .fk-card.look:not(.on) { background: color-mix(in srgb, var(--kb-butter, #FBEFC9) 75%, var(--card, #fff)); border: 0; }
+body[data-mode="dark"] .family-strip .fk-card { background: var(--mint); border: 0; }
+body[data-mode="dark"] .family-strip .fk-card.on { background: var(--card); box-shadow: 0 0 0 2px var(--accent); }
+body[data-mode="dark"] .family-strip .fk-card.look:not(.on) { background: var(--butter); }

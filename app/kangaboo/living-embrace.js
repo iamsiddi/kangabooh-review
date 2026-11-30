@@ -83,7 +83,7 @@
       if (!alive || !av.ok) { el.dataset.embrace = "off"; return; }
       if (!av.motion) { tier = "still"; el.dataset.motion = "review"; }   // static picture approved; motion awaits the owner
       el.dataset.embrace = "on"; el.dataset.tier = tier;
-      pouch = window.LivingPouch.mount(el, { base: av.set.base, manifest: av.set.manifest, query: av.set.query || "", fit: "width", mode: tier === "still" ? "B" : tier, still: tier === "still", state: cur.state, theme: cur.theme });
+      pouch = window.LivingPouch.mount(el, { base: av.set.base, manifest: av.set.manifest, query: av.set.query || "", meta: av.manifest, fit: "width", mode: tier === "still" ? "B" : tier, still: tier === "still", state: cur.state, theme: cur.theme });
       pouch.ready.then(() => { if (!alive) return; if (el.dataset.lpError) { el.dataset.embrace = "off"; return; } if (tier !== "still") watch(); });
     };
     // measure for 4 s after the art is drawn; step down a tier if this phone can't keep it smooth

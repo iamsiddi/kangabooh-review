@@ -1,4 +1,4 @@
-/* Baby Companion · built-in baby-care guide.
+/* Kangabooh · built-in baby-care guide.
    Free, private and offline answers to common questions, used by Ask AI when the AI is off
    or unavailable. Plain, general guidance drawn from WHO, Indian Academy of Pediatrics and
    American Academy of Pediatrics advice. It never gives medicine doses. */
@@ -91,7 +91,7 @@
     { id: "screen-time", q: "How much screen time is okay?", keys: ["screen", "tv", "phone", "mobile", "cartoon", "video", "youtube", "tablet"], w: ["screen", "tv", "mobile", "cartoon"],
       a: "- **Under 2 years:** avoid screens, except video calls with family.\n- **2–5 years:** no more than **1 hour a day**, ideally watched together.\nTalking, reading, playing and outdoor time help brains grow far more. Keep screens out of meals and the hour before bed." },
     { id: "potty-training", q: "When do I start potty training?", keys: ["potty", "toilet", "potty training", "toilet training", "diaper free"], w: ["potty", "toilet"], ages: [12, 72],
-      a: "Most children are ready **between 18 months and 3 years**. Look for readiness: staying dry for 2 hours, telling you they need to go, interest in the toilet, and being able to pull pants down.\n- Use a potty after meals and before bath; keep it relaxed with lots of praise.\n- Accidents are normal. Never punish them.\nYou can track tries and successes with the Potty log." },
+      a: "Most children are ready **between 18 months and 3 years**. Look for readiness: staying dry for 2 hours, telling you they need to go, interest in the toilet, and being able to pull pants down.\n- Use a potty after meals and before bath; keep it relaxed with lots of praise.\n- Times when it lands outside the potty are normal. Never punish them.\nYou can track tries and successes with the Potty log." },
     { id: "tantrums", q: "How do I handle tantrums?", keys: ["tantrum", "tantrums", "angry", "anger", "zid", "ziddi", "behaviour", "behavior", "hitting", "biting"], w: ["tantrum", "tantrums", "zid", "ziddi"],
       a: "Tantrums are a normal part of being 1–4 years old: big feelings and few words.\n- Stay calm and close; keep them safe. Name the feeling: \"You're upset because…\"\n- Don't give in to the demand, but offer simple choices before trouble starts.\n- Praise calm behaviour, and keep routines for sleep and meals; tired and hungry make tantrums worse." },
     { id: "crying", q: "My baby won't stop crying", keys: ["crying", "cry", "rona", "won't stop", "wont stop", "inconsolable", "soothe", "calm"], w: ["crying", "rona", "soothe"],
@@ -108,13 +108,14 @@
   // public/i18n/assistant.js (assistant_urgent_<id>), so the app can show it in Hindi; the English text is the source.
   // Devanagari has no \b word boundary in JavaScript regexes, so the Hindi patterns match word stems.
   const RED_FLAGS = [
-    ["breathing", /\b(not|isn'?t|stopped|no) breath|turn(ed|ing)? blue|blue lips|grey lips|gasping|\b(saa?ns|saa?nse|swaas) (nahi|nhi|nahin|ruk|band)|(saa?ns|saa?nse) lene me(in)? (dikkat|taklee?f|pareshani)|(honth|hoth|hont|honthh?) (neele|nile|neela|nila|kaale)|(neele|nile|neela|nila) (honth|hoth|hont)|neela pad|haanf|hanf/,
+    // audit v3 C-02: everyday English phrasings ("can't breathe", "trouble/difficulty breathing", "lips are blue", ribs pulling in)
+    ["breathing", /\b(not|isn'?t|stopped|no) breath|turn(ed|ing)? blue|blue lips|grey lips|gasping|\b(can'?t|cant|cannot|can not|unable to) breath|\b(struggling|struggles|struggle|trouble|difficulty|difficult|hard|problem|problems|labou?red) (to |with |in |for )?breath|breathing (very|really|so) (fast|hard|quick)|(ribs|chest|belly)( are| is)? (pulling|sucking|caving|drawing) in|\b(lips|face|skin|mouth)( are| is| look| looks| looking| turned| turning| went| going| gone)+ (blue|grey|gray|purple|dusky)|\b(saa?ns|saa?nse|swaas) (nahi|nhi|nahin|ruk|band)|(saa?ns|saa?nse) lene me(in)? (dikkat|taklee?f|pareshani)|(honth|hoth|hont|honthh?) (neele|nile|neela|nila|kaale)|(neele|nile|neela|nila) (honth|hoth|hont)|neela pad|haanf|hanf/,
       /(साँस|सांस|श्वास)\s*(नहीं|नही|रुक|बंद)|(साँस|सांस)\s*लेने\s*में\s*(दिक्कत|तकलीफ़|तकलीफ|परेशानी)|(होंठ|होठ|ओंठ)\S*\s*(नीले|नीला|काले|स्लेटी)|(नीले|नीला)\s*(होंठ|होठ|ओंठ)|नीला\s*पड़|नीले\s*पड़|हाँफ|हांफ/,
       "Call 112 / 108 now if your baby is struggling to breathe, has blue or grey lips, or is gasping."],
     ["seizure", /seizure|fit\b|fits\b|jerking|convuls|daura|dauraa|mirgi|jhatke|jhatka/, /दौरा|दौरे|मिर्गी|झटके|झटका/,
       "A seizure (fit) needs emergency help: call 112 / 108."],
-    ["floppy", /unconscious|won'?t wake|not waking|floppy|limp|behosh|bahut sust|sust pad|(uth|jaag|jag) (nahi|nhi|nahin) (raha|rahi|pa)|(nahi|nhi|nahin) (uth|jaag|jag) (raha|rahi)|dheela pad|dheeli pad/,
-      /बेहोश|(उठ|जाग)\s*(नहीं|नही)\s*(रहा|रही|पा)|(नहीं|नही)\s*(उठ|जाग)\s*(रहा|रही)|ढीला\s*पड़|ढीली\s*पड़|बहुत\s*सुस्त|सुस्त\s*पड़/,
+    ["floppy", /unconscious|won'?t wake|not waking|(hard|difficult|impossible|struggl\w*|trouble) (to )?(wake|waking|rouse|rousing)|floppy|limp|unresponsive|(jagana|jagane|uthana|uthane) (mushkil|muskil)|(mushkil|muskil) se (jaag|jag|uth)|\b(not|isn'?t|won'?t|doesn'?t|didn'?t|is not|does not) (responding|respond|reacting|react)\b|no response|behosh|bahut sust|sust pad|(uth|jaag|jag) (nahi|nhi|nahin) (raha|rahi|pa)|(nahi|nhi|nahin) (uth|jaag|jag) (raha|rahi)|dheela pad|dheeli pad/,
+      /बेहोश|(जगाना|जगाने|उठाना|उठाने)\S*\s*(बहुत\s*)?मुश्किल|मुश्किल\s*से\s*(जाग|उठ)|(उठ|जाग)\s*(नहीं|नही)\s*(रहा|रही|पा)|(नहीं|नही)\s*(उठ|जाग)\s*(रहा|रही)|ढीला\s*पड़|ढीली\s*पड़|बहुत\s*सुस्त|सुस्त\s*पड़/,
       "A baby who is floppy or very hard to wake needs emergency help: call 112 / 108."],
     ["rash", /(rash|spots).*(not fade|doesn'?t fade|glass)|(not fade|doesn'?t fade).*(rash|spots)|(daane|dane|chakatte).*(glass|gilas)/,
       /(दाने|चकत्ते|रैश).*(गिलास|फीके\s*नहीं|नहीं\s*मिट)/,
@@ -125,6 +126,27 @@
     ["vomit", /(green|bloody|blood).*(vomit|ulti)|(vomit|ulti).*(green|blood)|(hari|hara|khoon|khun).*ulti|ulti.*(hari|hara|khoon|khun)/,
       /(हरी|हरा|खून|ख़ून).*(उल्टी|उलटी)|(उल्टी|उलटी).*(हरी|हरा|खून|ख़ून)/,
       "Green or bloody vomit needs a doctor urgently."],
+    // audit v3 C-02, new meanings: these lines only say where to get help (no first-aid or medicine instructions; the
+    // wording, the Hindi and the patterns are in the clinical review package, section I1)
+    ["choking", /(\bis|was|keeps|kept|started|seems|baby|she|he|it'?s|getting|^) chok(ing|ed)\b|\bchok(ing|ed) on\b|gala (atak|atka|atki|phas|fas)|dum ghut/,
+      /गला\s*(अटक|फँस|फंस)|दम\s*घुट|गले\s*में\s*(कुछ\s*)?(अटक|फँस|फंस)/,
+      "If your baby is choking, call 112 / 108 now."],
+    ["swallowed", /\bswallow(ed|s)?( a| an| the| some| my| his| her)? (coin|battery|button battery|batteries|magnet|object|toy|pin|stone|bead|marble|something|poison|bleach|detergent|chemical|kerosene|cleaner)|\bswallow(ed|s)?( a| an| the| some| my| his| her)? (medicine|medicines|medication|tablets?|pills?|syrup|capsules?|dettol|phenyl|harpic|savlon|antiseptic|acid)|\b(ate|eaten|drank|drunk|chewed)( a| an| some| the| my| his| her)? (battery|batteries|coin|magnet|poison|bleach|detergent|chemical|kerosene|cleaner|medicine|medicines|tablets?|pills?|syrup|capsules?|dettol|phenyl|harpic|savlon|antiseptic|acid)|(goli|tablet|dawa|dawai|dettol|phenyl) (kha|pee|pi|nigal) (li|liya|lee|gaya|gayi|gya)|\bpoison(ed|ing)?\b|nigal (liya|li|gaya|gayi|gya)|(sikka|battery|chumbak) (nigal|kha liya|kha li)/,
+      /निगल|(सिक्का|सिक्के|बैटरी|चुंबक)\s*(खा|निगल)|गोली\S*\s*(खा|निगल)|(दवा|दवाई)\S*\s*(की\s*)?(गोली|शीशी)?\s*(खा|पी)\s*(ली|लिया|गया|गई)|(डेटॉल|फिनाइल|फ़िनाइल|हार्पिक)\s*(पी|खा)|ज़हर|जहर/,
+      "If your baby has swallowed a battery, coin, magnet or anything that could be harmful, get emergency help now: call 112 / 108."],
+    ["overdose", /double dose|overdos|too much (medicine|medication|paracetamol|calpol|crocin|syrup|drops|iron|ibuprofen|tablets?)|\b(gave|given|took|taken|had)( him| her| them| my baby| baby| the baby)? (two|2|an extra|extra|another|a second) doses?\b|\b(gave|given) (it |him |her |them )?twice\b|\b(gave|given|give)\b[^.?!]{0,40}\btwice\b|\btwice\b[^.?!]{0,20}\b(dose|doses|medicine)\b|\b\d+(\.\d+)? ?ml instead of\b|\binstead of \d+(\.\d+)? ?ml\b|\b(paracetamol|ibuprofen|calpol|crocin|meftal|combiflam|medicines?)\b[^.?!]{0,40}\b(together|at the same time|at once)\b|\bwrong dose\b|\bwrong (medicine|medication|syrup|drops)\b|(do|2) (baar|bar) (dawa|dawai|dava|khurak|dose)|galti se[^.?!]{0,20}(dawa|dawai|dava|dose)|(dawai|dawa|dava) (zyada|jyada|zyaada|jyaada|do baar|dobara)|(zyada|jyada|zyaada|jyaada) (dawai|dawa|dava)|double (dawai|dawa|khurak)/,
+      /(दवा|दवाई|दवाइ)\S*\s*(ज़्यादा|ज्यादा|दो\s*बार|दोबारा)|दो\s*बार\s*(दवा|दवाई|खुराक|डोज़|डोज)|गलती\s*से[^।?!]{0,20}(दवा|दवाई|खुराक)|(ज़्यादा|ज्यादा)\s*(दवा|दवाई)|डबल\s*(डोज़|डोज|खुराक)|दोगुनी\s*खुराक|ओवरडोज/,
+      "If your baby was given too much medicine or a double dose, get medical help now: call 112 / 108 or a poisons information helpline."],
+    ["head_injury", /\b(hit|bumped|banged|bang|bump|hurt|injured|knocked)( his| her| their| the| its| baby'?s?)? head\b|\bhead (injury|injured|bump|hit)|\bfell (on|onto) (his |her |its |the |their )?head|\bfell (off|from) (the |a |his |her )?(bed|sofa|couch|table|chair|stairs|cot|crib|changing|bouncer|pram|high chair)|\bfell down (the )?stairs|(sir|sar) (pe|par|me|mein) chot|(bed|palang|sofa|upar|unchai|seedhi|sidhi) se gir|(sir|sar) ke bal gir/,
+      /(सिर|सर)\s*(पर|पे|में)\s*चोट|(सिर|सर)\s*के\s*बल\s*गिर|(बिस्तर|पलंग|सोफ़े|सोफे|ऊँचाई|ऊंचाई|सीढ़ी|सीढ़ियों)\s*से\s*गिर/,
+      "After a fall or a hit to the head, get your baby checked by a doctor now; call 112 / 108 if you're worried."],
+    // MED-09: burns and scalds route ONLY to the existing general emergency line (assistant_urgent_emergency): no first-aid text
+    ["emergency", /\bburn(t|ed|s|ing)?\b|\bscald(ed|s|ing)?\b|(jal|jala) (gaya|gayi|gya|gai|liya)|(garam|garm) (paani|pani|doodh|chai)[^.?!]{0,20}(gir|jal)/,
+      /जल\s*(गया|गई|गयी)|जला\s*(लिया|ली)|(गरम|गर्म)\s*(पानी|दूध|चाय)[^।?!]{0,20}(गिर|जल)|झुलस/,
+      "In an emergency call 112 / 108 or go to the nearest hospital."],
+    ["soft_spot", /sunken (soft spot|fontanel|fontanelle|fontanel)|(soft spot|fontanel|fontanelle)( is| looks| seems| has)? (sunken|sunk|sinking|dipped|caved|gone in)|talu (dhans|dhas|bait|baith|andar)/,
+      /(तालू|तालु)\s*(धँस|धंस|बैठ|अंदर)|धँसा\s*(हुआ\s*)?(तालू|तालु)/,
+      "A sunken soft spot needs a doctor urgently."],
   ];
   const FEVER_UNDER3 = "A fever (38°C / 100.4°F or more) in a baby under 3 months needs a doctor straight away, even if they seem well.";
   // The English text of every urgent line, by id (the app shows assistant_urgent_<id> in the chosen language).

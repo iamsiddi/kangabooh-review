@@ -699,6 +699,18 @@ body[data-mode="dark"] .qa-card .qa-icon { background: rgba(255,236,210,.06); bo
 .rb-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .k-sleep::before { background: #6F8FD8; border-radius: 3px !important; } .k-feed::before { background: #E0A179; } .k-diaper::before { background: #4FA89B; width: 4px !important; border-radius: 2px !important; }
 body[data-mode="dark"] .rb-sleep { background: linear-gradient(180deg, #5B6FB0, #46599A); } body[data-mode="dark"] .rb-now { background: var(--accent); }
+/* Today so far grows with the child (audit v3 B-07 / D-04): meal and potty marks on the ribbon, a key that wraps at 320 px */
+.rb-meal { top: 9px !important; bottom: auto !important; width: 10px; height: 10px; margin-left: -5px; border-radius: 3px; background: #D9A93B; box-shadow: 0 0 0 2px var(--card); }
+.rb-potty { top: auto !important; bottom: 3px !important; width: 6px; height: 9px; margin-left: -3px; border-radius: 3px; background: #5E8FD0; }
+.k-meal::before { background: #D9A93B; border-radius: 3px !important; } .k-potty::before { background: #5E8FD0; width: 6px !important; border-radius: 3px !important; }
+.rb-key { flex-wrap: wrap; row-gap: 6px; }
+/* 320 px (B-28): the chapter dots shrink on one row; a counter's value never breaks ("0.8 घंटे") */
+.ls-card.ls-v2 .ls-path { gap: 4px; } .ls-card.ls-v2 .ls-path i { width: 14px; } .ls-card.ls-v2 .ls-path i.here { width: 22px; }
+@media (min-width: 300px) { .today-grid.overview .ov-cell strong { white-space: nowrap; } }
+@media (max-width: 360px) { .today-grid.overview .ov-cell strong { font-size: 17px; }
+  /* Routine detail lines get two lines instead of a 104 px ellipsis (Hindi words are longer) */
+  .t-row .t-body small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+.today-grid.overview[data-cells="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .today-grid.overview[data-cells="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* Next up: a little schedule */
 .next-list .list-row { padding: 12px 14px; }
@@ -1283,3 +1295,152 @@ body.kb-keyboard .save-bar { bottom: var(--kb-kbd, 0px); padding-bottom: 10px; }
 @keyframes kbPulseC { 0% { transform: scale(1); opacity: 1; } 70%, 100% { transform: scale(3.25); opacity: 0; } }
 body[data-mode="dark"] .now-dot::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .now-dot::after { display: none; } }
+
+/* =====================================================================================
+   AUDIT V3 · D FIXES (1 Dec 2026): long names, 200 % text, checkboxes, focus, offline pill.
+   ===================================================================================== */
+/* D-01 / D-16: a long child's name never pushes the header buttons off or makes Today scroll sideways. The text column
+   shrinks; the name keeps one line with an ellipsis (smaller type for long names); the switch chevron sits beside the
+   name, outside it, so it is never cut off. */
+.home-head .baby-id { flex: 1 1 0; }
+.home-head .baby-id > .id-text { flex: 1 1 auto; min-width: 0; }
+.home-head .name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.home-head .name-row h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.home-head .name-row h1.is-long { font-size: 22px; }
+.home-head .name-row .switch-chev { flex: none; font-size: 15px; opacity: .6; }
+.home-head .greet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-head .age-line { white-space: normal; overflow-wrap: break-word; }
+.home-head .head-actions { flex: none; }
+/* small phones: the name keeps its full width for ordinary names ("Aarav ⇅" in Hindi at 320 px is never cut) */
+@media (max-width: 380px) { .home-head .name-row h1.is-long { font-size: 20px; } }
+@media (max-width: 360px) { .home-head .name-row h1 { font-size: 24px; } .home-head .name-row h1.is-long { font-size: 20px; } }
+@media (max-width: 360px) { .home-head .baby-avatar { width: 44px; height: 44px; } .home-head .baby-id { gap: 8px; } .home-head { gap: 6px; } }
+/* 200 % text: the header buttons move to their own row, the name may take two lines (whole words, hyphenated) */
+@media (max-width: 300px) {
+  .home-head .name-row h1 { white-space: normal; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .home-head .baby-id { flex: 1 1 100%; }
+  .home-head .greet, .home-head .age-line { white-space: normal; }
+  .next-list .list-row .t-icon { display: none; }
+}
+
+/* D-17: names in the family strip and the Helper chooser break between words (hyphenated), never mid-word; at most
+   two lines. The "Next" line keeps to one line. */
+.fk-top strong, .hm-kid .hm-kid-name, .child-pick strong { overflow-wrap: break-word; hyphens: auto; word-break: normal; min-width: 0;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fk-top { flex-wrap: wrap-reverse; }
+.fk-top strong { flex: 1 1 auto; }
+.fk-card span.fk-next { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* D-02 / D-03: 200 % text (about 195 CSS px). Every card reflows into one column; nothing scrolls sideways. */
+@media (max-width: 300px) {
+  .now-card { flex-direction: column; flex-wrap: nowrap; padding-left: 16px; }
+  .now-card .now-text { flex: none; width: 100%; min-width: 0; }
+  .now-card .since-grid { margin-left: -16px; width: calc(100% + 32px); }
+  .now-main { font-size: 26px; }
+  .qa-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .qa-card { flex-wrap: wrap !important; }
+  .qa-card .qa-main { flex: 1 1 100%; }
+  .qa-card .qa-mini { flex-wrap: wrap; width: 100% !important; }
+  .qa-card .qa-mini > button { flex: 1 1 auto; }
+  .gj-card { flex-direction: column; }
+  .gj-card .gj-obj { display: none; }
+  .gj-actions .gj-act { flex: 1 1 100%; }
+  .today-grid.overview { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; row-gap: 8px; }
+  .ov-cell + .ov-cell::before { display: none; }
+  .extras { grid-template-columns: minmax(0, 1fr); }
+  .ls-v2 .ls-objs { display: none; }
+  .kb-expect, .kb-expect > *, .exp-card, .exp-card * { min-width: 0; max-width: 100%; }
+  .exp-bag-add { flex-wrap: wrap; }
+  .exp-bag-add button { flex: 1 1 100%; }
+  /* Quick log sheet: big objects one per row, quick ones one per row */
+  .kb-pouch-sheet .kind-grid:not(.more-kinds) { grid-template-columns: minmax(0, 1fr) !important; }
+  .kb-pouch-sheet .kind-grid:not(.more-kinds) .kind-tile { grid-column: auto; min-width: 0; }
+  .kb-pouch-sheet .kind-grid:not(.more-kinds) .kind-tile:nth-child(-n+3) { min-height: 0; flex-direction: row; justify-content: flex-start; padding: 8px 12px; }
+  .kb-pouch-sheet .kind-grid:not(.more-kinds) .kind-tile:nth-child(-n+3) .kt-art { width: 48px; height: 48px; }
+  .kb-pouch-sheet .kind-grid:not(.more-kinds) .kind-tile:nth-child(-n+3) .kb-obj { width: 46px; height: 46px; }
+  .kb-pouch-sheet .kt-label { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+  /* sheet titles: the close button takes its own row, so a long word ("Kangabooh") never breaks in the middle */
+  .sheet-head { flex-wrap: wrap; align-items: flex-start; }
+  .sheet-head > :first-child { order: 2; flex: 1 1 100%; min-width: 0; }
+  .sheet-head > .sheet-close { order: 1; margin-left: auto; }
+}
+.sheet h2, .sheet-head h2 { overflow-wrap: break-word; hyphens: auto; }
+
+/* D-14: one checkbox for the whole app (hospital bag, sign-up consent, settings, picks): a rounded 24 px box in the
+   brand's ink with a teal tick, matching the log forms; an invisible ring makes every box a 44 px target. */
+:where(input[type=checkbox]) { position: relative; }
+input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-content: center; box-sizing: border-box;
+  width: 24px !important; height: 24px !important; min-width: 24px; min-height: 0 !important; margin: 0; padding: 0 !important; border-radius: 8px !important;
+  border: 2px solid var(--kb-ink-3) !important; background: var(--card) !important; box-shadow: none !important;
+  cursor: pointer; vertical-align: middle; transition: background-color .15s, border-color .15s; }
+input[type=checkbox]::before { content: ""; width: 13px; height: 13px; background: #fff; transform: scale(0); transition: transform .12s var(--kb-out);
+  clip-path: polygon(14% 44%, 0 62%, 42% 100%, 100% 22%, 84% 6%, 40% 66%); }
+input[type=checkbox]::after { content: ""; position: absolute; inset: -12px; }
+input[type=checkbox]:checked { background: var(--kb-teal) !important; border-color: var(--kb-teal) !important; }
+input[type=checkbox]:checked::before { transform: scale(1); }
+input[type=checkbox]:disabled { opacity: .5; cursor: default; }
+input[type=checkbox]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type=checkbox][hidden] { display: none; }
+body[data-mode="dark"] input[type=checkbox] { border-color: var(--muted) !important; background: var(--field) !important; }
+body[data-mode="dark"] input[type=checkbox]:checked { background: var(--accent) !important; border-color: var(--accent) !important; }
+body[data-mode="dark"] input[type=checkbox]::before { background: #071315; }
+@media (prefers-reduced-motion: reduce) { input[type=checkbox], input[type=checkbox]::before { transition: none; } }
+.check-row, .consent-row, .toggle-row { cursor: pointer; }
+
+/* D-15: the privacy-notice link inside the consent sentence is an inline link (normal line height); its 44 px target
+   comes from an invisible ring, not from padding that pushed the second line down. */
+.consent-row { align-items: flex-start; line-height: 1.45; }
+.consent-row .inline-link, .text-link.inline-link { display: inline; min-height: 0 !important; padding: 0 !important; margin: 0; border: 0; background: none; font: inherit; font-weight: 800;
+  line-height: inherit; vertical-align: baseline; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; position: relative; }
+.consent-row .inline-link::after, .text-link.inline-link::after { content: ""; position: absolute; inset: -12px -4px; }
+
+/* D-24: a packed hospital-bag item stays readable (≥ 4.5:1): the strike-through says "packed", not a faded colour */
+.exp-bag-list li.done .check-row span { opacity: 1; color: var(--soft-ink); text-decoration-thickness: 1.5px; }
+
+/* D-23: the offline pill never covers content. The page makes room for its real height (app.js measures it). */
+body.net-bar-on .shell { padding-top: calc(var(--net-bar-h, 34px) + 16px + env(safe-area-inset-top)); }
+
+/* D-27: the pouch's focus ring is round, like the pouch */
+.tab-pouch:focus-visible .pouch-body { outline: none; }
+.tab-pouch:focus-visible::after { content: ""; position: absolute; left: 50%; top: 14px; width: 70px; height: 70px; transform: translateX(-50%); border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--kb-teal); pointer-events: none; }
+body[data-mode="dark"] .tab-pouch:focus-visible::after { box-shadow: 0 0 0 3px #E9A877; }
+
+/* D-13: a missing owner detail (the privacy contact) is shown plainly as "to be added", not as an alarm: neutral, still clearly marked */
+.placeholder { color: var(--soft-ink); font-weight: 800; background: var(--chip); border: 1px dashed var(--muted); border-radius: 6px; padding: 0 5px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* ===== Functionality audit A (30 Nov): Night Care one-tap rows, Helper diaper marks, a third choice in a confirm ===== */
+.nc-quick { display: flex; gap: 8px; margin: -4px 0 0; }
+.nc-quick .qa-mini { flex: 1 1 auto; display: flex !important; gap: 8px; padding: 0 !important; margin: 0 !important; }
+.nc-quick .qa-mini > button { flex: 1 1 0; min-width: 0; min-height: 50px !important; height: auto !important; padding: 4px 6px !important; border-radius: 16px !important; font-size: 15px; font-weight: 800; }
+body.night-care .nc-quick .qa-mini > button { background: rgba(255,236,210,.08) !important; color: var(--ink, #EDE3D6) !important; box-shadow: inset 0 0 0 1px rgba(233,168,119,.22) !important; }
+body.night-care .nc-quick .qa-mini > button.suggest { background: rgba(233,168,119,.28) !important; box-shadow: inset 0 0 0 2px rgba(233,168,119,.6) !important; }
+body.night-care .nc-quick .qa-mini small { color: inherit !important; opacity: .8; }
+.nc-acts:has(.nc-quick) .nc-act { min-height: 62px; padding-top: 7px; padding-bottom: 7px; }
+.hm-tile .hm-mark { font-size: 30px; line-height: 1; margin-top: -24px; }
+.confirm-actions.has-alt { grid-template-columns: 1fr; }
+.confirm-actions.has-alt [data-a="1"] { order: -1; }
+/* =====================================================================================
+   MEDICINE SAFETY PHASE 2 + NIGHT CARE FIXES (1 Dec 2026; presentation only, same palette)
+   ===================================================================================== */
+/* MED-07: a dose with no record yet is information, not an alarm (no peach alert, no clock) */
+.alert.alert-calm:not(.alert-fever) { background: var(--kb-surface, #FFFDF9); box-shadow: inset 0 0 0 1px rgba(60,72,88,.14), var(--kb-e1); }
+.alert.alert-calm:not(.alert-fever) > span:first-child { background: #EEF0F4; color: var(--kb-ink); }
+.alert.alert-calm:not(.alert-fever) strong, .alert.alert-calm:not(.alert-fever) > em { color: var(--kb-ink); }
+body[data-mode="dark"] .alert.alert-calm:not(.alert-fever) { background: rgba(255,255,255,.05); box-shadow: 0 0 0 1px rgba(243,230,211,.16); }
+body[data-mode="dark"] .alert.alert-calm:not(.alert-fever) > span:first-child { background: rgba(255,255,255,.08); color: #F3E6D3; }
+body[data-mode="dark"] .alert.alert-calm:not(.alert-fever) strong, body[data-mode="dark"] .alert.alert-calm:not(.alert-fever) > em { color: #F3E6D3; }
+.med-course-note { margin: 0 0 10px; }
+/* NU-01: the suggested side stays readable at night (light text on the tan mark: ≥ 4.5:1). Night Care runs with
+   data-mode="dark", whose rule (dark text on the accent) is more specific than the night one: this one wins. */
+body.night-care[data-mode] .nc-panel .nc-quick .qa-mini > button.timer-start.suggest,
+body.night-care[data-mode] .nc-panel .nc-quick .qa-mini > button.timer-start.suggest small { color: #F6EBDC !important; opacity: 1 !important; }
+body.night-care[data-mode] .nc-panel .nc-quick .qa-mini > button.timer-start.suggest { background: #4A3A2B !important; }
+/* NU-15: the night one-tap labels are readable, and toast buttons are full-size targets */
+body.night-care .nc-quick .qa-mini small, .nc-quick .quick-chip small { font-size: 13px !important; }
+.toast .toast-action { min-height: 44px !important; display: inline-flex; align-items: center; justify-content: center; }
+/* NU-08: a running feed keeps the side row's place (the side in use + the other side for the same feed) */
+.nc-run-row { min-height: 50px; display: flex; align-items: center; gap: 8px; }
+.nc-run-row .nc-run-side { display: inline-flex; align-items: center; gap: 6px; flex: 1; font: 800 15px/1.2 var(--kb-ui); padding-left: 6px; }
+.qa-mini .timer-switch small { display: block; font-size: 11px; opacity: .85; }
+/* NU-08 (twins): the family card keeps a line for its cues, so "waiting to sync" never moves the panel under the thumb */
+.fk-card .fk-cues { min-height: 21px; }

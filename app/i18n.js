@@ -59,7 +59,7 @@
       lang: "Language: English", lens_title: "आज की देखभाल", only_your: "आपकी देखभाल में: {names}", wet: "गीला", dirty: "पॉटी", both: "दोनों",
       what_kind: "किस तरह का?", what_feed: "दूध कैसे पिलाया?", what_diaper: "डायपर कैसा था?", bottle: "बोतल", breast: "माँ का दूध (सीधे)", ml: "ml", done: "हो गया", tap_again: "पक्का करने के लिए फिर दबाएँ",
       helper_view: "आसान देखभाल मोड", helper_view_help: "दूध, डायपर, नींद और तय की हुई दवा के लिए बड़े बटन। साथ में माता-पिता के संदेश। चाहें तो कभी भी पूरा ऐप खोल सकते हैं।",
-      full_app: "पूरा ऐप खोलें", lang_toggle: "English", lang_action: "अंग्रेज़ी में बदलें", poop: "पॉटी", wet_poop: "गीला और पॉटी", start_sleep_btn: "सो गया", start_sleep_btn_f: "सो गई",
+      full_app: "पूरा ऐप खोलें", lang_toggle: "English", lang_action: "अंग्रेज़ी में बदलें", poop: "गंदा", wet_poop: "गीला और गंदा", start_sleep_btn: "सो गया", start_sleep_btn_f: "सो गई",
       sleeping_now: "अभी सो रहा है (टाइमर चल रहा है)", sleeping_now_f: "अभी सो रही है (टाइमर चल रहा है)",
       no_doses: "अभी कोई खुराक शेड्यूल नहीं है।", note_from: "{name} · {time}", no_note: "अभी माता-पिता का कोई संदेश नहीं है।",
       handover_title: "माता-पिता को अपडेट दें", handover_place: "आज का दिन कैसा रहा? कोई बात बतानी है?", handover_sent: "माता-पिता को भेज दिया",
@@ -104,7 +104,9 @@
     // The page language follows what is actually on screen (WCAG 3.1.1): the app sets <html lang> per screen
     // (pageLang), since most screens are still English while Hindi is chosen. Translated parts carry lang="hi".
     pageLang(mostlyTranslated) { document.documentElement.lang = lang === "hi" && mostlyTranslated ? "hi" : "en"; },
-    set(l) { if (!D[l]) return; lang = l; try { localStorage.setItem("kb.lang", l); } catch { } },
+    // The screen strings come per language (tools/bundle.py): a language whose bundle isn't on the page yet is loaded
+    // on the spot, so no screen paints keys (setAppLang loads it ahead, without blocking).
+    set(l) { if (!D[l]) return; if (window.KB_I18N) KB_I18N.loadNow(l); lang = l; try { localStorage.setItem("kb.lang", l); } catch { } },
     // Screen modules (public/i18n/*.js) add their own keys: I18N.extend({ en: {...}, hi: {...} }). A key defined twice is a bug.
     extend(more) { for (const l of Object.keys(more)) { D[l] = D[l] || {}; for (const [k, v] of Object.entries(more[l])) { if (k in D[l] && D[l][k] !== v) console.warn("i18n: duplicate key " + l + "." + k); D[l][k] = v; } } } };
   document.documentElement.lang = "en";

@@ -35,6 +35,13 @@ I18N.extend({ en: {
   auth_privacy_summary: "We keep your baby's logs, health details and photos only for your family. We never sell them or show ads, and you can download or delete everything at any time.",
   auth_privacy_read: "Read the full privacy notice", auth_consent_gate_line: "I'm 18 or older, I'm the baby's parent or legal guardian, and I agree to the privacy notice.",
   auth_disagree_delete: "Don't agree: delete my account", auth_tick_box: "Please tick the box to agree, or log out.",
+  // NEW (1 Dec 2026, audit v4 NIGHT-UI / PSD-10)
+  auth_so_reset_head: "Password changed. You'll sign in again on this phone.",
+  auth_so_remote_head: "You were signed out on this phone.",
+  auth_so_waiting: "{n} items on this phone hadn't reached your family's records. They're removed from this phone now. Save a copy first?",
+  auth_so_waiting_1: "1 item on this phone hadn't reached your family's records. It's removed from this phone now. Save a copy first?",
+  auth_so_remove: "Remove",
+  auth_so_done: "This account's copies were removed from this phone.",
 }, hi: {
   auth_setup_sub: "प्यार की एक छोटी-सी पोटली: आपके परिवार की निजी बेबी-केयर जगह।", auth_setup_notice: "दोनों माता-पिता के फ़ोन में बच्चे का रिकॉर्ड सिंक रखने के लिए एक निजी Supabase प्रोजेक्ट जोड़ें। यह एक ही बार करना होता है।",
   auth_setup_url: "Supabase प्रोजेक्ट URL", auth_setup_key: "Supabase anon / publishable key", auth_setup_key_ph: "पब्लिक क्लाइंट key", auth_setup_connect: "बैकएंड जोड़ें",
@@ -69,4 +76,11 @@ I18N.extend({ en: {
   auth_privacy_summary: "आपके बच्चे की एंट्री, सेहत की जानकारी और फ़ोटो सिर्फ़ आपके परिवार के लिए रखी जाती हैं। हम इन्हें कभी बेचते नहीं, विज्ञापन नहीं दिखाते, और आप जब चाहें सब कुछ डाउनलोड या डिलीट कर सकते हैं।",
   auth_privacy_read: "पूरा प्राइवेसी नोटिस पढ़ें (अंग्रेज़ी में)", auth_consent_gate_line: "मेरी उम्र 18 साल या ज़्यादा है, मैं बच्चे का माता-पिता या क़ानूनी अभिभावक हूँ, और मैं प्राइवेसी नोटिस से सहमत हूँ।",
   auth_disagree_delete: "सहमत नहीं: मेरा अकाउंट डिलीट करें", auth_tick_box: "सहमति के लिए बॉक्स पर टिक करें, या लॉग आउट करें।",
+  // NEW (1 Dec 2026, audit v4 NIGHT-UI / PSD-10): Hindi first draft for the native review round
+  auth_so_reset_head: "पासवर्ड बदल गया। इस फ़ोन पर फिर से साइन इन करें।",
+  auth_so_remote_head: "इस फ़ोन पर आपका साइन आउट हो गया है।",
+  auth_so_waiting: "इस फ़ोन की {n} एंट्री परिवार के रिकॉर्ड तक नहीं पहुँचीं। अब ये इस फ़ोन से हटा दी जाएँगी। पहले कॉपी सेव करें?",
+  auth_so_waiting_1: "इस फ़ोन की 1 एंट्री परिवार के रिकॉर्ड तक नहीं पहुँची। अब यह इस फ़ोन से हटा दी जाएगी। पहले कॉपी सेव करें?",
+  auth_so_remove: "हटाएँ",
+  auth_so_done: "इस खाते की कॉपी इस फ़ोन से हटा दी गईं।",
 } });

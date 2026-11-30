@@ -107,8 +107,8 @@
   </nav>
 </header>
 <div class="sim" id="sim"><p><strong>Everything here is simulated.</strong> The real app runs against a fake database that lives in this browser tab, with invented families.
-  There is no sync between phones, no push notifications, no installable app (PWA) and no real sign-in or permission checks by a server: those are tested
-  separately on staging. Nothing here connects to production.</p></div>
+  There is no sync between phones, no push notifications, no installable app (PWA) and no real sign-in or permission checks by a server: today those server checks run only in local database tests.
+  No staging project exists yet; they will be tested on staging before release. Nothing here connects to production.</p></div>
 <div class="wrap" id="wrap">
   <aside>
     <section class="card ctl" id="controls" aria-label="Settings for the app preview">
@@ -193,9 +193,6 @@
   const appUrl = id => `app/index.html?s=${id}&lang=${st.lang}&mode=${st.mode}&fresh=1${st.emb ? "&embrace=" + st.emb : ""}`;
   const BOO = [
     { label: "Living Embrace in the app", sub: "Today of a newborn, with the motion preview on", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion`, phone: true },
-    { label: "Living Embrace edge · A soft dissolve", sub: "Current default: the art dissolves into the card (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=soft`, phone: true },
-    { label: "Living Embrace edge · B belly curve", sub: "Crisp curved edge, no fade or frame (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=belly`, phone: true },
-    { label: "Living Embrace edge · C more mother", sub: "Wider crisp curve, more of the mother (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=wide`, phone: true },
     { label: "Living Embrace at night", sub: "Night Care Today (11:20 pm), motion preview", href: () => `app/index.html?s=nightcare&lang=${st.lang}&fresh=1&embrace=motion`, phone: true },
     { label: "Meet Boo (website)", sub: "The public Boo page", href: () => "website/boo.html", phone: true },
     ...data.lab.map(l => ({ label: l.label + " (design lab)", sub: "Living Boo review page", href: () => l.href, phone: false }))

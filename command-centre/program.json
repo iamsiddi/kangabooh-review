@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30 (brand: Kangabooh)",
+ "updated": "2026-11-30 (Mandate V3: workstreams 0-6b merged; V3 audit fixes)",
  "branch": "kangaboo-redesign",
  "evidence_legend": {
   "code": "Code inspection",
@@ -12,7 +12,7 @@
   {
    "area": "Functional reliability",
    "baseline": "353 checks ran at night, 7 failed; ~127 silently skipped",
-   "current": "530 / 530 browser checks pass; tests/check.sh: ALL CHECKS PASSED",
+   "current": "1332 / 1332 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 42 + 71 + 13 (migrations, medicine, roles, safety, care profile, family overview), 93/93 website checks, review hub 1091 checks: all pass (merged build after the final re-audit fixes)",
    "target": "All pass at any hour, plus offline and DB suites",
    "evidence": "auto"
   },
@@ -525,7 +525,7 @@
    "why": "Safety issues should not wait for a visual redesign.",
    "logic_change": true,
    "preview": "../program/v2/blueprint.md",
-   "outcome": "Hotfix approved for staging and release preparation (29 Nov). Production approvals are tracked privately.",
+   "outcome": "Security item pending owner approval (details private)",
    "status": "decided"
   },
   {
@@ -864,6 +864,75 @@
    "logic_change": false,
    "status": "decided",
    "outcome": "Display brand updated everywhere (app, website, wordmark built from the approved letters, metadata, structured data with alternateName 'Kangaboo', legal drafts, docs). Internal identifiers unchanged by design. DNS and safe migration plan: docs/kangaboo/ops/DOMAINS-AND-MIGRATION.md (not executed; needs approval). Trademark clearance pending (separate). Unchanged: Boo, Boo's Little Things, The Living Embrace, Dreamland, Growing Journey, palette, artwork, tagline 'A little pocket of love.', positioning 'One family. Every child. Every little chapter.'"
+  },
+  {
+   "id": "D-033",
+   "title": "Living Embrace edge in the Right Now card",
+   "journey": "Today",
+   "screen": "Right Now card",
+   "problem": "How the approved Living Embrace art meets the card: soft dissolve (A), crisp belly curve (B) or wider crisp curve (C).",
+   "evidence": "Comparison sheets docs/kangaboo/living-embrace/review/motion-v3/edge-options-A-B-C.png; review hub options",
+   "options": {
+    "A": "Soft dissolve",
+    "B": "Belly curve (crisp, no frame, no feathering)",
+    "C": "More mother (wider crisp curve)"
+   },
+   "recommendation": "B",
+   "why": "Owner: 'B wala edge lock karo' (30 Nov 2026).",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "B locked as the app default; A and C removed. Motion approval is still pending (separate)."
+  },
+  {
+   "id": "D-034",
+   "title": "Living Embrace static composition (edge B) — visual approval",
+   "journey": "Today",
+   "screen": "Right Now card",
+   "problem": "Owner visual approval of the final static Edge B composition across Day, Dark and Night Care, recorded separately from motion.",
+   "evidence": "docs/kangaboo/living-embrace/review/motion-v3/edge-B-final.png (320/375/430 px × Day/Dark/Night Care)",
+   "options": {
+    "approve": "Accept static composition",
+    "revise": "Rework static art"
+   },
+   "recommendation": "approve",
+   "why": "Owner (30 Nov 2026): 'The final Edge B static Living Embrace composition is accepted across Day, Dark and Night Care… Do not reopen the static artwork direction.'",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Static composition visually approved and closed. Motion (blink, breathing, sway) is NOT approved and stays in review mode; it remains an owner item."
+  },
+  {
+   "id": "V-3",
+   "title": "Brand fonts: self-hosted",
+   "journey": "All",
+   "screen": "All screens and the website",
+   "problem": "Brand fonts loaded from Google: a third-party request on every open, and a system font offline.",
+   "evidence": "decisions-log.json V-3 (owner message 30 Nov 2026); public/_headers font-src 'self'",
+   "options": {
+    "approve": "Self-host the open-source fonts from legitimate sources with licence notices",
+    "keep": "Keep loading from Google"
+   },
+   "recommendation": "approve",
+   "why": "Owner (30 Nov 2026) approved self-hosting the open-source fonts with licence notices.",
+   "logic_change": false,
+   "status": "decided",
+   "outcome": "Fonts self-hosted with licence notices; the app makes no third-party font requests."
+  },
+  {
+   "id": "D-035",
+   "title": "When the 24-hour medicine history asks for confirmation",
+   "journey": "Medicines",
+   "screen": "Every dose path (server)",
+   "problem": "The owner asked for an informational 24 h history and to avoid warning fatigue. Asking on every dose of a regular course would train parents to tap through.",
+   "evidence": "supabase/migrations/20261204200000_medicine_safety_integrity.sql medicine_dose_check; docs/kangaboo/safety/MEDICINE-SAFETY-CONTRACT.md",
+   "options": {
+    "A": "Ask whenever any dose of this medicine is in the last 24 h",
+    "B": "List every dose in the last 24 h, but ask only when a dose is not explained by the parent-set plan interval (as-needed/SOS and unplanned medicines: any earlier dose asks)"
+   },
+   "recommendation": "B",
+   "why": "Approved by the owner (1 Dec 2026) with safeguards: show relevant history without confirmation fatigue for regular scheduled doses; require confirmation for unexpected, as-needed and SOS repeats; a matching schedule never overrides duplicate-dose detection, unresolved conflicts or uncertain synchronisation; never describe a schedule-matching dose as clinically safe; preserve factual records of actual administrations including conflicting ones; paediatrician and pharmacist review stays mandatory.",
+   "logic_change": true,
+   "status": "decided",
+   "outcome": "B with the owner's safeguards (server and app)."
   }
  ],
  "issues": [
@@ -927,17 +996,17 @@
    "id": "K-008",
    "title": "Boo's blink and sleep use drawn eyelids",
    "severity": "low",
-   "status": "blocked (asset)",
-   "evidence": "Boo Playground",
-   "fix": "Asset C-02"
+   "status": "closed",
+   "evidence": "FINAL-PACKAGE §B: eyelid patches E-01/E-02 registered to the approved master; five-step blink; closed eyes during recorded sleep",
+   "fix": "Eyelid patches from the asset sheet replace the drawn eyelids"
   },
   {
    "id": "K-009",
    "title": "Routine, Growth, Memories, Health, Family, Notifications, Profile, Ask AI only reskinned",
    "severity": "medium",
-   "status": "in progress",
-   "evidence": "Owner review",
-   "fix": "Module plan"
+   "status": "closed",
+   "evidence": "FINAL-PACKAGE §B: every remaining screen in the Kangabooh look; visual regression for 16 screens in Day, Dark and Hindi",
+   "fix": "Module plan delivered"
   },
   {
    "id": "K-010",
@@ -967,9 +1036,9 @@
    "id": "K-013",
    "title": "Brand fonts load from Google; offline shows a system font",
    "severity": "low",
-   "status": "discovered",
-   "evidence": "code",
-   "fix": "Self-host (proposal)"
+   "status": "closed",
+   "evidence": "FINAL-PACKAGE §B: brand fonts self-hosted; app makes no third-party requests (public/_headers font-src 'self')",
+   "fix": "Self-hosted fonts"
   },
   {
    "id": "K-014",
@@ -1127,9 +1196,9 @@
    "id": "K-033",
    "title": "Vaccine schedule missing DTP family; week-based doses 3–8 days late",
    "severity": "high",
-   "status": "awaiting owner approval",
-   "evidence": "app.js:2452, :2626",
-   "fix": "Decision D-013 (clinical)"
+   "status": "mitigated on branch (schedule data needs paediatrician)",
+   "evidence": "D-013/D-023: earlier automatic dates never remind (20261129130000); vaccine engine dark until an approved schedule (20261130170000)",
+   "fix": "Decision D-013; real schedule after clinical review"
   },
   {
    "id": "K-034",
@@ -1151,25 +1220,25 @@
    "id": "K-036",
    "title": "AI consent client-only; full profile sent; chats kept indefinitely",
    "severity": "medium",
-   "status": "awaiting owner approval",
-   "evidence": "codebase-discovery §6",
-   "fix": "Decision D-018"
+   "status": "fixed on branch (release pending)",
+   "evidence": "Security item pending owner approval (details private)",
+   "fix": "Decision D-018 implemented"
   },
   {
    "id": "K-037",
    "title": "No owner role; legacy invites never expire",
    "severity": "medium",
-   "status": "awaiting owner approval",
-   "evidence": "migrations 20261125200000:221-230",
-   "fix": "Decision D-019"
+   "status": "fixed on branch (release pending)",
+   "evidence": "D-019: roles owner/parent/caregiver/viewer and per-child access (20261130100000); single-use invites (20261129120000)",
+   "fix": "Decision D-019 implemented"
   },
   {
    "id": "K-038",
    "title": "'Overdue' shown when a feed was simply not logged",
    "severity": "medium",
-   "status": "discovered",
-   "evidence": "app.js:1157",
-   "fix": "Missing-vs-missed language (prototype, then approval)"
+   "status": "closed",
+   "evidence": "FINAL-PACKAGE §B: calmer 'due' states and Night Care; feed estimates follow the care profile (GJ V2)",
+   "fix": "Missing-vs-missed language shipped on the branch"
   },
   {
    "id": "K-039",
@@ -1183,9 +1252,9 @@
    "id": "K-040",
    "title": "App indexable, no CSP/HSTS, no Privacy/Terms pages, empty privacy contact",
    "severity": "medium",
-   "status": "discovered",
-   "evidence": "research/website-seo.md",
-   "fix": "noindex + headers (independent); legal pages need owner text"
+   "status": "fixed on branch (privacy contact needs owner)",
+   "evidence": "public/_headers: X-Robots-Tag noindex, CSP, HSTS; public/index.html robots noindex; website privacy and terms pages (noindex); privacy contact is a marked placeholder (OWNER-ACTIONS 7)",
+   "fix": "noindex + headers done; legal text and contact need the owner and lawyer"
   },
   {
    "id": "K-041",
@@ -1199,9 +1268,9 @@
    "id": "K-042",
    "title": "Moving the app's origin would orphan unsynced records, caches and push subscriptions",
    "severity": "high",
-   "status": "awaiting owner approval",
-   "evidence": "outbox in localStorage per origin",
-   "fix": "D-025 B: in-app transfer at beta"
+   "status": "built on branch; awaiting owner approval of the move (OWNER-ACTIONS 11d)",
+   "evidence": "ops/DOMAINS-AND-MIGRATION.md §3; push origin migration 20261202140000",
+   "fix": "D-025 B: phased move with nothing lost"
   },
   {
    "id": "K-043",
@@ -1218,6 +1287,54 @@
    "status": "fixed on hotfix branch (325b7a2)",
    "evidence": "main run: 478 passed, 2 failed",
    "fix": "browser tests pin locale en-US"
+  },
+  {
+   "id": "K-045",
+   "title": "Medicine migration #27 refused the live app's direct dose inserts that needed confirmation; the live outbox deletes refused rows, so an offline dose could be lost (MSA-01)",
+   "severity": "critical",
+   "status": "fixed on branch (release pending)",
+   "evidence": "final re-audit; original SQL repro re-run by a separate verifier: accepted, kept, marked for reconciliation",
+   "fix": "trigger keeps and marks the record; next dose asks everyone; release order migrations first, then the app"
+  },
+  {
+   "id": "K-046",
+   "title": "Night Care: a double tap on 'Woke up' stopped the sleep and started a new one; double taps on Start sleep / Stop feed misfired (NCA-01…03)",
+   "severity": "critical",
+   "status": "fixed on branch (release pending)",
+   "evidence": "final re-audit; re-verified at 150 and 300 ms, deliberate second tap after 1.2 s still works",
+   "fix": "tap guard across swapped care controls, medicine buttons included"
+  },
+  {
+   "id": "K-047",
+   "title": "Medicine: on-time scheduled dose asked after a late previous tap; Given after Skipped dropped; new app on the real production server; older-build queued rows (MSA-02…05)",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "final re-audit; re-verified (a dose tapped before its own planned time still asks, by design: owner/pharmacist to review)",
+   "fix": "plan-slot judgement, conflicts kept, production-server mode, uncertainty includes older rows"
+  },
+  {
+   "id": "K-048",
+   "title": "Child context: a removed entry could return from an in-flight upload; twin rules/prefs from a late answer (CCA-01, CCA-02)",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "final re-audit; original probes re-run by a separate verifier",
+   "fix": "deletes wait for their insert; per-child request binding"
+  },
+  {
+   "id": "K-049",
+   "title": "Chapter 0 server rule refused the live app's newborn entries (date of birth today/yesterday stayed unknown)",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "found by the separate verifier; DB checks fail before, pass after",
+   "fix": "older app's date of birth means born; care records never refused"
+  },
+  {
+   "id": "K-050",
+   "title": "Minor: split breastfeeds counted twice outside Today, sign-out dismissal deleted unsent items, chat bound to child on screen, wording ('due', 'Overdue'), feed 'Last', toast not spoken, focus, badge contrast, labels, night greeting, medicine conflict states, viewers' dose history (CCA-03…05, NCA-04…10, MSA-06…09)",
+   "severity": "medium",
+   "status": "fixed on branch (release pending)",
+   "evidence": "final re-audit",
+   "fix": "see FINAL-PACKAGE §D final re-audit"
   }
  ],
  "smart_audit": [
@@ -1280,26 +1397,32 @@
  ],
  "release": {
   "blockers": [
-   "Owner: production security and account approvals (details kept private)",
+   "Security item pending owner approval (details private)",
+   "Security item pending owner approval (details private)",
    "Owner: Supabase staging project, then staging runs of both releases (mandatory)",
    "Owner: privacy contact and legal entity name; founder details for About",
    "Paediatrician review: clinical register, held guide answers, emergency red-flag list (English and Hindi), whether free-form AI may ever turn on, Growing Journey guidance, vaccine schedule data",
    "Lawyer review: privacy policy, terms, AI transparency, analytics, retention",
-   "Hindi review (2,147-string sheet, SAFETY rows first), then comprehension testing with real caregivers",
+   "Hindi review (2,611-string sheet, SAFETY rows first), then comprehension testing with real caregivers",
    "Physical-device testing (low-end Android, iPhone, offline, notifications, install)",
    "Owner: Living Embrace motion approval (still picture is live)",
    "Owner: DNS and website hosting, then Search Console; release the redesign before the website's 'Open the app' buttons go live",
-   "Website 'Open the app' buttons lead to the old app until Kangaboo is released at that address",
    "Owner: DNS for the five domains and email records per ops/DOMAINS-AND-MIGRATION.md; trademark clearance for 'Kangabooh' (separate)",
-   "Owner: release approvals (hotfix to production; Kangaboo to staging, then production)"
+   "Owner: release approvals (hotfix to production; Kangabooh to staging, then production)",
+   "Website 'Open the app' buttons lead to the old app until Kangabooh is released at app.kangabooh.com (launch blocker for the website; OWNER-ACTIONS 12b)",
+   "Security item pending owner approval (details private)",
+   "Security item pending owner approval (details private)",
+   "Paediatrician review of the Growing Journey windows (GJ-1…35) before the chapter ages are treated as reviewed"
   ],
   "ready": [
-   "Full gate ALL CHECKS PASSED: 853 browser checks, 13/13 journeys, 48 website checks, offline and CSP checks, visual regression on 16 screens, AI 12, three database suites (~350)",
-   "Three independent audits and a re-audit; every engineering finding fixed with tests (re-audit's partial/failed items fixed afterwards)",
-   "Hindi complete in the app; consolidated review sheet of 2,147 strings",
-   "Living Embrace: approved master, eyelid patches registered to it, blink and recorded-sleep closed eyes, embedded in the card; motion in review",
-   "Unified review hub: 23 synthetic scenarios, phone preview, website and Boo in one page",
-   "Website audited: no unreviewed clinical claims, AI described as restricted, honest Hindi line, dark mode, share card",
+   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.1): 1332 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 42, care profile 71, family_glance 13)",
+   "Release package with all 28 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
+   "Staging package and verification script for both releases (local rehearsal only; not staging evidence)",
+   "Independent audits with every engineering finding fixed with tests; V3 audit fixes A–E merged; re-audit V4 (WS8) fixed; final independent re-audit (medicine, child context, Night Care) fixed and re-verified",
+   "Hindi complete in the app; consolidated review sheet of 2,611 strings (2,436 marked NEW)",
+   "Living Embrace: approved master, eyelid patches, blink and recorded-sleep closed eyes; edge B chosen (D-033) and static composition approved (D-034); motion still pending owner approval",
+   "Unified review hub with synthetic scenarios, Growing Journey playground, website and Boo in one page",
+   "Website: no unreviewed clinical claims, AI described as restricted, Growing Journey page matches the engine",
    "Owner-action package: docs/kangaboo/OWNER-ACTIONS.md"
   ]
  },
@@ -1367,11 +1490,11 @@
    "v2/research/website-seo.md"
   ],
   "headline": [
-   "Domains not registered",
-   "Vaccine schedule clinically incomplete (live)",
-   "Double-dose race fixed on branch, live in production",
-   "Redesign not released",
-   "Multi-child needs no schema rewrite"
+   "Domains purchased (five); DNS and email not set up yet",
+   "Vaccine schedule: automatic dates never remind on the hotfix and redesign; live production still has the earlier list until Release 1",
+   "Double-dose race fixed on both release branches; still live in production until Release 1",
+   "Redesign (Kangabooh) not released",
+   "Multi-child built (WS3) without a schema rewrite"
   ],
   "roadmap": [
    {
@@ -1399,7 +1522,7 @@
   "standing_mandate": {
    "date": "2026-11-29",
    "summary": "Owner approved Blueprint V2, the execution board and an autonomous end-to-end execution mandate across workstreams A-G. Standing approval for research, implementation, tests, local migrations, prototypes, docs and local commits. Owner involvement only for significant product/brand decisions, clinical or legal review, spending, uploads of proprietary art or sensitive data, credentials or registrar actions, production migrations/deploy/push/merge, irreversible or material privacy/security trade-offs, and genuine blockers.",
-   "resume_file": "docs/kangaboo/program/v2/STATE.md"
+   "resume_file": "docs/kangaboo/program/v3/CHECKPOINT.md (V3; v2/STATE.md is superseded)"
   }
  },
  "clinical_register": {
@@ -1528,5 +1651,32 @@
    }
   ]
  },
- "decisions_note": "All decisions D-001 to D-031 closed (see decisions and decisions-log.json). Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose."
+ "decisions_note": "Decisions D-001 to D-035 (see decisions and decisions-log.json; D-001 to D-035 closed; D-035 = 24 h medicine history confirmation rule, approved by the owner with safeguards; D-032 = brand Kangabooh, D-033 = Living Embrace edge B, D-034 = static composition approved; Living Embrace motion is still pending, as an owner item). V-3 (self-hosted brand fonts) is recorded in decisions. Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose.",
+ "v3": {
+  "checkpoint": "v3/CHECKPOINT.md",
+  "completion_register": "v3/COMPLETION-REGISTER.md",
+  "state": [
+   "Mandate V3 workstreams 0-7 and 6b done on kangaboo-redesign (local); WS8: V3 audit fixes A–E, re-audit V4 and the final re-audit fixes merged; WS9 consolidated delivery prepared",
+   "Growing Journey V2 implemented and tested: chapters 0-9 (9 is a preview), shared care profile per child, questions instead of age-based changes; every age window pending paediatrician review",
+   "Chapter 0 'Waiting for you' (expecting): due date, shared hospital-bag list, invites; nothing to log and no reminders before the arrival is confirmed",
+   "Multi-child family overview and family coordination merged (WS3, 40e6094)",
+   "Safety, privacy and ops (WS4) merged: safe log out, lock-screen privacy, push origin, invites end with the inviter's access, encrypted 30-day backups (live with Release 2)",
+   "Production untouched: main @ d8b09db; pushes: hotfix/medicine-dose-safety (staging CI) and the noindex synthetic review copy (GitHub Pages); no staging project yet"
+  ],
+  "tests": {
+   "browser": "1332/1332",
+   "journeys": "38/38",
+   "website": "93/93",
+   "gj_unit": "572/572",
+   "check_review": "1091/1091",
+   "db": {
+    "migrations": 163,
+    "medicine_dose": 175,
+    "roles_access": 137,
+    "safety_ops": 42,
+    "care_profile": 71,
+    "family_glance": 13
+   }
+  }
+ }
 }

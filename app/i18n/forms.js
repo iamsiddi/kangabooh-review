@@ -34,6 +34,9 @@ I18N.extend({ en: {
   forms_visit_notes_ph: "Advice, diagnosis, follow-up…", forms_rx: "Prescription", forms_rx_hint: "optional · PDF or photo", forms_rx_read: "Read the prescription",
   forms_rx_read_help: "Fill in the illness and medicines from it, for you to check", forms_visit_save: "Save visit", forms_visit_edit_label: "Edit visit",
   forms_visit_edit: "Edit doctor visit", forms_visit_delete_label: "Delete visit",
+  // NEW (1 Dec 2026, Medicine Safety Integrity phase 2 / audit v4 MED + NIGHT-UI): first draft
+  forms_days_hint_edit: "counted from the first day; leave empty if ongoing",
+  forms_days_from: "Counted from {date}",
 }, hi: {
   forms_add: "जोड़ें", forms_name: "नाम", forms_notes: "नोट", forms_comma: "कॉमा लगाकर अलग करें", forms_type: "किस तरह की", forms_phone: "फ़ोन",
   forms_vax_more: "क्लिनिक, बैच नंबर, टीकाकरण कार्ड की फ़ोटो", forms_clinic: "क्लिनिक / अस्पताल", forms_batch: "बैच नंबर", forms_card_photo: "टीकाकरण कार्ड की फ़ोटो",
@@ -61,4 +64,7 @@ I18N.extend({ en: {
   forms_visit_notes_ph: "सलाह, क्या बताया, अगली बार कब…", forms_rx: "पर्ची", forms_rx_hint: "ज़रूरी नहीं · PDF या फ़ोटो", forms_rx_read: "पर्ची पढ़वाएँ",
   forms_rx_read_help: "उससे बीमारी और दवाएँ भर दी जाएँगी, आपके जाँचने के लिए", forms_visit_save: "विज़िट सेव करें", forms_visit_edit_label: "विज़िट बदलें",
   forms_visit_edit: "डॉक्टर विज़िट बदलें", forms_visit_delete_label: "विज़िट मिटाएँ",
+  // NEW (1 Dec 2026, Medicine Safety Integrity phase 2 / audit v4 MED + NIGHT-UI): first draft, Hindi for the native review round
+  forms_days_hint_edit: "पहले दिन से गिनें; जारी हो तो खाली छोड़ें",
+  forms_days_from: "{date} से गिना गया",
 } });

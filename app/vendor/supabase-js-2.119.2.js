@@ -25,7 +25,6 @@
     }
     if (q.get('lang')) localStorage.setItem('kb.lang', q.get('lang'));
     if (night) localStorage.setItem('bc.mode', 'clock'); else if (mode) localStorage.setItem('bc.mode', mode);
-    var edge = q.get('edge'); if (/^(belly|wide)$/.test(edge || '')) localStorage.setItem('kb.embraceEdge', edge); else localStorage.removeItem('kb.embraceEdge');
     if (sc.helper) localStorage.setItem('bc.helper.user-me', '1'); else localStorage.removeItem('bc.helper.user-me');
   } catch (e) {}
   // Night Care follows the phone's clock (9 PM to 6 AM, "Night by the clock"). To review it at any hour, this copy
@@ -95,7 +94,7 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
     reminder_rules: (opts.rules || []).map(r => ({ id: id(), family_id: "fam1", baby_id: "baby1", ...r })),
     notification_prefs: [],
     notifications: (opts.notes || []).map(n => ({ id: id(), user_id: ME, family_id: "fam1", baby_id: "baby1", kind: "feeding", body: "", silent: false, read_at: null, dismissed_at: null, snoozed_until: null, pushed_at: null, created_at: iso(now - (n.minsAgo || 1) * M), ...n })),
-    push_subscriptions: [],
+    push_subscriptions: [], ai_usage: [],
     growth_records: [], vaccinations: [], appointments: [], medications: [], medical_profiles: [],
     // Child care profiles (Growing Journey V2): opts.careProfile = { baby1: { "potty.stage": "night_only" } } (decided 1 Jan 2026)
     child_care_profiles: Object.entries(opts.careProfile || {}).map(([b, o]) => ({ baby_id: b, family_id: "fam1", version: 1, updated_at: iso(now),
@@ -126,6 +125,16 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
     illnesses: [],
     documents: [{ id: id(), family_id: "fam1", baby_id: "baby1", doctor_name: "Dr. Mehta", visit_date: new Date(now - 5 * 86400000).toISOString().slice(0, 10), notes: "Healthy weight gain. Continue vitamin D.", file_path: "fam1/baby1/rx.pdf", created_at: iso(now) }]
   };
+  // Birth status (migration 20261204300000, proven by tests/db/test_care_profile.py): every child row carries
+  // birth_status ('expected' | 'born' | null = no parent's word). Seeded children are born unless opts.birthStatus says
+  // otherwise (null, 'expected', or "omit" for a row copied before the column existed).
+  const phoneDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  db.babies.forEach((k, i) => { if (!("birth_status" in k)) { k.birth_status = "born"; k.arrival_confirmed_by = null; k.arrival_confirmed_at = null; } });
+  if (opts.birthStatus !== undefined) { const k = db.babies[0]; if (opts.birthStatus === "omit") { delete k.birth_status; delete k.arrival_confirmed_by; delete k.arrival_confirmed_at; } else k.birth_status = opts.birthStatus; }
+  if (opts.babyCreatedAt) db.babies[0].created_at = opts.babyCreatedAt;
+  // like the trigger babies_birth_guard: an insert without a status gets 'expected' for a date ahead, otherwise 'born'
+  const birthOnInsert = r => { if (r.birth_status === undefined) r.birth_status = r.date_of_birth > phoneDay() ? "expected" : "born";   // an older app: its only date is the date of birth
+    r.arrival_confirmed_by = r.birth_status === "born" ? ME : null; r.arrival_confirmed_at = r.birth_status === "born" ? iso(Date.now()) : null; };
   // Same rules as the database trigger public.sync_growth_record (Phase 3).
   function syncGrowth(a) {
     db.growth_records = db.growth_records.filter(g => g.source_activity_id !== a.id);
@@ -182,6 +191,426 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
   [...new Set(db.activities.filter(a => a.kind === "food").map(a => a.baby_id))].forEach(refreshFoods);
   window.__db = db; window.__log = [];
 
+  /* ---------- Medicine Safety Integrity (supabase/migrations/20261204200000_medicine_safety_integrity.sql) ----------
+     The same function signatures, results and refusal codes as the SQL, mirrored line by line (tests/db/test_medicine_dose.py
+     proves the real SQL; this lets the browser suite drive the app's side). Every medicine write for a child runs under one
+     per-child lock (a promise chain here, pg_advisory_xact_lock there), so two caregivers are serialised.
+     Tests: window.__oldServer = true (or opts.oldServer) is the server BEFORE this migration (the new functions are
+     missing, no direct-write guards; the older dose functions behave as they did). window.__serverAs(user, name, args) is
+     another caregiver's call on the same database (e.g. "user-partner"). window.__medLatency (ms) holds each call inside
+     the lock, to race two calls. */
+  const oldServer = () => !!(opts.oldServer || window.__oldServer);
+  // window.__oldServer = "prod" is the REAL production server today (main d8b09db, migrations up to 20261128110000):
+  // none of the dose functions (no record_medicine_entry, record_medicine_dose, record_unscheduled_dose,
+  // correct_medicine_dose, update_medicine_course) and no medicine triggers; a direct insert is simply saved.
+  const prodServer = () => (opts.oldServer || window.__oldServer) === "prod";
+  const PROD_MISSING_FNS = ["record_medicine_dose", "record_unscheduled_dose", "correct_medicine_dose", "update_medicine_course"];
+  const NEW_MED_FNS = ["record_medicine_entry", "amend_medicine_entry", "resolve_medicine_conflict", "medicine_dose_check"];
+  const medNorm = p => { const s = String(p ?? "").replace(/\s+/g, " ").trim().toLowerCase(); return s || null; };
+  // MSA-06: the status is read case- and space-insensitively (medicine_status_word); a record without a recognisable
+  // status counts as an administration (only Skipped doesn't)
+  const medWord = p => { const s = String(p ?? "").replace(/\s+/g, " ").trim(); return { given: "Given", skipped: "Skipped", "as needed": "As needed" }[s.toLowerCase()] || s || null; };
+  const medStatus = a => medWord(a?.data?.status) || medWord((String(a?.details || "").toLowerCase().match(/^\s*medicine status:\s*(given|skipped|as\s+needed)/) || [])[1]) || null;
+  const medIsAdmin = a => String(a?.data?.prn ?? "") === "true" || medStatus(a) !== "Skipped";
+  const medIsPrn = a => String(a?.data?.prn ?? "") === "true" || medStatus(a) === "As needed";
+  const medErr = (code, message, hint, details) => ({ code, message, ...(hint ? { hint: "kangaboo:" + hint } : {}), ...(details ? { details: JSON.stringify(details) } : {}) });
+  class MedErr extends Error { constructor(e) { super(e.message); this.err = e; } }
+  const raise = (code, message, hint, details) => { throw new MedErr(medErr(code, message, hint, details)); };
+  const memberOf = user => db.family_members.find(m => m.user_id === user);
+  const canSeeChild = (user, baby) => { const m = memberOf(user); if (!m || !db.babies.some(b => b.id === baby)) return false;
+    return m.all_children !== false || db.member_child_access.some(r => r.user_id === user && r.baby_id === baby); };
+  const canLogChild = (user, baby) => canSeeChild(user, baby) && memberOf(user).role !== "viewer";
+  const canManageChild = (user, baby) => canSeeChild(user, baby) && ["owner", "parent"].includes(memberOf(user).role);
+  const tms = x => new Date(x).getTime();
+  const medLocks = {};
+  const withChildLock = (baby, fn) => { const prev = medLocks[baby] || Promise.resolve(); let out;
+    const run = prev.then(async () => { if (window.__medLatency) await new Promise(r => setTimeout(r, window.__medLatency)); return fn(); });
+    medLocks[baby] = run.then(() => null, () => null); out = run; return out; };
+  const pushAct = row => { const r = { in_progress: false, ended_at: null, created_at: iso(Date.now()), ...row }; db.activities.push(r); return r; };
+  const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+  const nextTaskRow = (t, nextDue, createdAt) => ({ id: id(), family_id: t.family_id, baby_id: t.baby_id, title: t.title, description: t.description, due_at: iso(nextDue), repeat_hours: t.repeat_hours,
+    category: "medicine", repeat_until: t.repeat_until ?? null, medication_id: t.medication_id ?? null, assigned_to: t.assigned_to ?? null, completed_at: null, completed_by: null, skipped_at: null, created_at: createdAt, created_by: ME });
+
+  function medicineDoseCheck(user, baby, medId, title, at0, taskId = null, exclude = null, prn = false, uncertain = false) {
+    if (user && !canLogChild(user, baby)) raise("42501", "Not allowed", "not_allowed");   // MSA-09: viewers can't read it
+    const at = tms(at0 || Date.now());
+    const t = taskId ? db.tasks.find(x => x.id === taskId && x.baby_id === baby) || null : null;
+    let m = medId ? db.medications.find(x => x.id === medId && x.baby_id === baby) || null : t?.medication_id ? db.medications.find(x => x.id === t.medication_id && x.baby_id === baby) || null : null;
+    const nm = medNorm(title ?? t?.title);
+    if (!m && nm) m = db.medications.filter(x => x.baby_id === baby && medNorm(x.name) === nm)
+      .sort((a, b) => ((b.active !== false) - (a.active !== false)) || String(b.created_at || "").localeCompare(String(a.created_at || "")))[0] || null;
+    const names = [nm, medNorm(t?.title), medNorm(m?.name)].filter(Boolean), meds = [medId, t?.medication_id, m?.id].filter(Boolean);
+    let planH = null, planSrc = null, planRef = null;
+    if (m?.repeat_hours != null) { planH = m.repeat_hours; planSrc = "course"; planRef = m.id; }
+    else if (t?.repeat_hours != null) { planH = t.repeat_hours; planSrc = "schedule"; planRef = t.id; }
+    else if (names.length || meds.length) {
+      const x = db.tasks.filter(x => x.baby_id === baby && x.category === "medicine" && x.repeat_hours != null && (names.includes(medNorm(x.title)) || (x.medication_id && meds.includes(x.medication_id))))
+        .sort((a, b) => ((!b.completed_at) - (!a.completed_at)) || (b.due_at ? tms(b.due_at) : -Infinity) - (a.due_at ? tms(a.due_at) : -Infinity))[0];
+      if (x) { planH = x.repeat_hours; planSrc = "schedule"; planRef = x.id; }
+    }
+    const iv = planH != null ? planH * 3600000 : null, scan = Math.max(86400000, iv || 0);
+    const same = a => names.includes(medNorm(a.title)) || (a.data?.medication_id && meds.includes(a.data.medication_id));
+    const openConflicts = (names.length || meds.length) ? db.activities.filter(a => a.baby_id === baby && a.kind === "medicine" && a.id !== exclude && (a.data?.reconcile || "") === "needed" && same(a)).length : 0;
+    const strict = !!prn || !!uncertain || openConflicts > 0;
+    // MSA-02: a scheduled dose at or after its own time is judged against the plan's own scheduled times
+    const slotAt = t && t.due_at && iv != null && at >= tms(t.due_at) ? tms(t.due_at) : null;
+    const rows = db.activities.filter(a => a.baby_id === baby && a.kind === "medicine" && a.id !== exclude && medIsAdmin(a) && same(a) && tms(a.occurred_at) > at - scan && tms(a.occurred_at) < at + scan)
+      .map(a => { const o = tms(a.occurred_at), p = medIsPrn(a), sc = /^\d{4}-\d\d-\d\d/.test(String(a.data?.scheduled_for || "")) ? tms(a.data.scheduled_for) : null;
+        const slot = slotAt != null && !p && sc != null && sc <= slotAt - iv && o <= sc + 3600000 && o < at;
+        return { a, o, dist: Math.abs(o - at) / 1000, prn: p, st: medStatus(a), expected: iv != null && !p && (o <= at - iv || slot), inPlan: iv != null && o > at - iv && o < at + iv && !slot }; });
+    const asks = r => r.dist < 86400 && (strict || !r.expected || r.dist < 3600);
+    const recent = rows.filter(r => r.dist < 86400).sort((x, y) => y.o - x.o).map(r => ({ activity_id: r.a.id, at: r.a.occurred_at, by: r.a.created_by, status: r.st, prn: r.prn, scheduled: !!(r.a.data && "dose_task_id" in r.a.data), expected_by_plan: r.expected, reconcile: r.a.data?.reconcile ?? null }));
+    const unexpected = rows.filter(asks).length, planHits = rows.filter(r => r.inPlan).length, dup = rows.filter(r => r.dist < 3600).length;
+    const before = rows.filter(r => r.o <= at).map(r => r.o), lastBefore = before.length ? iso(Math.max(...before)) : null;
+    const nr = rows.filter(r => asks(r) || r.inPlan).sort((x, y) => x.dist - y.dist)[0];
+    const nearest = nr ? { activity_id: nr.a.id, at: nr.a.occurred_at, by: nr.a.created_by, status: nr.st } : null;
+    const earlyMin = t && !t.completed_at && t.due_at && tms(t.due_at) - at > 3600000 ? Math.ceil((tms(t.due_at) - at) / 60000) : null;
+    const reasons = [];
+    if (unexpected > 0) reasons.push("recent_administration");
+    if (planHits > 0) reasons.push("before_plan_time");
+    if (earlyMin != null) reasons.push("before_scheduled_time");
+    if (dup > 0) reasons.push("duplicate_dose");
+    if (openConflicts > 0) reasons.push("unresolved_conflict");
+    if (uncertain) reasons.push("uncertain_sync");
+    return { needs_confirm: reasons.length > 0, reasons, window_hours: 24, recent, recent_count: recent.length, nearest, duplicate_count: dup, open_conflicts: openConflicts, uncertain: !!uncertain,
+      medicine: { medication_id: m?.id ?? null, name: m?.name ?? t?.title ?? String(title || "").trim(), matched_by: "medication_id or exact name (no ingredient matching)" },
+      plan: planH != null ? { source: planSrc, id: planRef, repeat_hours: planH, label: "before the time set in this child's plan", matches_label: "matches the time set in this child's plan",
+        last_given_at: lastBefore, plan_time_at: lastBefore ? iso(tms(lastBefore) + iv) : null, before_plan_time: planHits > 0 } : null,
+      scheduled: t ? { task_id: t.id, due_at: t.due_at ?? null, early_minutes: earlyMin } : null };
+  }
+  // record_medicine_dose (6 args): installed phones' call; same check, lock and authorisation
+  function recordMedicineDose(user, a) {
+    if (!["Given", "Skipped"].includes(a.p_status)) raise("22023", "Unknown dose status " + a.p_status);
+    if (!a.p_client_id) raise("22023", "A client id is required");
+    if (tms(a.p_occurred_at || Date.now()) > Date.now() + 600000) raise("22023", "A dose can't be recorded in the future", "time_in_future");   // MSA-06
+    let prior = db.activities.find(x => x.id === a.p_client_id);
+    if (prior) return { result: "already_recorded", activity_id: prior.id, status: prior.data?.status ?? null, recorded_by: prior.created_by, recorded_at: prior.occurred_at };
+    const t = db.tasks.find(x => x.id === a.p_task_id);
+    if (!t) raise("P0002", "Dose not found", "dose_missing");
+    if (t.category !== "medicine") raise("22023", "Not a medicine dose");
+    if (!canLogChild(user, t.baby_id)) raise("42501", "Not allowed", "not_allowed");
+    const at = a.p_occurred_at || iso(Date.now());
+    if (t.completed_at && t.skipped_at && a.p_status === "Given") {   // MSA-03: kept as a conflicting report, never dropped
+      const r = recordMedicineEntry(user, { p_client_id: a.p_client_id, p_baby_id: t.baby_id, p_status: "Given", p_occurred_at: at, p_task_id: t.id, p_note: a.p_note, p_confirm: !!a.p_confirm });
+      if (r.result === "needs_confirm") raise("P0001", "This medicine was already recorded for this child", "dose_too_soon", { recorded_at: r.check.nearest?.at ?? null, recorded_by: r.check.nearest?.by ?? null, activity_id: r.check.nearest?.activity_id ?? null, due_at: t.due_at ?? null, check: r.check });
+      return { ...r, result: "recorded", conflict_recorded: r.result === "conflict_recorded" };
+    }
+    if (t.completed_at) {
+      prior = db.activities.find(x => x.kind === "medicine" && x.baby_id === t.baby_id && x.data?.dose_task_id === t.id);
+      return { result: "already_done", status: t.skipped_at ? "Skipped" : "Given", recorded_by: prior?.created_by ?? t.completed_by ?? null, recorded_at: prior?.occurred_at ?? t.completed_at, activity_id: prior?.id ?? null };
+    }
+    let chk = null, extra = {};
+    if (a.p_status === "Given") {
+      chk = medicineDoseCheck(null, t.baby_id, t.medication_id || null, t.title, at, t.id, null);
+      if (chk.needs_confirm) {
+        if (!a.p_confirm) {
+          if (chk.reasons.some(r => ["recent_administration", "before_plan_time", "duplicate_dose", "unresolved_conflict", "uncertain_sync"].includes(r)))
+            raise("P0001", "This medicine was already recorded for this child", "dose_too_soon", { recorded_at: chk.nearest?.at ?? null, recorded_by: chk.nearest?.by ?? null, activity_id: chk.nearest?.activity_id ?? null, due_at: t.due_at ?? null, check: chk });
+          raise("P0001", "This dose is not due for more than an hour", "dose_early", { due_at: t.due_at ?? null, check: chk });
+        }
+        extra = strip({ confirmed_anyway: true, confirmed_by: user, repeat_of: chk.nearest?.activity_id, early_minutes: chk.scheduled?.early_minutes, check_reasons: chk.reasons });
+      }
+    }
+    const now = iso(Date.now());
+    const details = ["Medicine status: " + a.p_status, a.p_note || null, Object.keys(extra).length ? "Confirmed by the person who recorded it" : null].filter(Boolean).join(" · ");
+    pushAct({ id: a.p_client_id, family_id: t.family_id, baby_id: t.baby_id, kind: "medicine", title: t.title, details, occurred_at: at, created_by: user, created_at: now,
+      data: { ...strip({ status: a.p_status, dose_task_id: t.id, medication_id: t.medication_id, scheduled_for: t.due_at }), ...extra } });
+    t.completed_at = now; t.completed_by = user; t.skipped_at = a.p_status === "Skipped" ? now : null;
+    let nextId = null, nextDue = null;
+    if (t.repeat_hours != null) {
+      const step = t.repeat_hours * 3600000; let n = tms(t.due_at || Date.now()) + step;
+      if (n <= Date.now()) n += step * (Math.floor((Date.now() - n) / step) + 1);
+      if (!t.repeat_until || n <= tms(t.repeat_until)) { const r = nextTaskRow(t, n, now); db.tasks.push(r); nextId = r.id; nextDue = r.due_at; }
+    }
+    return { result: "recorded", activity_id: a.p_client_id, status: a.p_status, next_task_id: nextId, next_due_at: nextDue, confirmed_anyway: Object.keys(extra).length > 0, check: chk };
+  }
+  // record_medicine_entry: the one call for every path
+  function recordMedicineEntry(user, a) {
+    const at = a.p_occurred_at || iso(Date.now());
+    if (!a.p_client_id || !a.p_baby_id) raise("22023", "A client id and a child are required", "bad_request");
+    const st = { Given: "Given", "As needed": "Given", Skipped: "Skipped" }[a.p_status];
+    if (!st) raise("22023", "Unknown dose status " + a.p_status, "bad_request");
+    const prn = a.p_status === "As needed", offline = !!a.p_offline, confirm = !!a.p_confirm;
+    if (tms(at) > Date.now() + 600000) raise("22023", "A dose can't be recorded in the future", "time_in_future");
+    let prior = db.activities.find(x => x.id === a.p_client_id);
+    const again = p => ({ result: "already_recorded", activity_id: p.id, status: p.data?.status ?? null, recorded_by: p.created_by, recorded_at: p.occurred_at, baby_id: p.baby_id });
+    if (prior) { if (!canSeeChild(user, prior.baby_id)) raise("23505", "This client id is already used", "bad_request"); return again(prior); }
+    if (!canLogChild(user, a.p_baby_id)) raise("42501", "Not allowed", "not_allowed");
+    let t = null, m = null;
+    if (a.p_task_id) {
+      t = db.tasks.find(x => x.id === a.p_task_id) || null;
+      if (!t || !canSeeChild(user, t.baby_id) || t.category !== "medicine") raise("P0002", "Dose not found", "dose_missing");
+      if (t.baby_id !== a.p_baby_id) raise("P0001", "This dose belongs to another child", "child_mismatch");
+    }
+    if (a.p_medication_id) {
+      m = db.medications.find(x => x.id === a.p_medication_id) || null;
+      if (!m || !canSeeChild(user, m.baby_id)) raise("P0002", "Medicine not found", "medicine_missing");
+      if (m.baby_id !== a.p_baby_id) raise("P0001", "This medicine belongs to another child", "child_mismatch");
+    } else if (t?.medication_id) m = db.medications.find(x => x.id === t.medication_id && x.baby_id === a.p_baby_id) || null;
+    if (t && a.p_medication_id && (t.medication_id || null) !== a.p_medication_id) raise("P0001", "This dose is not part of that medicine", "medicine_mismatch");
+    const vName = t?.title ?? m?.name ?? (String(a.p_title ?? "").trim() || null);
+    if (!vName) raise("22023", "A medicine name is required", "bad_request");
+    if (a.p_title != null && (t || m) && medNorm(a.p_title) !== medNorm(vName)) raise("P0001", "The medicine name does not match its plan", "medicine_mismatch");
+    const fam = db.babies.find(b => b.id === a.p_baby_id)?.family_id;
+    // (the per-child lock is held by the caller) access re-checked after the lock
+    if (!canLogChild(user, a.p_baby_id)) raise("42501", "Not allowed", "not_allowed");
+    prior = db.activities.find(x => x.id === a.p_client_id); if (prior) return again(prior);
+    if (t && t.completed_at && !(st === "Given" && (offline || t.skipped_at))) {
+      prior = db.activities.find(x => x.kind === "medicine" && x.baby_id === t.baby_id && x.data?.dose_task_id === t.id);
+      return { result: "already_done", status: t.skipped_at ? "Skipped" : "Given", recorded_by: prior?.created_by ?? t.completed_by ?? null, recorded_at: prior?.occurred_at ?? t.completed_at, activity_id: prior?.id ?? null };
+    }
+    let chk = null, needs = false, conflict = false, conflictIds = [];
+    if (st === "Given") {
+      chk = medicineDoseCheck(null, a.p_baby_id, m?.id ?? t?.medication_id ?? null, vName, at, t?.id ?? null, null, prn, offline || !!a.p_uncertain);
+      needs = chk.needs_confirm;
+      if (needs && !offline && !confirm) return { result: "needs_confirm", check: chk, task_id: t?.id ?? null, medication_id: m?.id ?? null };
+      conflict = offline && chk.reasons.some(r => ["recent_administration", "before_plan_time", "duplicate_dose", "unresolved_conflict"].includes(r));
+      if (conflict) { conflictIds = chk.recent.map(x => x.activity_id); if (chk.nearest?.activity_id && !conflictIds.includes(chk.nearest.activity_id)) conflictIds.push(chk.nearest.activity_id); }
+    }
+    const now = iso(Date.now());
+    if (t) {
+      if (t.completed_at) {
+        prior = db.activities.find(x => x.kind === "medicine" && x.baby_id === t.baby_id && x.data?.dose_task_id === t.id);
+        if (prior && !conflictIds.includes(prior.id)) conflictIds.push(prior.id);
+        pushAct({ id: a.p_client_id, family_id: t.family_id, baby_id: t.baby_id, kind: "medicine", title: t.title, created_by: user, created_at: now, occurred_at: at,
+          details: ["Medicine status: Given", a.p_note || null, offline ? "Recorded offline after another record: check with the family" : "Recorded as given after it was marked skipped: check with the family"].filter(Boolean).join(" · "),
+          data: strip({ status: "Given", prn: prn ? true : null, medication_id: t.medication_id, reported_for_task_id: t.id, reported_offline: offline ? true : null, reconcile: "needed", conflict_with: conflictIds,
+            check_reasons: offline ? chk?.reasons : [...(chk?.reasons || []), "marked_skipped"], confirmed_anyway: needs && !offline ? true : null, confirmed_by: needs && !offline ? user : null }) });
+        return { result: "conflict_recorded", activity_id: a.p_client_id, conflict_with: conflictIds, check: chk,
+          skipped_by: t.skipped_at ? prior?.created_by ?? null : null, skipped_at: t.skipped_at ? prior?.occurred_at ?? t.skipped_at : null };
+      }
+      const r = recordMedicineDose(user, { p_task_id: t.id, p_status: st, p_client_id: a.p_client_id, p_occurred_at: at, p_note: a.p_note, p_confirm: needs });
+      if (conflict || prn || offline) {
+        const rec = db.activities.find(x => x.id === a.p_client_id);
+        if (rec) {
+          const d = { ...rec.data }; if (offline) { delete d.confirmed_anyway; delete d.confirmed_by; }
+          rec.data = { ...d, ...strip({ prn: prn ? true : null, reported_offline: offline ? true : null, reconcile: conflict ? "needed" : null, conflict_with: conflict ? conflictIds : null }) };
+          rec.details = conflict ? rec.details.replace("Confirmed by the person who recorded it", "Recorded offline after another record: check with the family")
+            : offline ? rec.details.replace("Confirmed by the person who recorded it", "Recorded offline") : rec.details;
+        }
+      }
+      return { ...r, result: conflict ? "conflict_recorded" : r.result, check: chk, conflict_with: conflict ? conflictIds : null };
+    }
+    if (st === "Skipped") {
+      pushAct({ id: a.p_client_id, family_id: fam, baby_id: a.p_baby_id, kind: "medicine", title: vName, created_by: user, created_at: now, occurred_at: at,
+        details: ["Medicine status: Skipped", a.p_note || null].filter(Boolean).join(" · "), data: strip({ status: "Skipped", medication_id: m?.id }) });
+      return { result: "recorded", activity_id: a.p_client_id, status: "Skipped" };
+    }
+    const cov = db.tasks.filter(x => x.baby_id === a.p_baby_id && x.category === "medicine" && !x.completed_at && x.due_at && tms(x.due_at) <= tms(at) + 3600000
+      && ((m && x.medication_id === m.id) || (!x.medication_id && medNorm(x.title) === medNorm(vName)))).sort((x, y) => tms(x.due_at) - tms(y.due_at))[0] || null;
+    const d = strip({ status: "Given", prn: prn ? true : null, medication_id: m?.id, extra: a.p_extra ? true : null, dose_task_id: cov?.id, scheduled_for: cov?.due_at,
+      confirmed_anyway: needs && !offline ? true : null, confirmed_by: needs && !offline ? user : null, repeat_of: needs || a.p_extra ? chk?.nearest?.activity_id : null,
+      check_reasons: needs ? chk.reasons : null, reported_offline: offline ? true : null, reconcile: conflict ? "needed" : null, conflict_with: conflict ? conflictIds : null });
+    const details = ["Medicine status: Given", a.p_note || m?.dose || null, prn ? "As needed" : null, a.p_extra ? "Extra dose" : null,
+      needs && !offline ? "Confirmed by the person who recorded it" : null, conflict ? "Recorded offline after another record: check with the family" : null].filter(Boolean).join(" · ");
+    pushAct({ id: a.p_client_id, family_id: fam, baby_id: a.p_baby_id, kind: "medicine", title: vName, details, occurred_at: at, created_by: user, created_at: now, data: d });
+    let nextId = null, nextDue = null;
+    if (cov) {
+      cov.completed_at = now; cov.completed_by = user; cov.skipped_at = null;
+      if (cov.repeat_hours != null) {
+        const step = cov.repeat_hours * 3600000; let n = tms(cov.due_at) + step;
+        if (n <= Date.now()) n += step * (Math.floor((Date.now() - n) / step) + 1);
+        if (!cov.repeat_until || n <= tms(cov.repeat_until)) { const r = nextTaskRow(cov, n, now); db.tasks.push(r); nextId = r.id; nextDue = r.due_at; }
+      }
+    } else if (a.p_medication_id && m.repeat_hours != null && m.active !== false && !db.tasks.some(x => x.medication_id === m.id && !x.completed_at)) {
+      const n = tms(at) + m.repeat_hours * 3600000, until = a.p_until || (m.end_on ? new Date(m.end_on + "T00:00:00Z").getTime() + 86400000 : null);
+      if (!until || n < tms(until)) { const r = { ...nextTaskRow({ family_id: m.family_id, baby_id: m.baby_id, title: m.name, description: m.dose || "", repeat_hours: m.repeat_hours, medication_id: m.id }, n, now), repeat_until: until ? iso(tms(until)) : null }; db.tasks.push(r); nextId = r.id; nextDue = r.due_at; }
+    }
+    return { result: conflict ? "conflict_recorded" : "recorded", activity_id: a.p_client_id, status: "Given", prn, next_task_id: nextId, next_due_at: nextDue,
+      covered_task_id: cov?.id ?? null, covered_due_at: cov?.due_at ?? null, confirmed_anyway: needs && !offline, conflict_with: conflict ? conflictIds : null, check: chk };
+  }
+  function recordUnscheduledDose(user, a) {
+    if (!a.p_client_id) raise("22023", "A client id is required");
+    const prior = db.activities.find(x => x.id === a.p_client_id);
+    if (prior) return { result: "already_recorded", activity_id: prior.id, recorded_by: prior.created_by, recorded_at: prior.occurred_at };
+    const m = db.medications.find(x => x.id === a.p_medication_id);
+    if (!m) raise("P0002", "Medicine not found", "medicine_missing");
+    if (!canLogChild(user, m.baby_id)) raise("42501", "Not allowed", "not_allowed");
+    const r = recordMedicineEntry(user, { p_client_id: a.p_client_id, p_baby_id: m.baby_id, p_status: "Given", p_occurred_at: a.p_occurred_at, p_medication_id: m.id, p_confirm: !!a.p_confirm_extra, p_extra: !!a.p_confirm_extra, p_until: a.p_until });
+    if (r.result === "needs_confirm") return { result: "recent", activity_id: r.check.nearest?.activity_id ?? null, recorded_by: r.check.nearest?.by ?? null, recorded_at: r.check.nearest?.at ?? null, check: r.check };
+    return r;
+  }
+  function amendMedicineEntry(user, a) {
+    let rec = db.activities.find(x => x.id === a.p_activity_id);
+    if (!rec || !canSeeChild(user, rec.baby_id)) raise("P0002", "Record not found", "record_missing");
+    if (rec.kind !== "medicine") raise("22023", "Not a medicine record", "bad_request");
+    if (!canLogChild(user, rec.baby_id)) raise("42501", "Not allowed", "not_allowed");
+    const st = { Given: "Given", "As needed": "Given", Skipped: "Skipped" }[a.p_status];
+    if (!st) raise("22023", "Unknown dose status " + a.p_status, "bad_request");
+    const wasPrn = String(rec.data?.prn ?? "") === "true", prn = a.p_status === "As needed" || (st === "Given" && wasPrn);
+    const newAt = a.p_occurred_at || rec.occurred_at;
+    if (tms(newAt) > Date.now() + 600000) raise("22023", "A dose can't be recorded in the future", "time_in_future");
+    const was = medIsAdmin(rec) ? "Given" : (medStatus(rec) || "Skipped");
+    if (was === st && tms(newAt) === tms(rec.occurred_at) && (prn === (wasPrn || medStatus(rec) === "As needed") || st !== "Given")) return { result: "unchanged", activity_id: rec.id };
+    let chk = null, needs = false;
+    if (st === "Given" && (was !== "Given" || tms(newAt) !== tms(rec.occurred_at))) {
+      chk = medicineDoseCheck(null, rec.baby_id, rec.data?.medication_id || null, rec.title, newAt, rec.data?.dose_task_id || null, rec.id, prn, false);
+      needs = chk.needs_confirm;
+      if (needs && !a.p_confirm) return { result: "needs_confirm", activity_id: rec.id, check: chk };
+    }
+    const old = JSON.parse(JSON.stringify(rec));
+    const d0 = { ...(rec.data || {}) }; delete d0.status; delete d0.prn;
+    let d = { ...d0, ...strip({ status: st, prn: prn ? true : null }), amended: [...(rec.data?.amended || []), strip({ from_status: was, from_occurred_at: rec.occurred_at, by: user, at: iso(Date.now()),
+      reason: String(a.p_reason ?? "").trim() || null, confirmed_anyway: needs ? true : null, check_reasons: needs ? chk.reasons : null })] };
+    if (needs) d = { ...d, ...strip({ confirmed_anyway: true, confirmed_by: user, repeat_of: chk.nearest?.activity_id }) };
+    if ((rec.data?.reconcile || "") === "needed") d = { ...d, reconcile: "resolved", resolution: "amended", reconciled_by: user, reconciled_at: iso(Date.now()) };   // MSA-07
+    let det = /^Medicine status: (Given|Skipped|As needed)/.test(rec.details || "") ? rec.details.replace(/^Medicine status: (Given|Skipped|As needed)/, "Medicine status: " + st) : ["Medicine status: " + st, rec.details || null].filter(Boolean).join(" · ");
+    det = [det, "Changed later (was " + was + ")", needs ? "Confirmed by the person who recorded it" : null].filter(Boolean).join(" · ");
+    Object.assign(rec, { details: det, occurred_at: newAt, data: d });
+    db.dose_record_corrections.push({ id: id(), family_id: old.family_id, baby_id: old.baby_id, removed_record: { ...old, changed_to: JSON.parse(JSON.stringify(rec)) }, dose_task_id: old.data?.dose_task_id ?? null,
+      reason: "amended" + (String(a.p_reason ?? "").trim() ? ": " + String(a.p_reason).trim() : ""), created_at: iso(Date.now()) });
+    if (old.data && "dose_task_id" in old.data) { const tt = db.tasks.find(x => x.id === old.data.dose_task_id && x.baby_id === old.baby_id && x.completed_at); if (tt) tt.skipped_at = st === "Skipped" ? (tt.skipped_at || iso(Date.now())) : null; }
+    return { result: "amended", activity_id: rec.id, status: st, occurred_at: newAt, confirmed_anyway: needs, check: chk };
+  }
+  function correctMedicineDose(user, a) {
+    let rec = db.activities.find(x => x.id === a.p_activity_id);
+    if (!rec) raise("P0002", "Record not found");
+    if (!canLogChild(user, rec.baby_id)) raise("42501", "Not allowed");
+    if (rec.kind !== "medicine") raise("22023", "Not a medicine record");
+    let t = null, nxt = null;
+    if (rec.data && "dose_task_id" in rec.data) {
+      t = db.tasks.find(x => x.id === rec.data.dose_task_id && x.baby_id === rec.baby_id && x.family_id === rec.family_id) || null;
+      nxt = t && db.tasks.find(n => n.baby_id === rec.baby_id && n.category === "medicine" && !n.completed_at && String(n.title).toLowerCase() === String(t.title).toLowerCase() && n.created_at === rec.created_at && n.id !== t.id) || null;
+    }
+    db.dose_record_corrections.push({ id: id(), family_id: rec.family_id, baby_id: rec.baby_id, removed_record: JSON.parse(JSON.stringify(rec)), dose_task_id: t?.id ?? null, removed_next_task_id: nxt?.id ?? null, reason: String(a.p_reason ?? "").trim() || null, created_at: iso(Date.now()) });
+    if (nxt) db.tasks.splice(db.tasks.indexOf(nxt), 1);
+    if (t) { t.completed_at = null; t.skipped_at = null; t.completed_by = null; }
+    db.activities.splice(db.activities.indexOf(rec), 1);
+    db.growth_records = db.growth_records.filter(g => g.source_activity_id !== rec.id);
+    return { result: "corrected", dose_task_id: t?.id ?? null, removed_next_task_id: nxt?.id ?? null };
+  }
+  function resolveMedicineConflict(user, a) {
+    // (runs under the per-child lock: the record is read and access checked here, i.e. after the lock, MSA-07)
+    const rec = db.activities.find(x => x.id === a.p_activity_id);
+    if (!rec || !canSeeChild(user, rec.baby_id)) raise("P0002", "Record not found", "record_missing");
+    if (!canLogChild(user, rec.baby_id)) raise("42501", "Not allowed", "not_allowed");
+    if (rec.kind !== "medicine" || (rec.data?.reconcile || "") !== "needed") raise("22023", "Nothing to reconcile on this record", "nothing_to_reconcile");
+    if (a.p_resolution === "same_dose") return { ...correctMedicineDose(user, { p_activity_id: rec.id, p_reason: "Same dose recorded twice (reconciled)" }), result: "reconciled", resolution: "same_dose" };
+    if (a.p_resolution === "separate_doses") {
+      const old = JSON.parse(JSON.stringify(rec));
+      rec.data = { ...rec.data, reconcile: "resolved", resolution: "separate_doses", reconciled_by: user, reconciled_at: iso(Date.now()) };
+      db.dose_record_corrections.push({ id: id(), family_id: rec.family_id, baby_id: rec.baby_id, removed_record: { ...old, changed_to: JSON.parse(JSON.stringify(rec)) }, dose_task_id: null, reason: "reconciled: separate doses", created_at: iso(Date.now()) });
+      return { result: "reconciled", resolution: "separate_doses", activity_id: rec.id };
+    }
+    raise("22023", "Unknown resolution " + a.p_resolution, "bad_request");
+  }
+  function updateMedicineCourse(user, a) {
+    if (!String(a.p_name ?? "").trim()) raise("22023", "A medicine name is required");
+    if (a.p_repeat_hours != null && (a.p_repeat_hours < 1 || a.p_repeat_hours > 24 * 31)) raise("22023", "Unknown frequency");
+    const m = db.medications.find(x => x.id === a.p_medication_id);
+    if (!m) raise("P0002", "Medicine not found", "medicine_missing");
+    if (!canManageChild(user, m.baby_id)) raise("42501", "Only a parent of this child can change a medicine plan");
+    const wasActive = m.active !== false;
+    Object.assign(m, { name: String(a.p_name).trim(), dose: String(a.p_dose ?? "").trim() || null, kind: a.p_kind || m.kind, repeat_hours: a.p_repeat_hours ?? null, notes: String(a.p_notes ?? "").trim() || null, end_on: a.p_ongoing ? null : a.p_end_on || m.end_on || null });
+    const lastGiven = db.activities.filter(x => x.baby_id === m.baby_id && x.kind === "medicine" && (x.data?.medication_id === m.id || medNorm(x.title) === medNorm(m.name)) && medIsAdmin(x)).map(x => tms(x.occurred_at)).sort((p, q2) => q2 - p)[0] ?? null;
+    let moved = 0, removed = 0, added = null;
+    for (const t of db.tasks.filter(x => x.medication_id === m.id && !x.completed_at)) {
+      const until = a.p_ongoing ? null : a.p_end_on ? (a.p_until ?? null) : (t.repeat_until ?? null);
+      let due = t.due_at;
+      if (a.p_repeat_hours != null && a.p_repeat_hours !== t.repeat_hours && lastGiven != null) due = iso(lastGiven + a.p_repeat_hours * 3600000);
+      if (until && due && tms(due) > tms(until)) { db.tasks.splice(db.tasks.indexOf(t), 1); removed++; }
+      else { Object.assign(t, { title: String(a.p_name).trim(), description: String(a.p_dose ?? "").trim() || "", repeat_hours: a.p_repeat_hours ?? null, repeat_until: until, due_at: due }); moved++; }
+    }
+    if ((a.p_end_on || a.p_ongoing) && a.p_repeat_hours != null && wasActive && !db.tasks.some(x => x.medication_id === m.id && !x.completed_at)) {
+      const step = a.p_repeat_hours * 3600000, done = db.tasks.filter(x => x.medication_id === m.id && x.completed_at && x.due_at).map(x => tms(x.due_at));
+      const base = done.length ? Math.max(...done) : lastGiven;
+      if (base != null) { let n = base + step; if (n <= Date.now()) n += step * (Math.floor((Date.now() - n) / step) + 1);
+        if (a.p_ongoing || !a.p_until || n <= tms(a.p_until)) { const r = { ...nextTaskRow({ family_id: m.family_id, baby_id: m.baby_id, title: String(a.p_name).trim(), description: String(a.p_dose ?? "").trim() || "", repeat_hours: a.p_repeat_hours, medication_id: m.id, repeat_until: a.p_ongoing ? null : a.p_until ?? null }, n, iso(Date.now())) }; db.tasks.push(r); added = r.id; } }
+    }
+    return { result: "updated", open_doses_changed: moved, open_doses_removed: removed, dose_added: added };
+  }
+  const MED_FNS = { medicine_dose_check: (u, a) => medicineDoseCheck(u, a.p_baby, a.p_medication_id ?? null, a.p_title ?? null, a.p_at, a.p_task_id ?? null, a.p_exclude ?? null, !!a.p_prn, !!a.p_uncertain),
+    record_medicine_entry: recordMedicineEntry, record_medicine_dose: recordMedicineDose, record_unscheduled_dose: recordUnscheduledDose, amend_medicine_entry: amendMedicineEntry,
+    resolve_medicine_conflict: resolveMedicineConflict, correct_medicine_dose: correctMedicineDose, update_medicine_course: updateMedicineCourse };
+  // the child whose lock a call takes (the SQL takes it after reading the same rows)
+  const lockChild = (name, a) => name === "record_medicine_entry" ? a.p_baby_id : name === "record_medicine_dose" ? db.tasks.find(x => x.id === a.p_task_id)?.baby_id
+    : name === "record_unscheduled_dose" || name === "update_medicine_course" ? db.medications.find(x => x.id === a.p_medication_id)?.baby_id
+    : ["amend_medicine_entry", "resolve_medicine_conflict", "correct_medicine_dose"].includes(name) ? db.activities.find(x => x.id === a.p_activity_id)?.baby_id : null;
+  async function medCall(user, name, args) {
+    window.__medCalls = (window.__medCalls || []).concat([[user, name, JSON.parse(JSON.stringify(args || {}))]]);
+    const run = () => { try { const data = MED_FNS[name](user, args || {}); return { data: data === undefined ? null : JSON.parse(JSON.stringify(data)), error: null }; }
+      catch (e) { if (e instanceof MedErr) return { data: null, error: e.err }; throw e; } };
+    if (name === "medicine_dose_check") return run();
+    const kid = lockChild(name, args || {});
+    return kid ? withChildLock(kid, run) : run();
+  }
+  window.__serverAs = (user, name, args) => medCall(user, name, args);
+  // Direct API writes of medicine records, dose tasks and plans (the triggers of the migration). Returns an error or null.
+  const MED_LOCKED = ["dose_task_id", "medication_id", "scheduled_for", "extra", "prn", "confirmed_anyway", "confirmed_by", "repeat_of", "early_minutes", "possible_repeat", "check_reasons", "reported_offline", "reported_for_task_id", "reconcile", "conflict_with", "resolution", "reconciled_by", "reconciled_at", "amended", "reported_direct", "reported_occurred_at"];
+  const MED_MARKERS = MED_LOCKED.filter(k => !["dose_task_id", "medication_id", "extra", "prn"].includes(k));
+  function guardMedicineInsert(p) {   // mutates p like the BEFORE INSERT trigger; returns { error } or { hold } or {}
+    if (p.kind !== "medicine" || oldServer() || !canLogChild(ME, p.baby_id)) return {};
+    p.data = { ...(p.data || {}) };
+    if ("dose_task_id" in p.data) return { error: medErr("P0001", "A scheduled dose is recorded with record_medicine_entry or record_medicine_dose, not written directly", "medicine_use_dose_function") };
+    MED_MARKERS.forEach(k => delete p.data[k]);
+    const med = p.data.medication_id;
+    if (med && !db.medications.some(x => x.id === med && x.baby_id === p.baby_id)) return { error: medErr("P0001", "This medicine belongs to another child", "child_mismatch") };
+    if (/Scheduled:/.test(p.details || "")) {
+      const kept = db.activities.find(x => x.baby_id === p.baby_id && x.kind === "medicine" && String(x.title).toLowerCase() === String(p.title).toLowerCase() && x.details === p.details && x.id !== p.id && tms(x.occurred_at) > tms(p.occurred_at || Date.now()) - 12 * 3600000);
+      if (kept) { db.medicine_duplicates_held.push({ id: id(), family_id: p.family_id, baby_id: p.baby_id, kept_activity_id: kept.id, row_data: p, reason: "same scheduled dose recorded again (older app version)" }); return { hold: true }; }
+    }
+    // MSA-06: a time more than 10 minutes ahead is capped at the server's time (the phone's time kept), marked for the family
+    let why = [];
+    if (p.occurred_at && tms(p.occurred_at) > Date.now() + 600000) { p.data.reported_occurred_at = p.occurred_at; p.occurred_at = iso(Date.now()); why.push("time_in_future"); }
+    if (medIsAdmin(p)) {
+      const chk = medicineDoseCheck(null, p.baby_id, med || null, p.title, p.occurred_at || iso(Date.now()), null, p.id || null, medStatus(p) === "As needed" || String(p.data.prn ?? "") === "true", false);
+      // MSA-01: never refused (the live app's outbox deletes a refused row): kept as a factual report, marked for the family
+      if (chk.needs_confirm) {
+        why = [...why, ...chk.reasons];
+        const ids = chk.recent.map(x => x.activity_id); if (chk.nearest?.activity_id && !ids.includes(chk.nearest.activity_id)) ids.push(chk.nearest.activity_id);
+        p.data.conflict_with = ids;
+      }
+      if (medStatus(p) === "As needed") p.data.prn = true;
+    }
+    if (why.length) { Object.assign(p.data, { reconcile: "needed", check_reasons: why, reported_direct: true }); p.details = [p.details || null, "Recorded by an app that could not ask first: check with the family"].filter(Boolean).join(" · "); }
+    return {};
+  }
+  function guardMedicineUpdate(old, patch) {   // the BEFORE UPDATE trigger on activities: returns { error } or { row } (the row to write)
+    const n = { ...old, ...patch };
+    if (old.kind !== "medicine" && n.kind !== "medicine") return { row: n };
+    if (oldServer() || !canLogChild(ME, n.baby_id)) return { row: n };
+    if (old.kind !== n.kind) return { error: medErr("P0001", "A medicine record stays a medicine record", "medicine_kind_locked") };
+    if (old.baby_id !== n.baby_id || old.family_id !== n.family_id) return { error: medErr("P0001", "A medicine record stays with its child", "child_mismatch") };
+    if (medNorm(old.title) !== medNorm(n.title)) return { error: medErr("P0001", "The medicine of a record can't be changed; remove the record and record the right medicine", "medicine_identity_locked") };
+    n.data = { ...(n.data || {}) }; const od = old.data || {};
+    for (const k of MED_LOCKED) {
+      if (k in od) { if (k in n.data && JSON.stringify(n.data[k]) !== JSON.stringify(od[k])) return { error: medErr("P0001", `The dose, course and audit details of a medicine record can't be changed (${k})`, "medicine_identity_locked") }; if (!(k in n.data)) n.data[k] = od[k]; }
+      else if (k in n.data) return { error: medErr("P0001", `The dose, course and audit details of a medicine record are set by the server (${k})`, "medicine_identity_locked") };
+    }
+    if (medStatus(n) !== medStatus(old) || medIsAdmin(n) !== medIsAdmin(old) || (medIsAdmin(n) && tms(n.occurred_at) !== tms(old.occurred_at)))
+      return { error: medErr("P0001", "Whether or when a medicine was given is changed with amend_medicine_entry (it checks it like a new dose)", "medicine_use_amend") };
+    return { row: n };
+  }
+  function guardPlanTask(old, patch, del) {   // tasks: BEFORE UPDATE OR DELETE
+    if (oldServer()) return null;
+    if (del) {
+      if (old.category === "medicine" && old.medication_id && !old.completed_at && db.medications.some(m => m.id === old.medication_id && m.active !== false) && db.babies.some(b => b.id === old.baby_id))
+        return medErr("P0001", "This dose belongs to a medicine plan: change or stop the plan in Health", "course_task_locked");
+      return null;
+    }
+    const n = { ...old, ...patch };
+    if (old.category === "medicine" || n.category === "medicine") {
+      if (old.category !== n.category) return medErr("P0001", "A medicine dose stays a medicine dose", "medicine_kind_locked");
+      if (old.baby_id !== n.baby_id || old.family_id !== n.family_id) return medErr("P0001", "A medicine dose stays with its child", "child_mismatch");
+      if (old.completed_at && !n.completed_at && db.activities.some(a => a.baby_id === old.baby_id && a.kind === "medicine" && a.data?.dose_task_id === old.id))
+        return medErr("P0001", "This dose has a record: remove the record to reopen the dose", "medicine_use_correction");
+    }
+    if ((n.medication_id ?? null) !== (old.medication_id ?? null) && !(n.medication_id == null && !db.medications.some(m => m.id === old.medication_id)))
+      return medErr("P0001", "A dose's medicine plan can't be changed directly", "course_task_locked");
+    if (old.medication_id && db.medications.some(m => m.id === old.medication_id)
+      && ((n.repeat_hours ?? null) !== (old.repeat_hours ?? null) || (n.repeat_until ?? null) !== (old.repeat_until ?? null) || medNorm(n.title) !== medNorm(old.title)))
+      return medErr("P0001", "This dose belongs to a medicine plan: change its frequency or end in Health (update_medicine_course)", "course_task_locked");
+    return null;
+  }
+  function guardPlanChange(old, patch) {   // medications: BEFORE UPDATE
+    if (oldServer()) return null;
+    const n = { ...old, ...patch };
+    if (old.baby_id !== n.baby_id || old.family_id !== n.family_id) return medErr("P0001", "A medicine plan stays with its child", "child_mismatch");
+    if (medNorm(n.name) !== medNorm(old.name) || (n.repeat_hours ?? null) !== (old.repeat_hours ?? null)) return medErr("P0001", "A medicine plan's name or frequency changes with update_medicine_course (it moves its doses too)", "course_use_update_function");
+    return null;
+  }
+
+
   function q(table) {
     const f = []; let op = "select", payload = null, ord = null, lim = null, single = false, wantRows = false;
     const b = {
@@ -198,11 +627,12 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
       ilike(c, p) { const re = new RegExp("^" + p.replace(/[[\]]/g, "\\$&").replace(/%/g, ".*") + "$", "i"); f.push(r => re.test(r[c] || "")); return b; },
       order(c, o = {}) { ord = [c, o.ascending !== false]; return b; }, limit(n) { lim = n; return b; }, range(a, z) { b._range = [a, z]; return b; },
       single() { single = true; return b; },
+      _now() { b._quiet = true; const r = run(); if (r.error) throw r.error; return r; },   // the fake's own server functions read tables directly (not a request, not logged)
       // __q counts requests asked; __answered counts answers delivered (tests check what a screen showed before any answer)
       then(res, rej) { const d = opts.latency || 0; window.__q = (window.__q || 0) + 1; return (d ? new Promise(r => setTimeout(r, d)) : Promise.resolve()).then(() => run()).then(v => { window.__answered = (window.__answered || 0) + 1; return v; }).then(res, rej); }
     };
     function run() {
-      window.__log.push(op + " " + table);
+      if (!b._quiet) window.__log.push(op + " " + table);
       // No connection (the browser is offline): every request fails the way a real one does.
       if (navigator.onLine === false) return { data: null, error: { message: "TypeError: Failed to fetch" } };
       if (b._err) return { data: null, error: b._err };
@@ -226,7 +656,7 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
           else { const r = { id: id(), created_at: iso(Date.now()), created_by: ME, ...(table === "tasks" ? { repeat_hours: null, category: "task", completed_at: null, repeat_until: null, assigned_to: null, snoozed_until: null, skipped_at: null, source: "custom", template_key: null } : {}), ...p }; rows.push(r); out.push(r); }
         });
       } else if (op === "insert") {
-        if (payload.some(p => p.id && rows.some(r => r.id === p.id))) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
+        if (payload.some(p => p.id && rows.some(r => r.id === p.id))) { const dupId = payload.find(p => p.id && rows.some(r => r.id === p.id)).id; return { data: null, error: { code: "23505", message: `duplicate key value violates unique constraint "${table}_pkey"`, details: `Key (id)=(${dupId}) already exists.` } }; }
         if (opts.offline || window.__offline) return { data: null, error: { message: "TypeError: Failed to fetch" } };
         if (opts.noTimers && payload.some(p => "in_progress" in p)) return { data: null, error: { message: "Could not find the 'in_progress' column of 'activities' in the schema cache" } };
         // Like the trigger guard_one_running_timer (migration 20261130130000): a second running sleep/feeding timer for a
@@ -236,10 +666,25 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
           if (kept) db.activity_duplicates_held.push({ id: id(), family_id: p.family_id, baby_id: p.baby_id, kept_activity_id: kept.id, row_data: p, reason: "a " + p.kind + " timer was already running for this child", held_by: ME, held_at: iso(Date.now()) });
           return !kept;
         });
+        // the medicine-record trigger (guard_medicine_activity_write): checked, refused, or held, like the database
+        if (table === "activities") {
+          payload = payload.map(p => JSON.parse(JSON.stringify(p)));
+          for (const p of payload) { const g = guardMedicineInsert(p); if (g.error) return { data: null, error: g.error }; if (g.hold) p.__held = true; }
+          payload = payload.filter(p => !p.__held);
+        }
         out = payload.map(p => ({ id: id(), created_at: iso(Date.now()), created_by: ME, ...(table === "activities" ? { in_progress: false, ended_at: null, data: {} } : {}), ...(table === "tasks" ? { repeat_hours: null, category: "task", completed_at: null, repeat_until: null, assigned_to: null, snoozed_until: null, skipped_at: null, source: "custom", template_key: null } : {}), ...(table === "illnesses" ? { was_sick: true, medicines: [], ended_on: null, source: "manual", document_id: null } : {}), ...(table === "documents" ? { doctor_name: null, notes: null } : {}), ...(TABLE_DEFAULTS[table] ? TABLE_DEFAULTS[table]() : {}), ...p })); rows.push(...out);
+        if (table === "babies") out.forEach(birthOnInsert);
       } else {
+        if (op === "update" && table === "babies" && ["birth_status", "arrival_confirmed_by", "arrival_confirmed_at"].some(k => k in payload))
+          return { data: null, error: { code: "42501", message: "The arrival is confirmed by a parent with confirm_arrival", hint: "kangaboo:arrival_via_function" } };
         out = rows.filter(r => f.every(fn => fn(r)));
-        if (op === "update") out.forEach(r => { const wasDone = !!r.completed_at; Object.assign(r, payload);
+        // the medicine triggers (records, dose tasks, plans): one refused row refuses the whole statement
+        const guarded = new Map();
+        if (op === "update" && table === "activities") for (const r of out) { const g = guardMedicineUpdate(r, payload); if (g.error) return { data: null, error: g.error }; guarded.set(r, g.row); }
+        if (op === "update" && table === "tasks") for (const r of out) { const e = guardPlanTask(r, payload, false); if (e) return { data: null, error: e }; }
+        if (op === "delete" && table === "tasks") for (const r of out) { const e = guardPlanTask(r, null, true); if (e) return { data: null, error: e }; }
+        if (op === "update" && table === "medications") for (const r of out) { const e = guardPlanChange(r, payload); if (e) return { data: null, error: e }; }
+        if (op === "update") out.forEach(r => { const wasDone = !!r.completed_at; Object.assign(r, guarded.get(r) || payload);
           // like the database trigger: who ticked a task off (cleared when unticked)
           if (table === "tasks" && "completed_at" in payload) r.completed_by = payload.completed_at ? (wasDone ? r.completed_by : ME) : null; });
         if (op === "delete") { if (opts.rlsBlocksDelete && table !== "activities") out = []; out.forEach(r => rows.splice(rows.indexOf(r), 1)); }
@@ -283,8 +728,18 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
       }
       // Medicine dose safety: same rules as supabase/migrations/20261129100000_medicine_dose_safety.sql
       // (tests/db/test_medicine_dose.py proves the real SQL; this lets the browser suite drive the app's side).
-      if (window.__doseFnMissing && /^record_(medicine|unscheduled)_dose$/.test(name)) return { data: null, error: { code: "PGRST202", message: "Could not find the function public." + name } };
-      if (window.__doseError && /^record_(medicine|unscheduled)_dose$/.test(name)) return { data: null, error: window.__doseError };   // tests: any other server answer
+      if (window.__doseFnMissing && /^record_(medicine_dose|unscheduled_dose|medicine_entry)$/.test(name)) return { data: null, error: { code: "PGRST202", message: "Could not find the function public." + name } };
+      if (window.__doseError && /^record_(medicine_dose|unscheduled_dose|medicine_entry)$/.test(name)) return { data: null, error: window.__doseError };   // tests: any other server answer
+      // The server BEFORE the Medicine Safety Integrity migration has none of its new functions (window.__oldServer)
+      if (NEW_MED_FNS.includes(name) && oldServer()) return { data: null, error: { code: "PGRST202", message: "Could not find the function public." + name + " in the schema cache" } };
+      // real production today (window.__oldServer = "prod"): not even the Release 1 dose functions
+      if (PROD_MISSING_FNS.includes(name) && prodServer()) { window.__prodMissing = (window.__prodMissing || 0) + 1; return { data: null, error: { code: "PGRST202", message: "Could not find the function public." + name + " in the schema cache" } }; }
+      if (name === "update_medicine_course" && window.__courseFnMissing) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.update_medicine_course" } };
+      if (MED_FNS[name] && !oldServer()) {
+        if (/^record_/.test(name)) window.__doseCalls = (window.__doseCalls || 0) + 1;
+        if (name === "update_medicine_course") window.__courseEdits = (window.__courseEdits || 0) + 1;
+        return medCall(ME, name, args);
+      }
       if (name === "record_medicine_dose" || name === "record_unscheduled_dose") {
         window.__doseCalls = (window.__doseCalls || 0) + 1;
         const prior = db.activities.find(a => a.id === args.p_client_id);
@@ -293,6 +748,12 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
         if (name === "record_medicine_dose") {
           const t = db.tasks.find(x => x.id === args.p_task_id);
           if (!t) return { data: null, error: { code: "P0002", message: "Dose not found", hint: "kangaboo:dose_missing" } };
+          if (!t.completed_at && args.p_status === "Given" && !args.p_confirm) {
+            const win = Math.max((t.repeat_hours || 0) * 3600000, 30 * 60000);
+            const rec = db.activities.filter(a => a.baby_id === t.baby_id && a.kind === "medicine" && (a.title.toLowerCase() === t.title.toLowerCase() || (t.medication_id && a.data?.medication_id === t.medication_id)) && /Given/.test(a.details || "") && Math.abs(new Date(a.occurred_at) - new Date(at)) < win)[0];
+            if (rec) return { data: null, error: { code: "P0001", message: "This medicine was already recorded as given within its interval", hint: "kangaboo:dose_too_soon", details: JSON.stringify({ recorded_at: rec.occurred_at, recorded_by: rec.created_by, activity_id: rec.id, due_at: t.due_at }) } };
+            if (t.due_at && new Date(t.due_at) - new Date(at) > 3600000) return { data: null, error: { code: "P0001", message: "This dose is not due for more than an hour", hint: "kangaboo:dose_early", details: JSON.stringify({ due_at: t.due_at }) } };
+          }
           if (t.completed_at) { const a = db.activities.find(x => x.data?.dose_task_id === t.id); return { data: { result: "already_done", status: t.skipped_at ? "Skipped" : "Given", recorded_by: a?.created_by || t.completed_by, recorded_at: a?.occurred_at || t.completed_at }, error: null }; }
           db.activities.push({ ...base, id: args.p_client_id, family_id: t.family_id, baby_id: t.baby_id, kind: "medicine", title: t.title, details: ["Medicine status: " + args.p_status, args.p_note].filter(Boolean).join(" · "), occurred_at: at, data: { status: args.p_status, dose_task_id: t.id, medication_id: t.medication_id } });
           const now = iso(Date.now()); t.completed_at = now; t.completed_by = ME; if (args.p_status === "Skipped") t.skipped_at = now;
@@ -306,12 +767,17 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
         const m = db.medications.find(x => x.id === args.p_medication_id);
         if (!m) return { data: null, error: { code: "P0002", message: "Medicine not found", hint: "kangaboo:medicine_missing" } };
         if (!args.p_confirm_extra) {
-          const recent = db.activities.filter(a => a.baby_id === m.baby_id && a.kind === "medicine" && a.title.toLowerCase() === m.name.toLowerCase() && /Given/.test(a.details || "") && new Date(at) - new Date(a.occurred_at) < 30 * 60000 && new Date(a.occurred_at) - new Date(at) < 5 * 60000).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0];
+          const recent = db.activities.filter(a => a.baby_id === m.baby_id && a.kind === "medicine" && (a.title.toLowerCase() === m.name.toLowerCase() || a.data?.medication_id === m.id) && /Given/.test(a.details || "") && Math.abs(new Date(at) - new Date(a.occurred_at)) < Math.max((m.repeat_hours || 0) * 3600000, 30 * 60000)).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0];
           if (recent) return { data: { result: "recent", activity_id: recent.id, recorded_by: recent.created_by, recorded_at: recent.occurred_at }, error: null };
         }
-        db.activities.push({ ...base, id: args.p_client_id, family_id: m.family_id, baby_id: m.baby_id, kind: "medicine", title: m.name, details: ["Medicine status: Given", m.dose, args.p_confirm_extra ? "Extra dose" : ""].filter(Boolean).join(" · "), occurred_at: at, data: { status: "Given", medication_id: m.id, ...(args.p_confirm_extra ? { extra: true } : {}) } });
+        const cov = db.tasks.filter(t => t.medication_id === m.id && !t.completed_at && t.due_at && new Date(t.due_at) - new Date(at) <= 3600000).sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
+        db.activities.push({ ...base, id: args.p_client_id, family_id: m.family_id, baby_id: m.baby_id, kind: "medicine", title: m.name, details: ["Medicine status: Given", m.dose, args.p_confirm_extra ? "Extra dose" : ""].filter(Boolean).join(" · "), occurred_at: at, data: { status: "Given", medication_id: m.id, ...(args.p_confirm_extra ? { extra: true } : {}), ...(cov ? { dose_task_id: cov.id } : {}) } });
         let nextId = null, nextDue = null;
-        if (m.repeat_hours && m.active && !db.tasks.some(t => t.medication_id === m.id && !t.completed_at)) {
+        if (cov) {
+          cov.completed_at = iso(Date.now()); cov.completed_by = ME;
+          if (cov.repeat_hours) { const step = cov.repeat_hours * 3600000; let n = new Date(cov.due_at).getTime() + step; while (n <= Date.now()) n += step;
+            if (!cov.repeat_until || n <= new Date(cov.repeat_until).getTime()) { nextId = id(); nextDue = iso(n); db.tasks.push({ ...cov, id: nextId, due_at: nextDue, completed_at: null, completed_by: null, skipped_at: null, created_at: iso(Date.now()) }); } }
+        } else if (m.repeat_hours && m.active && !db.tasks.some(t => t.medication_id === m.id && !t.completed_at)) {
           const n = new Date(at).getTime() + m.repeat_hours * 3600000, until = args.p_until ? new Date(args.p_until).getTime() : null;
           if (!until || n < until) { nextId = id(); nextDue = iso(n); db.tasks.push({ id: nextId, family_id: m.family_id, baby_id: m.baby_id, title: m.name, description: m.dose || "", due_at: nextDue, repeat_hours: m.repeat_hours, category: "medicine", medication_id: m.id, ...(args.p_until ? { repeat_until: args.p_until } : {}), completed_at: null, created_at: iso(Date.now()), created_by: ME }); }
         }
@@ -337,6 +803,21 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
         if (db.families[0].pending_owner !== ME) return { data: null, error: { message: "There is no ownership offer for you in this family" } };
         db.family_members.forEach(m => { if (m.role === "owner") m.role = "parent"; if (m.user_id === ME) m.role = "owner"; }); db.families[0].pending_owner = null; return { data: null, error: null };
       }
+      // A medicine course edit moves its open dose (migration 20261203110000; tests/db/test_medicine_dose.py proves the SQL)
+      if (name === "update_medicine_course") {
+        window.__courseEdits = (window.__courseEdits || 0) + 1;
+        if (!["owner", "parent"].includes(myRole())) return { data: null, error: { code: "42501", message: "Only a parent of this child can change a medicine plan" } };
+        const m = db.medications.find(x => x.id === args.p_medication_id); if (!m) return { data: null, error: { code: "P0002", message: "Medicine not found", hint: "kangaboo:medicine_missing" } };
+        Object.assign(m, { name: args.p_name, dose: args.p_dose, kind: args.p_kind || m.kind, repeat_hours: args.p_repeat_hours, notes: args.p_notes, ...(args.p_end_on ? { end_on: args.p_end_on } : {}) });
+        const last = db.activities.filter(a => a.kind === "medicine" && (a.data?.medication_id === m.id || a.title.toLowerCase() === m.name.toLowerCase()) && /Given/.test(a.details || "")).map(a => a.occurred_at).sort().pop();
+        for (const t of db.tasks.filter(x => x.medication_id === m.id && !x.completed_at)) {
+          const until = args.p_end_on ? args.p_until : t.repeat_until;
+          let due = t.due_at; if (args.p_repeat_hours && args.p_repeat_hours !== t.repeat_hours && last) due = iso(new Date(last).getTime() + args.p_repeat_hours * 3600000);
+          if (until && due && new Date(due) > new Date(until)) db.tasks.splice(db.tasks.indexOf(t), 1);
+          else Object.assign(t, { title: args.p_name, description: args.p_dose || "", repeat_hours: args.p_repeat_hours, repeat_until: until, due_at: due });
+        }
+        return { data: { result: "updated" }, error: null };
+      }
       if (name === "correct_medicine_dose") {   // same rules as the migration; the real SQL is proven in tests/db/test_medicine_dose.py
         const a = db.activities.find(x => x.id === args.p_activity_id); if (!a) return { data: null, error: { message: "Record not found" } };
         const t = db.tasks.find(x => x.id === a.data?.dose_task_id);
@@ -348,25 +829,61 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
       }
       // Care profile: same rules as supabase/migrations/20261201130000_child_care_profile.sql (tests/db/test_care_profile.py
       // proves the real SQL): owners and parents only; per-key merge, last writer wins by the time of the decision.
+      // The arrival (migration 20261204300000): owners and parents only, a birth date not ahead; already born: unchanged
+      if (name === "confirm_arrival") {
+        window.__arrivalCalls = (window.__arrivalCalls || 0) + 1;
+        if (window.__offline || opts.offline) return { data: null, error: { message: "TypeError: Failed to fetch" } };
+        if (!["owner", "parent"].includes(myRole())) return { data: null, error: { code: "42501", message: "Only a parent of this child can confirm the arrival" } };
+        const k = db.babies.find(x => x.id === args.p_baby); if (!k) return { data: null, error: { code: "42501", message: "Only a parent of this child can confirm the arrival" } };
+        if (!args.p_dob || args.p_dob > phoneDay()) return { data: null, error: { code: "22023", message: "Choose the birth date (today or earlier)" } };
+        if (k.birth_status !== "born") {
+          Object.assign(k, { birth_status: "born", date_of_birth: args.p_dob, name: String(args.p_name || "").trim() || k.name, gender: args.p_gender || k.gender, arrival_confirmed_by: ME, arrival_confirmed_at: iso(Date.now()) });
+          let row = db.child_care_profiles.find(r => r.baby_id === k.id); if (!row) { row = { baby_id: k.id, family_id: k.family_id, prefs: {}, version: 1 }; db.child_care_profiles.push(row); }
+          row.prefs["birth.status"] = { v: "born", at: iso(Date.now()), by: ME };
+        }
+        return { data: JSON.parse(JSON.stringify(k)), error: null };
+      }
       if (name === "set_care_profile") {
         window.__cpCalls = (window.__cpCalls || 0) + 1;
         if (window.__cpFail) return { data: null, error: window.__cpFail };
         if (!["owner", "parent"].includes(myRole())) return { data: null, error: { code: "42501", message: "Only a parent of this child can change its care profile" } };
         const b = db.babies.find(x => x.id === args.p_baby); if (!b) return { data: null, error: { code: "42501", message: "Only a parent of this child can change its care profile" } };
+        const bst = (args.p_changes || {})["birth.status"];   // 'expected' only while not born (the column follows); 'born' only as an echo
+        if (bst) { if (bst.v === "expected" && b.birth_status !== "born") b.birth_status = "expected";
+          else if (!(bst.v === "born" && b.birth_status === "born")) return { data: null, error: { code: "42501", message: "The arrival is confirmed by a parent with confirm_arrival" } }; }
         let row = db.child_care_profiles.find(r => r.baby_id === args.p_baby);
         if (!row) { row = { baby_id: b.id, family_id: b.family_id, prefs: {}, version: 1 }; db.child_care_profiles.push(row); }
         for (const [k, e] of Object.entries(args.p_changes || {})) {
           if (!/^[a-z0-9_]{1,24}(\.[a-z0-9_]{1,32})?$/.test(k) || !e || typeof e !== "object" || !("v" in e)) return { data: null, error: { code: "22023", message: "not a care-profile key: " + k } };
-          const at = new Date(Math.min(Date.parse(e.at || iso(Date.now())), Date.now() + 300000)).toISOString(), old = row.prefs[k];
+          const at = new Date(Math.min(Date.parse(e.at || iso(Date.now())), Date.now())).toISOString(), old = row.prefs[k];
           if (!old || Date.parse(at) >= Date.parse(old.at)) row.prefs[k] = { v: e.v, at, by: ME };
         }
         row.updated_at = iso(Date.now()); row.updated_by = ME;
         return { data: JSON.parse(JSON.stringify(row.prefs)), error: null };
       }
+      // Family overview in one request (supabase/migrations/20261203300000_family_glance.sql; tests/db/test_family_glance.py
+      // proves the real SQL). Built from the same table reads, so this fake's visibility rules apply as RLS would.
+      if (name === "family_glance") {
+        window.__glanceCalls = (window.__glanceCalls || 0) + 1;
+        if (window.__glanceFnMissing) return { data: null, error: { code: "PGRST202", message: "Could not find the function public.family_glance" } };
+        const ids = [...new Set(args.p_baby_ids || [])], K = ["feeding", "food", "diaper", "potty"], F = "id,baby_id,kind,title,occurred_at,created_by,in_progress";
+        try {
+        const running = q("activities").select(F).in("baby_id", ids).eq("in_progress", true)._now().data || [];
+        const rows = [], tasks = [];
+        for (const id of ids) {
+          const r = q("activities").select(F).eq("baby_id", id).in("kind", K).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(60)._now().data || [];
+          for (const k of K) if (!r.some(a => a.kind === k)) r.push(...(q("activities").select(F).eq("baby_id", id).eq("kind", k).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(1)._now().data || []));
+          rows.push(...r);
+          tasks.push(...(q("tasks").select("id,baby_id,title,due_at,category,source,description,completed_at").eq("baby_id", id).is("completed_at", null).order("due_at").limit(8)._now().data || []));
+        }
+        rows.sort((a, b) => String(b.occurred_at).localeCompare(String(a.occurred_at)));
+        return { data: { running, rows, tasks }, error: null };
+        } catch (error) { return { data: null, error }; }
+      }
       if (name === "remove_family_member") { const i = db.family_members.findIndex(m => m.user_id === args.p_user); if (i >= 0) db.family_members.splice(i, 1); return { data: null, error: null }; }
       return { data: "fam1", error: null };
     },
-    auth: { getSession: async () => ({ data: { session: sess } }), onAuthStateChange: () => {}, signOut: async () => ({}), signInWithPassword: async () => ({ data: { session: sess } }),
+    auth: { getSession: async () => ({ data: { session: sess } }), onAuthStateChange: cb => { window.__authCb = cb; return { data: { subscription: { unsubscribe() { } } } }; },   // tests: __authCb("SIGNED_OUT", null) signOut: async () => ({}), signInWithPassword: async () => ({ data: { session: sess } }),
       refreshSession: async () => { window.__refreshes = (window.__refreshes || 0) + 1; if (window.__refreshFails) return { data: { session: null }, error: { message: "Invalid Refresh Token: Refresh Token Not Found" } }; window.__authExpired = false; return { data: { session: sess }, error: null }; },
       signUp: async ({ options } = {}) => { window.__signUpData = options?.data || null; return { data: { session: null, user: { id: "new-user", user_metadata: options?.data || {} } }, error: null }; },
       updateUser: async ({ data } = {}) => { sess.user.user_metadata = { ...(sess.user.user_metadata || {}), ...(data || {}) }; return { data: { user: JSON.parse(JSON.stringify(sess.user)) }, error: null }; } },
@@ -472,7 +989,8 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
   if (kids[1] && cfg.names && cfg.names[1]) kids[1].name = cfg.names[1];
   if (cfg.sibling) {   // a second child with its own birthday, gender and records (siblings of different ages)
     kids.push({ id: "baby2", family_id: "fam1", name: cfg.sibling.name, date_of_birth: ld(now - cfg.sibling.ageDays * DAY), gender: cfg.sibling.gender,
-      photo_path: null, custom_activities: [], hidden_suggestions: [], auto_daily_tasks: true, created_at: iso(now - cfg.sibling.ageDays * DAY + DAY) });
+      photo_path: null, custom_activities: [], hidden_suggestions: [], auto_daily_tasks: true, created_at: iso(now - cfg.sibling.ageDays * DAY + DAY),
+      birth_status: "born", arrival_confirmed_by: ME, arrival_confirmed_at: iso(now - cfg.sibling.ageDays * DAY + DAY) });
   }
   // Replace the test suite's generic newborn day with records that fit each child's age.
   db.activities = []; db.growth_records = []; db.tasks = []; db.documents = []; db.notifications = []; db.reminder_rules = [];
@@ -511,7 +1029,7 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
     [-2, -1, 0].forEach(function (k) {
       var d0 = midnight(now) + k * DAY, s = hoursAt(d0, p.bed), e = Math.min(hoursAt(d0 + DAY, p.up), until - 20 * M);
       if (e - s < H) return;
-      if (p.wake) { var t = s; while (t + p.wake * H < e) { sleeps.push([t, t + p.wake * H, "Night sleep"]); fedTimes.push(t + p.wake * H + 4 * M); t += p.wake * H + 35 * M; } sleeps.push([t, e, "Night sleep"]); }
+      if (p.wake) { var t = s; while (t + p.wake * H < e) { sleeps.push([t, t + p.wake * H, "Night sleep"]); fedTimes.push(t + p.wake * H + 4 * M); t += p.wake * H + 35 * M; } if (e - t > 5 * M) sleeps.push([t, e, "Night sleep"]); }
       else sleeps.push([s, e, "Night sleep"]);
       // days
       var ds = hoursAt(d0 + DAY, p.up), de = hoursAt(d0 + DAY, p.bed), t2 = ds + p.awake * H, i = 0;
@@ -716,7 +1234,9 @@ window.__photoSvg = function (key) {   // the server's sample photo, drawn here 
     db.babies = list.map(function (k, i) {
       var dms = new Date(k.dob + "T00:00:00").getTime();
       return { id: "baby" + (i + 1), family_id: "fam1", name: k.name, date_of_birth: k.dob, gender: k.gender, photo_path: null, custom_activities: [], hidden_suggestions: [], auto_daily_tasks: true,
-        created_at: iso(Math.min(now - 20 * DAY, dms + DAY) + i * 1000) };
+        created_at: iso(Math.min(now - 20 * DAY, dms + DAY) + i * 1000),
+        // the server's word (migration 20261204300000): a born child's arrival was confirmed by a parent; a due date ahead is expected
+        birth_status: dms > now ? "expected" : "born", arrival_confirmed_by: dms > now ? null : ME, arrival_confirmed_at: dms > now ? null : iso(Math.min(now, dms + DAY)) };
     });
     kids = db.babies;
     // the family's decisions: made when the child was `sinceM` months old (never in the future), by Diksha or Rahul

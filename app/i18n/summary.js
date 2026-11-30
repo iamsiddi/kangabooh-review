@@ -49,6 +49,6 @@ I18N.extend({ en: {
   summary_s_avg: "हर दिन का औसत: ", summary_s_line: "दूध {feeds} बार{ml}, नींद {sleep}, डायपर {diapers}{meals}", summary_s_ml: ", बोतल {n} ml", summary_s_meals: ", खाना {n} बार",
   summary_s_mem_one: "📸 {n} नई याद", summary_s_mems: "📸 {n} नई यादें", summary_s_title: "{name} – सारांश",
   summary_copied: "सारांश कॉपी हो गया। इसे WhatsApp या ईमेल में पेस्ट करें।", summary_no_share: "इस फ़ोन से शेयर नहीं हो पाया।",
-  summary_th_day: "दिन", summary_th_feeds: "दूध", summary_th_bottle: "बोतल", summary_th_breast: "माँ का दूध", summary_th_sleep: "नींद", summary_th_wet_poop: "गीला / पॉटी", summary_min_short: "{n} मिनट",
+  summary_th_day: "दिन", summary_th_feeds: "दूध", summary_th_bottle: "बोतल", summary_th_breast: "स्तनपान", summary_th_sleep: "नींद", summary_th_wet_poop: "गीला / पॉटी", summary_min_short: "{n} मिनट",
   sh_role_mom: "माँ", sh_role_dad: "पापा", sh_role_partner: "पार्टनर",
 } });

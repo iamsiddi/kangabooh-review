@@ -1,4 +1,4 @@
-/* Baby Companion · sleep sounds.
+/* Kangabooh · sleep sounds.
    Every sound is generated on the phone: no audio files, no downloads, works offline.
    Noises are made from random numbers and simple filters; lullabies are public-domain
    melodies (all published before 1900) played as a soft music box.

@@ -43,6 +43,12 @@ I18N.extend({ en: {
   assistant_urgent_vomit: "Green or bloody vomit needs a doctor urgently.",
   assistant_urgent_fever_under3: "A fever (38°C / 100.4°F or more) in a baby under 3 months needs a doctor straight away, even if they seem well.",
   assistant_urgent_emergency: "In an emergency call 112 / 108 or go to the nearest hospital.",
+  // audit v3 C-02 (3 Dec 2026): new urgent lines; they only say where to get help (wording pending the paediatrician's review)
+  assistant_urgent_choking: "If your baby is choking, call 112 / 108 now.",
+  assistant_urgent_swallowed: "If your baby has swallowed a battery, coin, magnet or anything that could be harmful, get emergency help now: call 112 / 108.",
+  assistant_urgent_overdose: "If your baby was given too much medicine or a double dose, get medical help now: call 112 / 108 or a poisons information helpline.",
+  assistant_urgent_head_injury: "After a fall or a hit to the head, get your baby checked by a doctor now; call 112 / 108 if you're worried.",
+  assistant_urgent_soft_spot: "A sunken soft spot needs a doctor urgently.",
   // asking before anything is sent to the AI service
   assistant_consent: "Use AI for this?\n\nWhat you ask, and the recent logs it needs, are sent to Anthropic (an AI service) to get the answer. You can turn this off any time in More › Privacy & data.",
   assistant_consent_ok: "Allow", assistant_consent_no: "Not now", assistant_consent_off: "AI features are off. Turn them on in More › Privacy & data.",
@@ -83,6 +89,12 @@ I18N.extend({ en: {
   assistant_urgent_vomit: "हरी या खून वाली उल्टी हो, तो तुरंत डॉक्टर को दिखाना ज़रूरी है।",
   assistant_urgent_fever_under3: "3 महीने से छोटे बच्चे को बुखार (38°C / 100.4°F या ज़्यादा) हो, तो तुरंत डॉक्टर को दिखाएँ, भले ही बच्चा ठीक लगे।",
   assistant_urgent_emergency: "आपात स्थिति में 112 / 108 पर फ़ोन करें या नज़दीकी अस्पताल जाएँ।",
+  // NEW (3 Dec 2026, audit v3 C-02): first draft, flagged for the native and clinical review round
+  assistant_urgent_choking: "अगर बच्चे का गला अटक गया है (दम घुट रहा है), तो तुरंत 112 / 108 पर फ़ोन करें।",
+  assistant_urgent_swallowed: "अगर बच्चे ने बैटरी, सिक्का, चुंबक या कोई नुकसानदेह चीज़ निगल ली है, तो तुरंत आपातकालीन मदद लें: 112 / 108 पर फ़ोन करें।",
+  assistant_urgent_overdose: "अगर बच्चे को ज़्यादा दवा या दोहरी खुराक दे दी गई है, तो तुरंत चिकित्सा मदद लें: 112 / 108 या ज़हर-सूचना हेल्पलाइन पर फ़ोन करें।",
+  assistant_urgent_head_injury: "गिरने या सिर पर चोट लगने के बाद बच्चे को तुरंत डॉक्टर को दिखाएँ; चिंता हो तो 112 / 108 पर फ़ोन करें।",
+  assistant_urgent_soft_spot: "सिर का तालू धँसा हुआ लगे, तो तुरंत डॉक्टर को दिखाना ज़रूरी है।",
   assistant_consent: "इसके लिए AI इस्तेमाल करें?\n\nआप जो पूछते हैं, और जवाब के लिए ज़रूरी हाल की एंट्री, जवाब पाने के लिए Anthropic (एक AI सेवा) को भेजी जाती हैं। आप इसे कभी भी 'More › Privacy & data' में बंद कर सकते हैं।",
   assistant_consent_ok: "अनुमति दें", assistant_consent_no: "अभी नहीं", assistant_consent_off: "AI सुविधाएँ बंद हैं। इन्हें 'More › Privacy & data' में चालू करें।",
 } });

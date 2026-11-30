@@ -85,3 +85,68 @@ body[data-mode="dark"] .gj-sec { background: rgba(255, 255, 255, .04); }
 body[data-mode="dark"] .exp-sec { background: rgba(255, 255, 255, .04); }
 body[data-mode="dark"] .exp-ask { background: rgba(246, 227, 168, .08); border-color: rgba(246, 227, 168, .16); }
 body[data-mode="dark"] .exp-card .exp-due { color: #9fd8c9; }
+
+/* ---------- One design language (audit v3, "second design era"): the Growing Journey, Chapter 0 and the settings
+   sheet use Today's own surfaces: tinted, borderless, the lane radius (20 px) and soft elevation; the controls are the
+   log forms' chips (white pills with a soft shadow; the chosen one in deep ink, amber at night). ---------- */
+/* Today's question card: a calm tinted lane, no outline; answers are lane buttons */
+.gj-card { border: 0; border-radius: 20px; padding: 14px 14px 12px;
+  background: color-mix(in srgb, var(--kb-biscuit, #F2E3C9) 45%, var(--card, #fff)); box-shadow: none; }
+.gj-card h3 { font: 800 16.5px/1.3 var(--kb-ui); color: var(--kb-ink); overflow-wrap: break-word; }
+.gj-card p { font: 600 13.5px/1.4 var(--kb-ui); color: var(--kb-ink-2); }
+.gj-actions .gj-act { border: 0 !important; border-radius: 14px; font: 800 14.5px/1.2 var(--kb-ui); }
+.gj-actions .gj-act.secondary { background: var(--card) !important; color: var(--kb-ink) !important; box-shadow: var(--kb-hl), 0 6px 14px -10px rgba(11, 53, 54, .55) !important; }
+.gj-actions .gj-act.primary { background: var(--kb-ink) !important; color: #fff !important; box-shadow: 0 10px 20px -12px rgba(11, 53, 54, .7) !important; }
+.gj-never { font-weight: 800; }
+body[data-mode="dark"] .gj-card { background: var(--peach); border: 0; }
+body[data-mode="dark"] .gj-card h3 { color: var(--ink); }
+body[data-mode="dark"] .gj-card p { color: var(--soft-ink); }
+body[data-mode="dark"] .gj-actions .gj-act.secondary { background: rgba(255, 236, 210, .07) !important; color: var(--ink) !important; box-shadow: none !important; }
+body[data-mode="dark"] .gj-actions .gj-act.primary { background: var(--accent) !important; color: #071315 !important; }
+
+/* The chapter card (also Chapter 0 "Waiting for you"): mint, borderless, the same radius as the lanes */
+.ls-card.ls-v2 { border: 0; border-radius: 20px; box-shadow: none;
+  background: linear-gradient(135deg, var(--kb-mint, #DDF3EC), color-mix(in srgb, var(--kb-mint, #DDF3EC) 45%, var(--card, #fff))); }
+.ls-v2 .ls-more { border-top-color: color-mix(in srgb, var(--kb-teal) 16%, transparent); }
+body[data-mode="dark"] .ls-card.ls-v2 { background: var(--mint); border: 0; }
+
+/* "Make Kangabooh work for your family": sections are tinted cards; the three-way choices are the log form's
+   segmented "When" control (a soft track, the chosen one lifted in white); potty stages are tile chips. */
+.gj-sec, .exp-sec { border: 0; border-radius: 20px; padding: 14px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); }
+.gj-sec h3, .exp-sec h3, .exp-ask h3 { font: 800 16.5px/1.3 var(--kb-display); letter-spacing: -.01em; color: var(--kb-ink); }
+.gj-seg { gap: 2px; padding: 3px; border-radius: 16px; background: var(--track); flex-wrap: nowrap; flex: 1 1 100%; width: 100%; }
+.gj-seg .chip { flex: 1 1 0; min-width: 0; border: 0 !important; border-radius: 13px !important; background: transparent !important; box-shadow: none !important;
+  color: var(--soft-ink) !important; font: 800 13.5px/1.2 var(--kb-ui); padding: 6px 6px; }
+.gj-seg .chip.on, .gj-seg .chip[aria-checked="true"] { background: var(--card) !important; color: var(--kb-ink) !important; box-shadow: 0 4px 10px -6px rgba(11, 53, 54, .45) !important; }
+.gj-stages .chip { border: 0 !important; border-radius: 14px !important; background: var(--card) !important; color: var(--kb-ink) !important;
+  box-shadow: var(--kb-hl), 0 6px 14px -10px rgba(11, 53, 54, .55) !important; font-weight: 800; }
+.gj-stages .chip.on, .gj-stages .chip[aria-checked="true"] { background: var(--kb-ink) !important; color: #fff !important; }
+.gj-row { border-top-color: var(--line); }
+@media (max-width: 300px) { .gj-seg { flex-wrap: wrap; } .gj-seg .chip { flex: 1 1 100%; } }
+body[data-mode="dark"] .gj-sec, body[data-mode="dark"] .exp-sec { background: var(--card); box-shadow: var(--shadow); }
+body[data-mode="dark"] .gj-sec h3, body[data-mode="dark"] .exp-sec h3, body[data-mode="dark"] .exp-ask h3 { color: var(--ink); }
+body[data-mode="dark"] .gj-seg .chip.on, body[data-mode="dark"] .gj-seg .chip[aria-checked="true"] { background: #2A3836 !important; color: var(--ink) !important; box-shadow: none !important; }
+body[data-mode="dark"] .gj-stages .chip { background: rgba(255, 236, 210, .07) !important; color: var(--ink) !important; box-shadow: none !important; }
+body[data-mode="dark"] .gj-stages .chip.on, body[data-mode="dark"] .gj-stages .chip[aria-checked="true"] { background: var(--accent) !important; color: #071315 !important; }
+
+/* Chapter 0: the "arrived?" question is a butter lane, borderless */
+.exp-ask { border: 0; border-radius: 20px; background: var(--kb-butter, #FBEFC9); }
+body[data-mode="dark"] .exp-ask { background: var(--butter); border: 0; }
+.exp-inv { border: 0 !important; border-radius: 16px; background: var(--kb-mint) !important; box-shadow: none !important; }
+body[data-mode="dark"] .exp-inv { background: var(--mint) !important; }
+
+/* The growing-up timeline: one card, a soft rail, chapter steps in teal like the chapter path */
+.gj-timeline { margin: 0; padding: 8px 14px 8px 28px; border-left: 0; border-radius: 22px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); position: relative; }
+.gj-timeline::before { content: ""; position: absolute; left: 19px; top: 22px; bottom: 22px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--kb-teal) 22%, transparent); }
+.gj-timeline li { padding: 9px 0 9px 10px; }
+.gj-timeline li + li { border-top: 1px solid var(--line); }
+.gj-timeline li::before { left: -14px; top: 16px; width: 10px; height: 10px; border: 2px solid var(--kb-teal); }
+.gj-timeline li.gj-tl-chapter::before { background: var(--kb-teal); }
+.gj-timeline time { font: 800 11.5px/1.2 var(--kb-ui); letter-spacing: .04em; color: var(--kb-teal); opacity: 1; }
+.gj-timeline span { font: 700 15px/1.35 var(--kb-ui); color: var(--kb-ink); overflow-wrap: break-word; }
+.gj-timeline li.gj-tl-chapter span { font-family: var(--kb-display); font-weight: 800; }
+body[data-mode="dark"] .gj-timeline { background: var(--card); box-shadow: var(--shadow); }
+body[data-mode="dark"] .gj-timeline time { color: var(--accent); }
+body[data-mode="dark"] .gj-timeline span { color: var(--ink); }
+body[data-mode="dark"] .gj-timeline li::before { border-color: var(--accent); background: var(--card); }
+body[data-mode="dark"] .gj-timeline li.gj-tl-chapter::before { background: var(--accent); }
