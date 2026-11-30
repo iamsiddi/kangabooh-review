@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boo Reference Sheet</title>
+<link rel="stylesheet" href="kangaboo.css">
+<style>
+  :root { --mint: #ABDACF; --mint-2: #CAEEE4; }
+  .hero { padding: 44px 0 6px; }
+  .masters { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 14px; margin-top: 16px; }
+  .masters figure { margin: 0; border-radius: 30px; background: linear-gradient(180deg, var(--mint), var(--mint-2)); display: grid; place-items: end center; overflow: hidden; position: relative; aspect-ratio: 3 / 4; }
+  .masters figure img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+  .masters figcaption { position: absolute; top: 12px; left: 14px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.85); padding: 5px 10px; border-radius: 999px; }
+  .lock { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 24px; align-items: start; }
+  .pinned { position: relative; border-radius: 30px; background: linear-gradient(180deg, var(--mint), var(--mint-2)); }
+  .pinned img { display: block; width: 100%; }
+  .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 3px #fff; }
+  .rules { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+  .rules li { counter-increment: r; display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--hair); font-size: 15px; }
+  .rules li:first-child { border-top: 0; }
+  .rules li::before { content: counter(r); width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+  .rules b { display: block; } .rules span b { display: inline; }
+  .rules span { color: var(--ink-2); }
+  .props { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .props div { background: #fff; border-radius: 18px; padding: 12px 14px; box-shadow: var(--lift-1); font-size: 13px; color: var(--ink-2); }
+  .props b { display: block; font-family: var(--font-display); font-variation-settings: "SOFT" 100; font-size: 26px; color: var(--ink); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+  .sw { border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--lift-1); font-size: 12px; } .sw div { height: 56px; } .sw p { margin: 0; padding: 7px 10px 9px; line-height: 1.35; } .sw b { display: block; font-size: 12.5px; } .sw code { background: none; padding: 0; font-size: 11.5px; }
+  .shots { width: 100%; }
+  .shots td:first-child { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; font-weight: 700; white-space: nowrap; color: var(--fur-deep); }
+  .shots td:nth-child(2) { font-weight: 800; white-space: nowrap; }
+  .shots td { font-size: 14px; line-height: 1.5; }
+  .st { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+  .st.ok { background: var(--change-soft); color: #2C6B5E; } .st.todo { background: var(--pouch); color: var(--fur-deep); } .st.part { background: var(--sleep-soft); color: #4B47A0; }
+  .group-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 40px 0 10px; }
+  .group-h h3 { font-size: 22px; margin: 0; } .group-h span { color: var(--ink-2); font-size: 14px; }
+  .layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .layers div { border-radius: 20px; padding: 12px; text-align: center; font-size: 13px; font-weight: 700; background: #fff; box-shadow: var(--lift-1); }
+  .layers i { display: block; height: 70px; border-radius: 14px; margin-bottom: 8px; }
+  pre.prompt { white-space: pre-wrap; background: #fff; border-radius: 22px; padding: 18px; box-shadow: var(--lift-1); font-size: 13px; line-height: 1.6; margin: 0; }
+  .check { columns: 2; column-gap: 28px; margin: 0; padding-left: 18px; } .check li { break-inside: avoid; margin-bottom: 6px; }
+  @media (max-width: 820px) { .masters { grid-template-columns: 1fr 1fr; } .masters figure:last-child { grid-column: 1 / -1; aspect-ratio: 1; } .lock { grid-template-columns: 1fr; } .check { columns: 1; } .layers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Boo · production reference sheet · identity frozen 28 Nov 2026</div>
+    <h1 class="display">This is Boo. Exactly this.</h1>
+    <p class="sub">These are the masters you supplied, cut out from the background. Every asset, whether 3D, illustration or animation, must match them. Nothing on this page reinterprets Boo; it describes what's already there so it can be reproduced.</p>
+  </header>
+  <div class="masters">
+    <figure><img src="boo-master/boo-front.png" alt="Boo, front view master"><figcaption>Front · master</figcaption></figure>
+    <figure><img src="boo-master/boo-three-quarter.png" alt="Boo, three-quarter view master"><figcaption>¾ view · master</figcaption></figure>
+    <figure style="aspect-ratio:auto;background:linear-gradient(180deg,var(--mint),var(--mint-2))"><img src="boo-master/boo-pouch-peek.png" alt="Boo peeking from the pouch, app icon master" style="height:auto"><figcaption>Pouch peek · icon master</figcaption></figure>
+  </div>
+  <p style="font-size:13px;color:var(--ink-3);margin:8px 2px 0">Transparent PNGs are in <code>design-lab/boo-master/</code>. These are lab-grade cutouts made from flat images: fine for concepts, not for print. Final assets need native-alpha renders (see the spec below).</p>
+
+  <!-- IDENTITY LOCK -->
+  <h2 class="display">Identity lock: 13 things that never change</h2>
+  <div class="lock">
+    <div class="pinned">
+      <img src="boo-master/boo-front.png" alt="">
+      <span class="pin" style="left:82.9%;top:15.9%">1</span><span class="pin" style="left:19.2%;top:14.6%">2</span><span class="pin" style="left:49.5%;top:19%">3</span>
+      <span class="pin" style="left:33.2%;top:29.5%">4</span><span class="pin" style="left:62.4%;top:38.4%">5</span><span class="pin" style="left:49.5%;top:43%">6</span>
+      <span class="pin" style="left:56%;top:47.5%">7</span><span class="pin" style="left:27%;top:44%">8</span><span class="pin" style="left:48.4%;top:59%">9</span>
+      <span class="pin" style="left:48.4%;top:76.5%">10</span><span class="pin" style="left:24%;top:70.3%">11</span><span class="pin" style="left:32.8%;top:92.1%">12</span>
+    </div>
+    <ol class="rules">
+      <li><div><b>The folded ear is Boo's LEFT ear.</b><span>The tip folds forward and down. In the front view it's on the viewer's right; from the back, on the viewer's left. It's folded in every pose and emotion, and it never straightens.</span></div></li>
+      <li><div><b>Right ear: tall, upright and rounded</b><span>with a dusty-pink inner ear and a soft fur rim. Ears are about as long as the head is tall. They can tilt for emotion but never change length or shape.</span></div></li>
+      <li><div><b>Hair tuft</b><span>is a small swept crest of 3–4 soft strands on the crown, lighter than the body and leaning slightly to Boo's left.</span></div></li>
+      <li><div><b>Brows</b><span>are short, soft brown dashes sitting high above the eyes. They're the main tool for expression.</span></div></li>
+      <li><div><b>Eyes</b><span>are large, round and glossy, deep brown-black with a visible white rim. Each has one large highlight (upper right) and one small one (lower left). They never become anime-style, sparkly or coloured.</span></div></li>
+      <li><div><b>Nose</b><span>is a soft rounded triangle in cocoa brown, matte with a faint sheen, on a short, gentle muzzle.</span></div></li>
+      <li><div><b>Mouth</b><span>is a closed, gentle smile that lifts the cheeks. The mouth opens (pink tongue, no teeth) only for happy, excited and yawning.</span></div></li>
+      <li><div><b>Cheeks</b><span>have a soft peach blush, strongest in the ¾ view.</span></div></li>
+      <li><div><b>Belly</b><span>is a lighter cream panel from chest to pouch.</span></div></li>
+      <li><div><b>Boo's own little pocket</b><span>is a soft U-shaped flap on the lower belly. It's part of Boo's identity and is always present on the full body.</span></div></li>
+      <li><div><b>Paws</b><span>are small and rounded, with 3 soft finger bumps. There are no claws, ever.</span></div></li>
+      <li><div><b>Feet</b><span>are long and rounded with 3 toe bumps and a slightly darker sole.</span></div></li>
+      <li><div><b>Tail and material</b><span>The tail is thick at the base, tapers, and curves up to about chest height. The whole body is <b>flocked velvet or peach fuzz</b>: matte, soft, with warm subsurface glow, and never glossy, plastic or realistic fur.</span></div></li>
+    </ol>
+  </div>
+
+  <h3 style="margin-top:28px">Proportions (measured from the front master, ±3%)</h3>
+  <div class="props">
+    <div><b>≈ 3</b>heads tall including ears</div>
+    <div><b>≈ 2.4</b>heads tall, crown to feet</div>
+    <div><b>1.2 : 1</b>head width to head height</div>
+    <div><b>50%</b>eye line, crown to chin</div>
+    <div><b>≈ ½</b>eye spacing ÷ head width</div>
+    <div><b>≈ 1×</b>ear length ÷ head height</div>
+    <div><b>20 / 33 / 47</b>% ears+tuft / head / body</div>
+  </div>
+
+  <h3 style="margin-top:28px">Palette (sampled from the masters)</h3>
+  <div class="swatches" id="pal"></div>
+  <div class="callout"><b>This changes the brand palette.</b> The master Boo is <b>sandy beige on mint</b>, not the apricot (#E8894A) I proposed before you had the master. The lab's colour tokens should be re-derived from Boo: mint becomes a primary brand colour and sand the warm neutral. I haven't changed them yet; it's a decision for you.</div>
+
+  <h3 style="margin-top:28px">Lighting and camera (match the masters)</h3>
+  <div class="grid2">
+    <div class="panel"><ul style="margin:0;padding-left:18px">
+      <li><b>Key:</b> large soft light, front-top-left, slightly warm.</li>
+      <li><b>Fill:</b> soft frontal, about ½ of the key. Shadows stay light and warm, never black.</li>
+      <li><b>Rim:</b> very subtle, enough for the fuzz to glow at edges.</li>
+      <li><b>Contact shadow:</b> soft and short, rendered on a <em>separate layer</em>.</li>
+    </ul></div>
+    <div class="panel"><ul style="margin:0;padding-left:18px">
+      <li><b>Camera:</b> ~50 mm equivalent, lens at Boo's chest height, no wide-angle distortion.</li>
+      <li><b>Background:</b> mint gradient <code>#ABDACF → #CAEEE4</code> for previews; transparent for delivery.</li>
+      <li><b>Scale lock:</b> Boo is the same size in every full-body asset, feet on the same baseline.</li>
+    </ul></div>
+  </div>
+
+  <!-- SHOT LIST -->
+  <h2 class="display">Shot list: 31 assets</h2>
+  <p class="sub">Every asset uses the same model, scale, lighting and material. "Direction" covers only what changes; everything in the identity lock stays.</p>
+
+  <div class="group-h"><h3>1 · Turnaround</h3><span>Neutral pose, arms relaxed, closed smile, the same in every view</span></div>
+  <div class="scroll-x"><table class="shots">
+    <tr><th>ID</th><th>View</th><th>Direction</th><th>Status</th></tr>
+    <tr><td>T01</td><td>Front</td><td>As the master. Folded ear on the viewer's right.</td><td><span class="st ok">Supplied</span></td></tr>
+    <tr><td>T02</td><td>Three-quarter</td><td>As the master, facing the viewer's left, with the tail visible.</td><td><span class="st ok">Supplied</span></td></tr>
+    <tr><td>T03</td><td>Side (profile, facing left)</td><td>Shows muzzle depth, belly pocket in profile, full tail curve, and the folded ear's silhouette nearest the camera.</td><td><span class="st todo">To produce</span></td></tr>
+    <tr><td>T04</td><td>Back</td><td>Tuft from behind, ear backs in body colour, the folded ear now on the <b>viewer's left</b>, tail base centred. The pocket isn't visible.</td><td><span class="st todo">To produce</span></td></tr>
+  </table></div>
+
+  <div class="group-h"><h3>2 · Expressions</h3><span>Head and shoulders, front ¾, same framing for all 10 so they can be swapped in place</span></div>
+  <div class="scroll-x"><table class="shots">
+    <tr><th>ID</th><th>Expression</th><th>Direction (brows · eyes · mouth · ears · head)</th><th>Used for</th></tr>
+    <tr><td>E01</td><td>Happy</td><td>Brows lifted; eyes slightly squinted by cheeks; mouth open, tongue visible; ears up; tiny head tilt</td><td>Greeting, success</td></tr>
+    <tr><td>E02</td><td>Curious</td><td>One brow higher; eyes wide, looking up-left; closed smile; upright ear leans forward; head tilt 10°</td><td>Default peek</td></tr>
+    <tr><td>E03</td><td>Mischievous</td><td>One brow down, one up; eyes glancing sideways; lopsided closed smile; chin lowered</td><td>Hiding, pull-to-peek</td></tr>
+    <tr><td>E04</td><td>Surprised</td><td>Brows high; eyes round and wide; small "o" mouth; both ears lift (fold stays folded)</td><td>Peekaboo reveal</td></tr>
+    <tr><td>E05</td><td>Sleepy</td><td>Brows relaxed; eyes half-closed then closed; soft closed mouth; ears droop sideways</td><td>Night care</td></tr>
+    <tr><td>E06</td><td>Yawning</td><td>Eyes squeezed shut; mouth wide open (tongue, no teeth); paw near mouth optional; ears back</td><td>Bedtime transition</td></tr>
+    <tr><td>E07</td><td>Shy</td><td>Brows soft; eyes looking down-side; small smile; paws together at chest; cheeks blush stronger</td><td>Onboarding, privacy moments</td></tr>
+    <tr><td>E08</td><td>Comforting</td><td>Brows gently raised in the middle; soft eyes; small warm smile; head tilted; paw on heart</td><td>After a hard night</td></tr>
+    <tr><td>E09</td><td>Excited</td><td>Brows high; eyes bright and wide; big open smile; ears up; slight upward bounce</td><td>Milestones</td></tr>
+    <tr><td>E10</td><td>Peaceful</td><td>Eyes closed in a gentle curve; content closed smile; ears relaxed</td><td>Calm, loading, meditation</td></tr>
+  </table></div>
+
+  <div class="group-h"><h3>3 · Parenting poses</h3><span>Full body, same scale and baseline. Props are soft, rounded and in the brand palette.</span></div>
+  <div class="scroll-x"><table class="shots">
+    <tr><th>ID</th><th>Pose</th><th>Direction</th><th>Prop spec</th></tr>
+    <tr><td>P01</td><td>Milk bottle</td><td>Holds a bottle in both paws against the chest, looking at it; happy</td><td>Small frosted bottle, mint cap, milk level visible</td></tr>
+    <tr><td>P02</td><td>Hugging a crescent moon</td><td>Wraps both arms around a moon nearly its own height; peaceful, eyes closed</td><td>Plush moon, soft butter yellow, felt texture</td></tr>
+    <tr><td>P03</td><td>Tiny diaper</td><td>Holds a folded diaper up proudly; curious</td><td>White cloth diaper, mint tabs, clean</td></tr>
+    <tr><td>P04</td><td>Building blocks</td><td>Sits on its tail, stacking 3 blocks, the top one slightly crooked; playful</td><td>Soft rounded blocks in mint, sand and blush. Plain or simple shapes, no letters.</td></tr>
+    <tr><td>P05</td><td>Reading a storybook</td><td>Sits holding an open little book, looking into it; peaceful or curious</td><td>Small cloth board book, cover in mint</td></tr>
+    <tr><td>P06</td><td>Measuring height</td><td>Stands tall against a soft growth chart, the upright ear touching the mark; excited. The tone is playful, never evaluative.</td><td>Fabric growth-chart strip, rounded marks, no numbers in focus</td></tr>
+    <tr><td>P07</td><td>Holding a little heart</td><td>Offers a heart forward with both paws; shy smile</td><td>Plush heart in the ear-pink tone</td></tr>
+    <tr><td>P08</td><td>Celebrating a milestone</td><td>Both arms up, one foot lifted mid-hop; excited</td><td>Optional: a few soft star shapes</td></tr>
+    <tr><td>P09</td><td>Waving hello</td><td>One paw raised waving, the other at its side; happy; slight body lean</td><td>None</td></tr>
+    <tr><td>P10</td><td>Offering a warm hug</td><td>Arms open wide toward the viewer, head tilted; comforting</td><td>None</td></tr>
+  </table></div>
+
+  <div class="group-h"><h3>4 · Signature peekaboo sequence</h3><span>One locked camera, one pouch, the same lighting: 7 keyframes for animation</span></div>
+  <div class="scroll-x"><table class="shots">
+    <tr><th>ID</th><th>Frame</th><th>Direction</th><th>Status</th></tr>
+    <tr><td>K01</td><td>Hidden</td><td>Empty pouch, with a slight bulge and the rim gently moving</td><td><span class="st todo">To produce</span></td></tr>
+    <tr><td>K02</td><td>Ears only</td><td>Both ear tips above the rim (folded ear clearly folded)</td><td><span class="st todo">To produce</span></td></tr>
+    <tr><td>K03</td><td>Eyes reveal</td><td>Rising slowly; brows and the top of the eyes visible; curious</td><td><span class="st todo">To produce</span></td></tr>
+    <tr><td>K04</td><td>Peeking</td><td>Eyes and nose above the rim, looking sideways; mischievous</td><td><span class="st todo">To produce</span></td></tr>
+    <tr><td>K05</td><td>Paws on rim</td><td>Both paws grip the rim, chin just above it</td><td><span class="st part">Close: icon master</span></td></tr>
+    <tr><td>K06</td><td>Full smile</td><td>Full face, open happy smile, paws on rim</td><td><span class="st ok">Supplied (icon master)</span></td></tr>
+    <tr><td>K07</td><td>Hiding again</td><td>Ducking down, eyes squeezed and grinning, ears last to disappear</td><td><span class="st todo">To produce</span></td></tr>
+  </table></div>
+  <div class="callout"><b>The most important production note for the app:</b> deliver the peekaboo frames as <b>three separate layers</b>: the pouch back, Boo, and the pouch front rim. The app then slides Boo between them with spring physics, so you get unlimited, interruptible animation from a few images instead of a fixed video.</div>
+  <div class="layers">
+    <div><i style="background:linear-gradient(180deg,#D7B98D,#C6A779)"></i>Layer 1 · pouch back (inside)</div>
+    <div><i style="background:url(boo-master/boo-front.png) center 18%/60% no-repeat, linear-gradient(180deg,var(--mint),var(--mint-2))"></i>Layer 2 · Boo (animated)</div>
+    <div><i style="background:linear-gradient(180deg,#E8CFA8,#D2B083)"></i>Layer 3 · pouch front + rim</div>
+  </div>
+
+  <!-- SPEC -->
+  <h2 class="display">Delivery spec</h2>
+  <div class="scroll-x"><table>
+    <tr><th>Item</th><th>Spec</th></tr>
+    <tr><td><b>Stills</b></td><td>PNG, RGBA, 16-bit, sRGB, 4096 px long edge, native alpha (rendered, not cut out). Plus 1024 px WebP derivatives for the app.</td></tr>
+    <tr><td><b>Padding</b></td><td>15% each side, plus 25% headroom above the ear tips for hops and peeks. The feet baseline stays at the same pixel row across all full-body assets.</td></tr>
+    <tr><td><b>Shadows</b></td><td>The contact shadow is a separate PNG layer. Nothing is baked into the character.</td></tr>
+    <tr><td><b>Animation</b></td><td>Peekaboo as 3-layer PNGs (above) plus a 24 fps reference MP4. Later, a Rive file with inputs for <code>mood</code>, <code>pose</code>, <code>peek</code>, <code>tuck</code> and <code>lookX/Y</code>.</td></tr>
+    <tr><td><b>Source</b></td><td>The 3D source file with rig, materials and lighting rig, plus a 360° turntable video.</td></tr>
+    <tr><td><b>Naming</b></td><td><code>boo_&lt;group&gt;_&lt;id&gt;_&lt;name&gt;_v01.png</code>, for example <code>boo_expr_E04_surprised_v01.png</code></td></tr>
+    <tr><td><b>Rights</b></td><td>Full assignment of copyright in the character and every asset to the company, in writing.</td></tr>
+  </table></div>
+
+  <h2 class="display">How to produce it without Boo drifting</h2>
+  <div class="grid2">
+    <div class="panel"><span class="tag">Recommended</span><h3>Build Boo once in 3D, then render everything</h3><p style="margin:0;color:var(--ink-2)">A 3D artist models and rigs Boo from these masters (Blender, Cinema 4D or Maya) with a flocked-velvet material. Every expression, pose and peekaboo frame is then <em>rendered from the same model</em>, so consistency is guaranteed rather than hoped for. It's also the only route to a turntable, true back and side views, and future native and AR uses.</p></div>
+    <div class="panel"><span class="tag" style="background:var(--fur-deep)">Faster, riskier</span><h3>AI image generation with the masters as reference</h3><p style="margin:0;color:var(--ink-2)">It's quick and cheap for concepts, but these tools drift: ears swap sides, the fold disappears, the tuft changes, and the material turns plastic. Every output must pass the QA checklist below. Expect to reject many. Fine for exploration, not ideal for the master library.</p></div>
+  </div>
+  <div class="callout warn"><b>Two business points before you build on these masters:</b> (1) Images 1 and 2 carry a small sparkle watermark (bottom right), the kind added by some AI image tools, so get clean, watermark-free exports. (2) If Boo was AI-generated, check how much copyright protection the character has in your markets. Some jurisdictions only protect human-authored work, and Boo is the heart of the brand and a likely trademark. Having a human artist produce the final 3D model, with full rights assigned to you, is the safest route. This isn't legal advice, so please confirm with an IP lawyer.</div>
+
+  <h2 class="display">QA checklist (every asset)</h2>
+  <div class="panel"><ul class="check">
+    <li>Folded ear = Boo's left ear, and still folded</li><li>Right ear upright, same length and shape</li><li>Tuft present, same shape, leaning to Boo's left</li><li>Eye shape, colour and highlights match</li><li>Nose shape and colour match</li><li>Brows short and high</li><li>Belly cream panel and belly pocket present</li><li>3 finger bumps, 3 toe bumps, no claws</li><li>Tail thick, tapered, curving up</li><li>Flocked velvet material, matte, no gloss</li><li>Fur colour within the sampled palette</li><li>Same scale and baseline as T01</li><li>Lighting direction matches the masters</li><li>Native alpha with clean edges, no mint fringe</li><li>No watermark or artefacts</li><li>Would a parent instantly say "that's Boo"?</li>
+  </ul></div>
+
+  <h2 class="display">Copy-paste brief for each asset</h2>
+  <p class="sub">Use with the three master images attached as references, whether you're briefing a 3D artist or an image-generation tool. Replace only the last line per asset.</p>
+  <pre class="prompt" id="brief"></pre>
+
+  <h2 class="display">Behaviour rules (unchanged)</h2>
+  <div class="grid2">
+    <div class="panel"><p style="margin-top:0;font-weight:800;color:var(--alert)">Never</p><ul style="margin:0;padding-left:18px"><li>Next to clinical warnings, medicine or vaccine records</li><li>Reacting to missed or late logs, or anything that reads as judgement</li><li>Speaking advice; Boo emotes and the app speaks</li><li>Needing anything from the parent: no feeding, no streaks</li></ul></div>
+    <div class="panel"><p style="margin-top:0;font-weight:800;color:#2F7A64">Yes</p><ul style="margin:0;padding-left:18px"><li>First open, onboarding, empty states, loading</li><li>Handovers, milestones, memories, play ideas</li><li>Night care, asleep, as quiet company</li><li>Website, social, merch, app icon</li></ul></div>
+  </div>
+  <p style="font-size:13px;color:var(--ink-3);margin-top:16px">The earlier stand-in Boo is kept in <a href="archive/boo-standin.html">the archive</a>. The other lab pages still use it until the master assets are produced.</p>
+</div>
+
+<script src="boo.js"></script>
+<script>
+fetch("boo-master/palette.json").then(r => r.json()).then(p => {
+  const names = { fur_light: "Fur · light", fur_mid: "Fur · mid", fur_shadow: "Fur · shadow", tuft_highlight: "Tuft highlight", belly_cream: "Belly cream", pouch: "Belly pocket", inner_ear: "Inner ear", brow: "Brows", nose: "Nose", iris: "Eyes", blush: "Cheek blush", foot_sole_shadow: "Foot sole", bg_top: "Mint · top", bg_floor: "Mint · floor" };
+  document.getElementById("pal").innerHTML = Object.entries(names).map(([k, n]) => `<div class="sw"><div style="background:${p[k]}"></div><p><b>${n}</b><code>${p[k]}</code></p></div>`).join("");
+}).catch(() => {});
+document.getElementById("brief").textContent =
+`CHARACTER: Boo, the Kangaboo joey. Match the attached master images exactly. Do not redesign.
+- Identity: baby kangaroo, sandy-beige flocked velvet / peach-fuzz material, matte, soft subsurface warmth.
+- Boo's LEFT ear folds forward at the tip (viewer's right in front view); right ear tall, upright, pink inside.
+- Small swept hair tuft of 3–4 strands on the crown, leaning to Boo's left.
+- Large round glossy deep-brown eyes with white rim, one big + one small highlight; short soft brown brows set high.
+- Soft rounded cocoa-brown triangular nose, short gentle muzzle, peach cheek blush.
+- Cream belly panel and Boo's own small U-shaped belly pocket. Small rounded paws, 3 finger bumps, no claws.
+- Long rounded feet with 3 toe bumps; thick tapering tail curving up to chest height.
+- Proportions: about 3 heads tall including ears; head 1.2× wider than tall; eyes on the head's midline.
+- Lighting: large soft warm key light front-top-left, soft fill, subtle rim; warm light shadows; 50 mm camera at chest height.
+- Output: transparent background, Boo centred with 15% side padding and 25% headroom above the ears, same scale and feet baseline as the front master.
+
+ASSET: [e.g. E04 Surprised — brows high, eyes round and wide, small "o" mouth, both ears lift but the left ear stays folded]`;
+</script>
+<script src="nav.js"></script>
+</body>
+</html>

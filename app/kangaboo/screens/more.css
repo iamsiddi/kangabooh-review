@@ -1,0 +1,56 @@
+/* Kangabooh look for More / Settings. Uses the tokens in kangaboo.css; loaded after it.
+   Settings rows keep vector icons (registry rule); the Family fold carries the place object (family.css). */
+
+/* ---------- preferences: language + simple care mode share one soft card ---------- */
+.kb-pref-card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 4px 16px; margin: 0 0 10px; }
+.kb-pref-card .lang-row { margin: 0; padding: 10px 0; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.kb-pref-card .lang-row .chips { display: flex; gap: 6px; }
+.kb-pref-card .lang-row .chip { min-height: 44px; min-width: 76px; justify-content: center; }
+.kb-pref-card .helper-toggle { border-bottom: 0; padding: 12px 0; min-height: 56px; }
+.kb-pref-card .helper-toggle small { font-size: 13px; line-height: 1.4; margin-top: 2px; }
+.kb-pref-card .helper-toggle input { flex: none; width: 24px; height: 24px; }
+.shell .list.menu .list-row { min-height: 56px; }
+.fold > summary { min-height: 56px; }
+
+/* ---------- appearance chips: 44 px, wrap on small phones ---------- */
+.fold[data-fold="appearance"] .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fold[data-fold="appearance"] .chip { min-height: 44px; }
+.fold[data-fold="schedule"] select, .fold[data-fold="schedule"] input { min-height: 44px; }
+
+/* ---------- notes for and from helpers ---------- */
+.kb-notes { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 4px 16px 14px; margin: 10px 0; }
+.kb-notes:empty { display: none; }
+.kb-notes .notes-h { font: 800 16px/1.25 var(--kb-display); margin: 12px 0 6px; }
+.kb-notes .care-note { border-left: 3px solid var(--kb-studio); border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--kb-mint) 45%, transparent); padding: 8px 12px; margin: 8px 0; }
+.kb-notes .care-note.handover { border-left-color: var(--kb-fur); background: color-mix(in srgb, var(--kb-peach) 55%, transparent); }
+.kb-notes .care-note p { overflow-wrap: anywhere; line-height: 1.4; }
+.kb-notes .care-note small { margin-top: 2px; font-size: 12.5px; }
+body[data-mode="dark"] .kb-notes .care-note { background: rgba(166,220,200,.07); border-left-color: #4FA59A; }
+body[data-mode="dark"] .kb-notes .care-note.handover { background: rgba(233,168,119,.08); border-left-color: var(--accent); }
+.kb-note-compose { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.kb-note-compose select, .kb-note-compose textarea { min-height: 44px; }
+.kb-note-compose .note-expiry { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.kb-note-compose .note-expiry .chip { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kb-note-compose .note-expiry .chip:has(input:checked) { background: var(--ink); color: var(--bg); }
+body[data-mode="dark"] .kb-note-compose .note-expiry .chip:has(input:checked) { background: var(--accent); color: #071315; }
+.kb-note-compose .note-expiry input { accent-color: var(--accent); }
+.kb-note-compose .secondary { min-height: 48px; }
+
+/* ---------- signed in, log out ---------- */
+.kb-logout { min-height: 48px; }
+
+/* ---------- Privacy & data ---------- */
+.kb-priv-lead { background: var(--kb-mint); border-radius: var(--r-md); padding: 12px 14px; }
+.kb-priv-lead p { margin: 4px 0; line-height: 1.45; }
+.kb-priv-lead .text-link { min-height: 44px; padding: 0; }
+body[data-mode="dark"] .kb-priv-lead { background: var(--mint); color: var(--ink); }
+.priv-h { font: 800 15px/1.25 var(--kb-display); margin: 18px 2px 8px; }
+#sheet .secondary.wide, #sheet .danger.wide { min-height: 50px; }
+.kb-danger-zone { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.kb-danger-zone .danger { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.kb-notice-lang { margin: 0 0 10px; padding: 10px 14px; border-radius: var(--r-md); background: var(--butter); color: var(--butter-ink); font-weight: 700; }
+
+/* ---------- Help ---------- */
+.kb-help p { line-height: 1.5; }
+.kb-help .kb-urgent { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--kb-danger-bg); color: var(--kb-danger-ink); }
+body[data-mode="dark"] .kb-help .kb-urgent { background: rgba(255,138,128,.12); color: #FFD3CE; }

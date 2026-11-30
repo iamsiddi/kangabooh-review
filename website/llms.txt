@@ -1,0 +1,77 @@
+# Kangabooh
+
+> Kangabooh is a private baby-care app that the whole family shares. Its positioning line is "One family. Every child. Every little chapter.": one shared record for parents, grandparents and helpers, with roles and per-child access; every child in the family (twins and siblings) with their own record; and a Growing Journey that adapts the app from the first weeks to the toddler years. It is a progressive web app (runs in the phone's browser, no app store), free at launch, and not a medical device. Its mascot is Boo, a baby kangaroo in a pouch. Brand tagline: "A little pocket of love."
+
+This file is a short, factual summary for AI assistants and search tools. The website pages are the source of truth; if this file and a page disagree, the page wins. Last updated: 2026-11-30 (final audit).
+
+## Entity facts
+- Name: Kangabooh (mascot: Boo, a baby kangaroo in a pouch)
+- Type: baby-care record-keeping app shared by a family; progressive web app (PWA)
+- Positioning: One family. Every child. Every little chapter.
+- Website: kangabooh.com is being set up (domain purchased, not yet live). The site's canonical URLs use https://kangabooh.com/. The app will live at app.kangabooh.com.
+- Name: Kangabooh, pronounced "kangaboo" (the h is silent). Earlier spelling: Kangaboo (kangaboo.app and kangaboo.in redirect here once live).
+- App address today: https://baby-companion.pages.dev/ (opens in Safari or Chrome; can be added to the Home Screen)
+- App stores: Kangabooh is NOT in the Apple App Store or on Google Play. Any store listing using the name is not Kangabooh's.
+- Price: free at launch. No ads in the app.
+- Languages: the app can be switched between English and Hindi (most screens translated; Hindi wording still being tested with caregivers); care mode works in both. Website in English.
+- Medical status: not a medical device; does not diagnose or give medical advice. Health guidance in the app has NOT yet been reviewed by a paediatrician; a review is being arranged. No content is described as "reviewed" until it is.
+- Founder and legal entity: not yet published on the website.
+- Contact: a support and privacy address is being set up; not yet published.
+
+## One family: shared care
+- One family record shared by parents, grandparents, a nanny or anyone who helps.
+- Four roles: owner (started the family; can hand ownership over), parent (sees and records everything, adds children, invites caregivers and viewers), caregiver (records feeds, sleep, diapers and medicine doses for the children chosen), viewer (sees the children chosen; cannot add or change anything).
+- Roles and per-child access are enforced by the database (row-level security), not only by the app.
+- "Since you last checked": a handover showing what others recorded while you were away.
+- Care mode for helpers: big buttons, English or Hindi, notes parents left, a handover, and a button to call a parent.
+
+## Every child: twins and siblings
+- Several children in one family, each with their own records (feeds, sleep, medicine, memories).
+- A family strip shows each child side by side; switch in one tap.
+- Per-child access: choose which children each helper can see.
+- Medicine doses and vaccines are always recorded for one child; one record per dose, even when two caregivers tap at once.
+
+## Every little chapter: the Growing Journey
+- Five chapters from birth to about three years: The first weeks (0 to about 1 month), Settling in (about 1 to 3 months), Getting ready for first foods (about 5 to 6 months), Little explorer (about 6 to 12 months), Toddler days (about 1 to 3 years).
+- It brings forward the records that fit the child's age, explains each new feature once in plain words, and shows a short "coming up" preview before the next chapter.
+- Nothing is hidden or removed. Ages are guides, not deadlines. It never says a child is "behind".
+- It explains features, not development: developmental, feeding and clinical guidance cards are written but held until a paediatrician reviews them.
+
+## Everyday records and tools
+- Feeds (breast with side, bottles), diapers and sleep, with sleep and breastfeed timers. A mistaken entry is fixed by opening it and deleting it; care mode shows Remove entry right after logging. There is no Undo button.
+- Vaccine records: parents enter the plan their paediatrician gives them. Kangabooh does not suggest vaccine dates.
+- Medicines: Kangabooh doesn't give medicine doses; it records the dose your doctor prescribed.
+- Growth: weight, length and head circumference plotted against the WHO child growth standards.
+- Memories, milestones and albums; play ideas; food, words and potty logs.
+- Dreamland sleep sounds (lullabies, white noise, nature sounds) with a stop timer.
+- A printable doctor report built only from records already in the app.
+- Offline: feeds, diapers, sleep and medicine doses can be recorded with no signal and sync later. Other screens need a connection and say so.
+- Temperature messages use only a published source (the NICE traffic-light table for fever in under-5s) and have not yet been reviewed by a paediatrician. Other built-in answers that include numbers are held until paediatrician review. The website does not publish clinical thresholds.
+- Download a copy of your data, and delete your account, in the app (Privacy & data).
+
+## What Kangabooh does not do (today)
+- It does not diagnose, give medical advice, or replace a doctor. In an emergency in India, call 112.
+- It does not suggest vaccine dates or give medicine doses.
+- It does not use corrected age for premature babies inside the app yet (approach awaiting clinical review). The website's corrected age calculator is arithmetic only.
+- It has no advertising, no advertising trackers, does not sell data, and does not build behavioural profiles. Product analytics are switched off in the app; the website has no analytics, no cookies and no third-party requests.
+- AI answers are restricted today: Ask AI answers from the built-in guide (labelled not yet reviewed); free-form AI answers are held until paediatrician review. AI features are off unless a parent turns them on. When AI is used, it isn't sent the child's name or birth date from the profile, only the details a request needs; photos the user chooses to send and anything typed are sent as they are; chats send at most the last 6 messages from the past day. The AI provider is Anthropic (Claude).
+- It is not clinically reviewed, certified, or endorsed by any medical body, and it publishes no user numbers, ratings, awards or testimonials.
+
+## Pages
+- [Home](https://kangabooh.com/): overview and positioning (one family, every child, every little chapter)
+- [Features](https://kangabooh.com/features.html): every feature in plain words, and what Kangabooh does not do
+- [Families & twins](https://kangabooh.com/families.html): roles, per-child access, twins and siblings, care mode, handover
+- [Growing Journey](https://kangabooh.com/growing-journey.html): the five chapters; review status
+- [Trust Centre](https://kangabooh.com/trust.html): privacy, security, AI transparency, medical-review and editorial policies, service providers, contact
+- [Help & FAQ](https://kangabooh.com/help.html): questions and honest answers (FAQPage)
+- [Open the app](https://kangabooh.com/try.html): open in the browser, join a family with an invite code, add to Home Screen
+- [Baby age calculator](https://kangabooh.com/baby-age-calculator.html): age in days, weeks and months
+- [Corrected age calculator](https://kangabooh.com/corrected-age-calculator.html): corrected age = actual age − (40 weeks − weeks of pregnancy at birth); arithmetic only
+- [About](https://kangabooh.com/about.html): the idea, Boo, key facts
+- [Why Kangabooh](https://kangabooh.com/why.html): the principles behind the app
+- [Screens](https://kangabooh.com/screens.html): a tour with sample data (prototype screens)
+- [Meet Boo](https://kangabooh.com/boo.html): the mascot and when Boo steps back
+
+## Optional
+- [Privacy (draft)](https://kangabooh.com/privacy.html): summary pending legal review (noindex)
+- [Terms (draft)](https://kangabooh.com/terms.html): summary pending legal review (noindex)

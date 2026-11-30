@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#FBF8F2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kangabooh">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Kangabooh: a little pocket of love. The gentle baby log for two parents.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+  <!-- Brand fonts, self-hosted (public/fonts/README.md, SIL OFL 1.1): no request leaves the site, and they work offline. -->
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/figtree/figtree-latin-var.woff2?v=f1">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/bricolage-grotesque/bricolage-grotesque-latin-var.woff2?v=f1">
+  <link rel="stylesheet" href="styles.css?v=2026-12-final-2">
+  <!-- Kangabooh design layer: loaded last, so it restyles every screen without touching the app's logic. -->
+  <link rel="stylesheet" href="kangaboo.css?v=2026-12-brand-1">
+  <link rel="stylesheet" href="kangaboo/screens.bundle.css?v=945e8355e3">
+  <!-- Above the fold on Today: the dock is drawn from these four layers on every screen. -->
+  <link rel="preload" as="image" href="kangaboo/dock/dock-back-288.webp?v=k3">
+  <link rel="preload" as="image" href="kangaboo/dock/dock-boo-288.webp?v=k3">
+  <link rel="preload" as="image" href="kangaboo/dock/dock-front-288.webp?v=k3">
+  <link rel="preload" as="image" href="kangaboo/dock/dock-mask-288.webp?v=k3">
+  <!-- Kangabooh art for offline use. A <template> is inert: the browser fetches nothing from it at first load (no
+       competition with the app's own files), but the offline helper (sw.js) reads every ?v= address in this page and
+       saves them at install, after the app has opened. Add new art here so it works without a connection. -->
+  <template id="kb-precache">
+    <link href="kangaboo/living-embrace/manifest.json?v=le-a2">
+    <link href="kangaboo/living-embrace/mother-body.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/mother-body.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-head.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-head.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-ear-l.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-ear-l.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-ear-r.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-ear-r.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/pouch-front.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/pouch-front.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-paw-l.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-paw-l.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-paw-r.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-paw-r.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-eyes-closed.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-eyes-closed.fur.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-eyes-half.webp?v=le-a2">
+    <link href="kangaboo/living-embrace/boo-eyes-half.fur.webp?v=le-a2">
+    <link href="kangaboo/icons/breastfeed-96.webp?v=k1">
+    <link href="kangaboo/icons/breastfeed-192.webp?v=k1">
+    <link href="kangaboo/icons/bottle-96.webp?v=k1">
+    <link href="kangaboo/icons/bottle-192.webp?v=k1">
+    <link href="kangaboo/icons/diaper-96.webp?v=k1">
+    <link href="kangaboo/icons/diaper-192.webp?v=k1">
+    <link href="kangaboo/icons/moon-96.webp?v=k1">
+    <link href="kangaboo/icons/moon-192.webp?v=k1">
+    <link href="kangaboo/icons/rings-96.webp?v=k1">
+    <link href="kangaboo/icons/rings-192.webp?v=k1">
+    <link href="kangaboo/icons/dropper-96.webp?v=k1">
+    <link href="kangaboo/icons/dropper-192.webp?v=k1">
+    <link href="kangaboo/icons/bath-96.webp?v=k1">
+    <link href="kangaboo/icons/bath-192.webp?v=k1">
+    <link href="kangaboo/icons/tape-96.webp?v=k1">
+    <link href="kangaboo/icons/tape-192.webp?v=k1">
+    <link href="kangaboo/icons/stethoscope-96.webp?v=k1">
+    <link href="kangaboo/icons/stethoscope-192.webp?v=k1">
+    <link href="kangaboo/icons/syringe-96.webp?v=k1">
+    <link href="kangaboo/icons/syringe-192.webp?v=k1">
+    <link href="kangaboo/icons/camera-96.webp?v=k1">
+    <link href="kangaboo/icons/camera-192.webp?v=k1">
+    <link href="kangaboo/icons/mic-96.webp?v=k1">
+    <link href="kangaboo/icons/mic-192.webp?v=k1">
+    <link href="kangaboo/icons/clipboard-96.webp?v=k1">
+    <link href="kangaboo/icons/clipboard-192.webp?v=k1">
+    <link href="kangaboo/states/boo-milky.webp?v=k1">
+    <link href="kangaboo/states/boo-sleepy.webp?v=k1">
+    <link href="kangaboo/states/boo-listening.webp?v=k1">
+    <link href="kangaboo/states/boo-fresh.webp?v=k1">
+    <link href="kangaboo/states/boo-celebrate.webp?v=k1">
+    <link href="kangaboo/states/boo-handover.webp?v=k1">
+    <link href="kangaboo/boo-front.webp?v=k1">
+    <link href="kangaboo/boo-peek.webp?v=k1">
+    <link href="kangaboo/boo-three-quarter.webp?v=k1">
+    <link href="kangaboo/sleep/sleep-loop-poster.webp?v=k1">
+    <link href="kangaboo/logo-night.webp?v=k2">
+    <link href="kangaboo/dock/dock-boo-asleep-288.webp?v=k3">
+    <link href="kangaboo/icons/today-96.webp?v=k2">
+    <link href="kangaboo/icons/routine-96.webp?v=k2">
+    <link href="kangaboo/icons/growth-96.webp?v=k2">
+    <link href="kangaboo/icons/health-96.webp?v=k2">
+    <link href="kangaboo/icons/dreamland-192.webp?v=k2">
+    <link href="kangaboo/icons/family-192.webp?v=k2">
+    <link href="kangaboo/icons/food-96.webp?v=k3">
+    <link href="kangaboo/icons/food-192.webp?v=k3">
+    <link href="kangaboo/icons/potty-96.webp?v=k3">
+    <link href="kangaboo/icons/potty-192.webp?v=k3">
+    <link href="kangaboo/boo-rig/b3-head.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-ear-l.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-ear-r.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-lip.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-paw-l.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-paw-r.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-paw-shadow.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-eyes-gaze.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-eyes-half.webp?v=r9">
+    <link href="kangaboo/boo-rig/b3-eyes-closed.webp?v=r9">
+    <link href="kangaboo/sleep/bedtime-intro-poster.webp?v=k1">
+    <link href="kangaboo/icons/today-192.webp?v=k2">
+    <link href="kangaboo/icons/routine-192.webp?v=k2">
+    <link href="kangaboo/icons/growth-192.webp?v=k2">
+    <link href="kangaboo/icons/health-192.webp?v=k2">
+    <link href="kangaboo/icons/dreamland-96.webp?v=k2">
+    <link href="kangaboo/icons/family-96.webp?v=k2">
+    <link href="kangaboo/icons/bell-96.webp?v=k2">
+    <link href="kangaboo/icons/bell-192.webp?v=k2">
+    <link href="kangaboo/icons/profile-96.webp?v=k2">
+    <link href="kangaboo/icons/profile-192.webp?v=k2">
+    <link href="kangaboo/icons/nightcare-96.webp?v=k2">
+    <link href="kangaboo/icons/nightcare-192.webp?v=k2">
+    <link href="kangaboo/icons/daymode-96.webp?v=k2">
+    <link href="kangaboo/icons/daymode-192.webp?v=k2">
+  </template>
+  <title>Kangabooh</title>
+</head>
+<body>
+  <script>
+    // Same colours as the app from the very first frame (login and loading screens included).
+    (function () { try {
+      var b = document.body, t = localStorage.getItem("bc.theme"), m = localStorage.getItem("bc.mode") || "clock", h = new Date().getHours();
+      if (t) b.dataset.theme = t;
+      b.dataset.mode = m === "dark" || (m === "clock" && (h >= 21 || h < 6)) || ((m === "auto" || m === "clock") && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    } catch (e) {} })();
+  </script>
+  <main id="app">
+    <section id="loading" class="center-screen kb-launch"><img class="kb-launch-logo" src="kangaboo/logo.webp?v=k2" width="488" height="153" alt="Kangabooh"><p>Opening your little one's pocket…</p></section>
+  </main>
+  <!-- Served from this site (same file as the npm package) so the phone keeps it with the rest of the app. -->
+  <script src="vendor/supabase-js-2.119.2.js"></script>
+  <script src="kangaboo/motion-kit.js?v=k1"></script>
+  <script src="kangaboo/boo-live.js?v=k1"></script>
+  <script src="kangaboo/boo-rig.js?v=r12"></script>
+  <script src="kangaboo/living-pouch.js?v=lp5"></script>
+  <script src="kangaboo/living-embrace.js?v=le4"></script>
+  <script src="who-growth.js?v=2026-11-who"></script>
+  <script src="sounds.js?v=2026-11-sounds2"></script>
+  <script src="guide.js?v=2026-12-guide4"></script>
+  <script src="lifestage.js?v=ls3"></script>
+  <script src="i18n.js?v=i8"></script>
+  <script src="i18n/bundle.js?v=717e48e113"></script>
+  <script src="app.js?v=2026-12-brand-1" onerror="document.getElementById('loading').innerHTML='<p>App script could not load. Check your connection and reload.</p>'"></script>
+  <script>
+    window.addEventListener("error", function(e) {
+      var loading = document.getElementById("loading");
+      if (loading && loading.isConnected) loading.innerHTML = "<p>App startup error: " + String(e.message || "JavaScript failed to start") + "</p><p>Please reload this page.</p>";
+    });
+    window.addEventListener("unhandledrejection", function(e) {
+      var loading = document.getElementById("loading");
+      if (loading && loading.isConnected) loading.innerHTML = "<p>App connection error: " + String(e.reason && e.reason.message || e.reason || "Could not connect") + "</p><p>Please reload this page.</p>";
+    });
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  </script>
+</body>
+</html>

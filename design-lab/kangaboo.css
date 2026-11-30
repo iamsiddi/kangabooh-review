@@ -1,0 +1,71 @@
+/* Kangaboo Design Lab tokens. "Soft Pouch" system. Not used by the live app. */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..760,100,0..1&family=Figtree:wght@400;500;600;700;800&display=swap");
+
+:root {
+  /* Ink: warm plum-cocoa, never pure black */
+  --ink: #3A2630;        /* 13.9:1 on cream */
+  --ink-2: #6A5560;      /* 6.1:1 — secondary text */
+  --ink-3: #8C7A83;      /* 3.9:1 — labels ≥ 13px bold only */
+  /* Pouch neutrals */
+  --cream: #FFF8F0;      /* app background */
+  --pouch: #FBE7D3;      /* the pouch surface */
+  --pouch-2: #F4D6B9;
+  --hair: rgba(58, 38, 48, .10);
+  /* Boo */
+  --fur: #E8894A;        /* brand colour (fills, never small text) */
+  --fur-deep: #B85E28;   /* fur as text/icon on cream: 4.6:1 */
+  --fur-soft: #FDE3CF;
+  --ear: #F7B2AE;        /* inner ear pink: highlights, love */
+  /* Care rhythms (muted, related) */
+  --feed: #E8894A;  --feed-soft: #FDE3CF;
+  --sleep: #6F6BC9; --sleep-soft: #E7E5F8;
+  --change: #4E9A86; --change-soft: #DDF0E9;
+  --care: #C65F7C;  --care-soft: #F8E1E8;
+  /* Clinical: outside the brand on purpose */
+  --alert: #B3261E; --alert-soft: #FCE8E6;
+  /* Atmosphere (from Open Sky): the sky above the pouch */
+  --sky-dawn: linear-gradient(180deg, #FFE1CC 0%, #FFF0E4 55%, #FFF8F0 100%);
+  --sky-day: linear-gradient(180deg, #DDEBF3 0%, #F4F1EC 55%, #FFF8F0 100%);
+  --sky-dusk: linear-gradient(180deg, #F1D9E6 0%, #FBE5DA 55%, #FFF8F0 100%);
+  --sky-night: linear-gradient(180deg, #17122B 0%, #241B3C 60%, #2C2144 100%);
+  --night-ink: #F7E8D6; --night-ink-2: #C2B2A6; --night-glow: #F4B76A; --night-card: rgba(255, 236, 210, .07);
+
+  --r-s: 14px; --r-m: 22px; --r-l: 30px; --r-pouch: 30px 30px 46px 46px;   /* pouches are deeper at the bottom */
+  --lift-1: 0 1px 2px rgba(58,38,48,.06), 0 6px 18px -8px rgba(58,38,48,.16);
+  --lift-2: 0 2px 6px rgba(58,38,48,.06), 0 22px 44px -18px rgba(58,38,48,.30);
+  --font-ui: "Figtree", -apple-system, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font-ui); color: var(--ink); background: var(--cream); -webkit-font-smoothing: antialiased; }
+.display { font-family: var(--font-display); font-variation-settings: "SOFT" 100, "opsz" 96, "WONK" 0; font-weight: 620; letter-spacing: -.02em; }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--fur); outline-offset: 2px; }
+
+.lab-nav { position: sticky; top: 0; z-index: 50; display: flex; gap: 4px; align-items: center; padding: 10px 16px; background: var(--cream); border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
+.lab-nav .brand { display: flex; align-items: center; gap: 6px; margin-right: 10px; flex: none; text-decoration: none; }
+.lab-nav a { color: var(--ink-2); text-decoration: none; padding: 7px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.lab-nav a[aria-current] { background: var(--ink); color: var(--cream); }
+.lab-nav .note { margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; padding-left: 12px; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 120px; }
+.eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--fur-deep); }
+h1.display { font-size: clamp(40px, 7vw, 72px); line-height: 1.02; margin: 10px 0 14px; }
+h2.display { font-size: clamp(28px, 4.4vw, 42px); margin: 72px 0 8px; line-height: 1.08; }
+.sub { color: var(--ink-2); margin: 0 0 24px; font-size: 17px; line-height: 1.55; max-width: 68ch; }
+.panel { background: #fff; border-radius: var(--r-l); padding: 22px; box-shadow: var(--lift-1); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+p, li { line-height: 1.6; }
+.tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; background: var(--ink); color: var(--cream); }
+.callout { border-left: 4px solid var(--fur); background: var(--fur-soft); padding: 14px 18px; border-radius: 0 16px 16px 0; margin: 18px 0; line-height: 1.55; }
+.callout.warn { border-color: var(--alert); background: var(--alert-soft); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 12px 10px; border-top: 1px solid var(--hair); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); border-top: 0; }
+.scroll-x { overflow-x: auto; background: #fff; border-radius: var(--r-l); padding: 8px 12px; box-shadow: var(--lift-1); }
+code { font-size: .92em; background: var(--pouch); padding: 1px 6px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

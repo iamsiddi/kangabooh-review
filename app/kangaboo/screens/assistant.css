@@ -1,0 +1,45 @@
+/* Kangabooh look for the assistant screen. Uses the tokens in kangaboo.css; loaded after it.
+ * Scope: .kb-ask (paintChat). Calm assistant: a clear safety line, a listening Boo when the chat is empty, warm
+ * bubbles. Guide answers carry a quiet label; held answers a "waiting for review" label; urgent lines stay clinical
+ * red with no mascot or 3D object near them. */
+
+.kb-ask .back-btn { width: 44px; height: 44px; min-width: 44px; }
+.kb-ask .ai-disclaimer { display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; color: var(--soft-ink); margin-bottom: 12px; }
+
+/* empty: Boo listening, then questions to try as full-width rows */
+.kb-ask .chat-empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 6px 0 4px; }
+.kb-ask .chat-empty .ask-boo { width: 96px; height: auto; margin-bottom: -4px; }
+.kb-ask .chat-empty p { margin: 0; max-width: 30ch; font: 700 16px/1.4 var(--kb-ui); color: var(--soft-ink); }
+.kb-ask .chat-empty .chips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; justify-self: stretch; margin: 6px 0 0; padding: 0; overflow: visible; }
+.kb-ask .chat-empty .chip { width: 100%; max-width: none; min-height: 48px; justify-content: flex-start; justify-self: stretch; white-space: normal; line-height: 1.3; }
+
+/* bubbles */
+.kb-ask .chat { gap: 12px; }
+.kb-ask .msg { max-width: 88%; padding: 12px 15px; font-size: 15.5px; line-height: 1.5; }
+.kb-ask .msg p { margin: 0 0 6px; } .kb-ask .msg p:last-of-type { margin-bottom: 0; }
+.kb-ask .msg ul { margin: 4px 0 6px; padding-left: 20px; }
+.kb-ask .msg-note { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.kb-ask .msg-badge { display: inline-flex; align-items: center; min-height: 24px; margin-bottom: 8px; padding: 2px 10px; border-radius: 999px; font: 800 12px/1.2 var(--kb-ui); background: var(--mint); color: var(--mint-ink); }
+.kb-ask .msg-badge.held { background: var(--butter); color: var(--butter-ink); }
+.kb-ask .msg.assistant.guide { border-left: 4px solid var(--kb-aqua); }
+.kb-ask .msg.assistant.held { border-left-color: var(--kb-fur); }
+.kb-ask .msg .msg-src { font-size: 13.5px; color: var(--muted); }
+.kb-ask .msg .msg-stat { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: var(--mint); color: var(--mint-ink); font-weight: 700; }
+.kb-ask .msg .msg-urgent { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: var(--kb-danger-bg); color: var(--kb-danger-ink); }
+.kb-ask .msg.notice-msg { max-width: 100%; border-radius: 16px; background: var(--kb-danger-bg); color: var(--kb-danger-ink); }
+
+/* the question bar: big enough for a thumb */
+.kb-ask .chat-bar { align-items: flex-end; padding: 8px; }
+.kb-ask .chat-bar textarea { min-height: 46px; font-size: 16px; line-height: 1.35; padding: 11px 14px; }
+.kb-ask .chat-bar .mic-small { width: 46px; height: 46px; min-width: 46px; flex: none; }
+.kb-ask .chat-bar .primary.small-btn { min-height: 46px; min-width: 64px; padding: 0 16px; flex: none; }
+.kb-ask > .text-link.wide { min-height: 44px; margin-top: 4px; }
+
+/* typing dots respect reduced motion */
+@media (prefers-reduced-motion: reduce) { .kb-ask .msg.typing i { animation: none !important; opacity: .6; } }
+
+/* Dark / Night */
+body[data-mode="dark"] .kb-ask .msg.assistant.guide { border-left-color: #5E9F95; }
+body[data-mode="dark"] .kb-ask .msg.assistant.held { border-left-color: #B98A55; }
+body[data-mode="dark"] .kb-ask .msg .msg-urgent, body[data-mode="dark"] .kb-ask .msg.notice-msg { background: #3A1715; color: #FFD9D4; }
+body[data-mode="dark"] .kb-ask .chat-empty .ask-boo { filter: brightness(.85) saturate(.9); }

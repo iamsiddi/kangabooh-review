@@ -1,0 +1,185 @@
+{
+ "direction": "living-embrace",
+ "approved": true,
+ "motion": "review",
+ "status": "Artwork approved by the owner on 30 Nov 2026 as the static Right Now picture (approved: true). Boo's closed (E-01) and half-closed (E-02) eyelids are eye-only patches registered to the master (tools/embrace/extract_eyes.py; every other pixel is the master's): a recorded sleep shows the embrace with Boo's eyes closed, and blinks go open, half-closed, closed, half-closed, open. Motion awaits the owner's visual approval (motion: \"review\"): the app shows the still composition; the review environment previews motion with ?embrace=motion.",
+ "source": {
+  "master": "assets/kangaboo/living-embrace/master/living-embrace-master.webp",
+  "crop": [
+   100,
+   100,
+   780,
+   1078
+  ],
+  "scale": 0.45,
+  "excluded": {
+   "generatorMark": [
+    700,
+    1110,
+    760,
+    1175
+   ]
+  },
+  "tool": "tools/embrace/extract_layers.py",
+  "eyes": {
+   "tool": "tools/embrace/extract_eyes.py",
+   "E-01": "assets/kangaboo/living-embrace/sources/E-01-closed-eyes-source.webp",
+   "E-02": "assets/kangaboo/living-embrace/sources/E-02-half-closed-eyes-source.webp",
+   "registration": {
+    "closed": [
+     1.00246,
+     1.00116,
+     0.00011,
+     0.00017
+    ],
+    "half": [
+     1.00148,
+     1.00092,
+     0.00138,
+     0.7673
+    ]
+   },
+   "rule": "eyelids only; every pixel outside the eye masks is the master's"
+  }
+ },
+ "size": [
+  306,
+  440
+ ],
+ "pivots": {
+  "pouchBase": [
+   153.0,
+   512.9
+  ],
+  "rim": [
+   153.0,
+   307.1
+  ],
+  "earL": [
+   93.2,
+   129.3
+  ],
+  "earR": [
+   200.2,
+   123.7
+  ]
+ },
+ "roles": {
+  "MOTHER_BODY": "mother-body",
+  "BOO_HEAD": "boo-head",
+  "POUCH_FRONT": "pouch-front"
+ },
+ "order": [
+  "mother-body",
+  "boo-head",
+  "boo-ear-l",
+  "boo-ear-r",
+  "EYES",
+  "pouch-front",
+  "boo-paw-l",
+  "boo-paw-r"
+ ],
+ "boo": [
+  "boo-head",
+  "boo-ear-l",
+  "boo-ear-r",
+  "EYES",
+  "boo-paw-l",
+  "boo-paw-r"
+ ],
+ "ears": {
+  "left": "boo-ear-l",
+  "right": "boo-ear-r"
+ },
+ "paws": {
+  "prefix": "boo-paw"
+ },
+ "head": "boo-head",
+ "layers": {
+  "mother-body": {
+   "fur": true,
+   "rect": [
+    0,
+    0,
+    306,
+    440
+   ]
+  },
+  "boo-head": {
+   "fur": true,
+   "rect": [
+    56,
+    66,
+    194,
+    254
+   ]
+  },
+  "boo-ear-l": {
+   "fur": true,
+   "rect": [
+    12,
+    10,
+    114,
+    142
+   ]
+  },
+  "boo-ear-r": {
+   "fur": true,
+   "rect": [
+    178,
+    44,
+    112,
+    102
+   ]
+  },
+  "pouch-front": {
+   "fur": true,
+   "rect": [
+    0,
+    168,
+    306,
+    272
+   ]
+  },
+  "boo-paw-l": {
+   "fur": true,
+   "rect": [
+    66,
+    274,
+    60,
+    46
+   ]
+  },
+  "boo-paw-r": {
+   "fur": true,
+   "rect": [
+    176,
+    270,
+    64,
+    46
+   ]
+  },
+  "boo-eyes-closed": {
+   "fur": true,
+   "rect": [
+    66,
+    166,
+    160,
+    64
+   ]
+  },
+  "boo-eyes-half": {
+   "fur": true,
+   "rect": [
+    66,
+    166,
+    160,
+    64
+   ]
+  }
+ },
+ "eyes": {
+  "closed": "boo-eyes-closed",
+  "half": "boo-eyes-half"
+ }
+}

@@ -1,0 +1,52 @@
+/* Kangabooh look for the notifications screen. Uses the tokens in kangaboo.css; loaded after it.
+ * Scope: .kb-notif (renderNotifications). An inbox first, then "My notification settings" and the lock-screen box.
+ * Reminder rows and settings keep line icons (hybrid rule); the only Boo is the sleepy one in the empty inbox. */
+
+.kb-notif .back-btn { width: 44px; height: 44px; min-width: 44px; }
+.kb-notif .section-head { flex-wrap: wrap; row-gap: 2px; }
+.kb-notif .text-link { min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; }
+
+/* inbox rows: title, one short line, then Snooze / Dismiss as real 44 px targets */
+.kb-notif .list-row.note { position: relative; gap: 12px; padding-block: 12px; align-items: flex-start; }
+.kb-notif .list-row.note .t-body { min-width: 0; cursor: pointer; }
+.kb-notif .list-row.note strong { line-height: 1.25; overflow-wrap: anywhere; }
+.kb-notif .list-row.note small { line-height: 1.35; overflow-wrap: anywhere; }
+.kb-notif .list-row.note .row-actions { gap: 0 4px; margin: 2px 0 -8px -8px; }
+.kb-notif .list-row.note .row-actions .text-link { font-size: 14px; padding: 0 8px; min-height: 44px; min-width: 44px; justify-content: center; }
+.kb-notif .list-row.note .snooze-opts { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.kb-notif .list-row.note .snooze-opts[hidden] { display: none; }
+.kb-notif .list-row.note .snooze-opts .text-link { background: var(--chip); border-radius: 999px; padding: 0 14px; margin-right: 4px; color: var(--ink); }
+.kb-notif .list-row.note.done strong { font-weight: 700; color: var(--soft-ink); text-decoration: none; }
+.kb-notif .list-row.note .dot { position: absolute; top: 18px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.kb-notif .list-row.note.resolved { opacity: .7; }
+.kb-notif .kb-empty { padding: 18px 16px 22px; font-weight: 700; color: var(--soft-ink); }
+
+/* settings: grouped, purposeful */
+.kb-notif .fold > summary { min-height: 56px; }
+.kb-notif .notif-settings { display: grid; gap: 6px; }
+.kb-notif .notif-settings .toggle-row { min-height: 44px; gap: 14px; }
+.kb-notif .notif-settings .toggle-row input { flex: none; }
+.kb-notif .np-kinds { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.kb-notif .np-kind { min-height: 48px; border-radius: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.kb-notif .np-kind input { flex: none; width: 22px; height: 22px; }
+.kb-notif .np-kind:has(input:checked) { background: color-mix(in srgb, var(--accent) 10%, var(--chip)); }
+.kb-notif .notif-settings .chips { display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; }
+.kb-notif .notif-settings .chip { min-height: 44px; padding-inline: 14px; }
+.kb-notif .notif-settings .row { flex-wrap: wrap; }
+.kb-notif .notif-settings .row .field { min-width: 130px; }
+.kb-notif .notif-settings input[type=time] { min-height: 46px; }
+.kb-notif .notif-settings .primary.wide { min-height: 50px; margin-top: 4px; }
+
+/* lock-screen box */
+.kb-notif .push-box { display: grid; gap: 10px; }
+.kb-notif .push-box #push-status { font-size: 14px; font-weight: 700; color: var(--soft-ink); line-height: 1.4; }
+.kb-notif #push-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kb-notif #push-actions .small-btn { min-height: 44px; padding: 0 16px; }
+.kb-notif .push-test:empty { display: none; }
+.kb-notif .push-test { flex-basis: 100%; padding: 10px 12px; border-radius: 14px; background: var(--chip); font-size: 14px; line-height: 1.45; }
+.kb-notif .push-note { flex-basis: 100%; margin: 0; }
+
+/* Dark / Night: unread glows warm, read rows recede */
+body[data-mode="dark"] .kb-notif .list-row.note .dot { box-shadow: 0 0 10px rgba(233,168,119,.55); }
+body[data-mode="dark"] .kb-notif .np-kind:has(input:checked) { background: #2A2219; }
+body[data-mode="dark"] .kb-notif .snooze-opts .text-link { background: #1D2927; color: var(--ink); }

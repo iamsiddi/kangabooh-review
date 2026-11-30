@@ -1,0 +1,46 @@
+/* Kangabooh look for the health record forms (vaccine, medicine course, illness, appointment, visit, medical summary).
+   Uses the tokens in kangaboo.css; loaded after it. Same field language as the log forms: labels above, 44 px
+   targets, optional details folded, one primary action at the bottom. */
+
+/* ---------- fields inside sheets ---------- */
+#sheet .field input, #sheet .field select, #sheet .field textarea, #sheet .med-row input, #sheet .med-row select { min-height: 44px; }
+#sheet .field label em, #sheet .kb-form-sub em { font-style: normal; font-weight: 600; color: var(--muted); }
+#sheet .row { gap: 10px; }
+#sheet .row > .field { min-width: 0; }
+.kb-form-sub { margin: 16px 2px 4px; font: 800 14px/1.25 var(--kb-display); color: var(--soft-ink); }
+
+/* ---------- folds: a 44 px summary that reads as a quiet link ---------- */
+#sheet .optional-details > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+#sheet .optional-details[open] > summary { margin-bottom: 4px; }
+
+/* ---------- vaccine doses ---------- */
+.dose-list { display: grid; gap: 6px; margin: 8px 0; }
+.dose-list .dose { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 16px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); }
+.dose-list .dose input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.dose-list .dose > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dose-list .dose strong { overflow-wrap: anywhere; }
+.dose-list .dose small { color: var(--muted); }
+.dose-list .dose .text-link { min-height: 44px; }
+.dose-list .dose-tick { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--mint); color: var(--mint-ink); font-weight: 800; }
+body[data-mode="dark"] .dose-list .dose { box-shadow: 0 0 0 1px rgba(233,168,119,.1); }
+#sheet .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#sheet .sheet-actions > button { flex: 1 1 120px; min-height: 48px; }
+#sheet .sheet-row { display: flex; gap: 8px; flex-wrap: wrap; }
+#sheet .sheet-row > button { flex: 1 1 140px; min-height: 48px; }
+#sheet .notice .small-btn { min-height: 44px; margin-top: 8px; }
+
+/* ---------- illness: prescription check banner (clinical: vector, no 3D) ---------- */
+.kb-clinical { line-height: 1.45; }
+.med-row { display: grid; gap: 6px; padding: 10px 12px; margin: 6px 0; border-radius: 16px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); }
+.med-row.uncertain { box-shadow: 0 0 0 2px var(--butter-ink); }
+.med-row .row { display: flex; gap: 6px; }
+.med-row .row input[data-f="duration_days"] { flex: 0 0 88px; }
+.med-row .text-link { min-height: 44px; justify-self: start; }
+body[data-mode="dark"] .med-row { box-shadow: 0 0 0 1px rgba(233,168,119,.1); }
+#sheet .toggle-row { min-height: 56px; }
+#sheet .toggle-row small { line-height: 1.4; margin-top: 2px; }
+#sheet .toggle-row input { flex: none; width: 24px; height: 24px; }
+#sheet .entry-actions .danger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* ---------- appointment cancel, visit delete: never crowd the primary ---------- */
+#sheet .danger-link.center { min-height: 44px; }

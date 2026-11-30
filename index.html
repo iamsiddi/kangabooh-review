@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Kangabooh review"><meta property="og:description" content="The Kangabooh app with synthetic families, the website and Boo, in one place."><meta property="og:image" content="thumb.png">
+<meta name="robots" content="noindex, nofollow">
+<title>Kangabooh review</title>
+<link rel="icon" href="app/icon-32.png" type="image/png">
+<style>
+  @font-face { font-family: "Figtree"; src: url("app/fonts/figtree/figtree-latin-var.woff2?v=f1") format("woff2"); font-weight: 400 800; font-display: swap; }
+  @font-face { font-family: "Bricolage Grotesque"; src: url("app/fonts/bricolage-grotesque/bricolage-grotesque-latin-var.woff2?v=f1") format("woff2"); font-weight: 600 800; font-display: swap; }
+  :root {
+    --bg: #FBF8F2; --card: #FFFFFF; --ink: #0B3536; --ink-2: #3B5C5C; --muted: #4E6B6A; --line: #E6DED0; --soft: #F3EEE4;
+    --teal: #12615F; --teal-2: #1C7C76; --mint: #DDF3EC; --peach: #FBE2D2; --butter: #FBEFC9; --frame: #1F2A2A;
+    --ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121A1A; --card: #1A2424; --ink: #EAF4F1; --ink-2: #BFD3CF; --muted: #9DB5B1; --line: #2C3A3A; --soft: #1F2B2B; --teal: #7FD1C3; --teal-2: #9ADCCF; --mint: #1E3833; --peach: #3A2A22; --butter: #3A3220; --frame: #050909; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); }
+  a { color: var(--teal); }
+  header.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header.top img { height: 30px; width: auto; }
+  header.top h1 { font: 700 1.15rem/1.2 var(--display); margin: 0; letter-spacing: -.01em; }
+  header.top .safe { color: var(--muted); font-size: .85rem; flex: 1 1 260px; }
+  nav.tabs { display: flex; gap: 4px; background: var(--soft); padding: 4px; border-radius: 999px; }
+  nav.tabs button { font: 600 .9rem var(--ui); border: 0; background: transparent; color: var(--ink-2); padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+  nav.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .wrap { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 24px; padding: 20px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; padding: 16px; } }
+  aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+  .ctl { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px 12px; }
+  .ctl > span { color: var(--muted); font-size: .85rem; }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--soft); padding: 3px; border-radius: 12px; }
+  .seg button { flex: 1 1 auto; font: 600 .85rem var(--ui); border: 0; background: transparent; color: var(--ink-2); padding: 6px 10px; border-radius: 9px; cursor: pointer; min-height: 32px; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  h2.grp { font: 700 .78rem/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 4px 6px; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .item { text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; display: block; width: 100%; }
+  .item:hover { border-color: var(--teal-2); }
+  .item[aria-current="true"] { border-color: var(--teal); background: var(--mint); }
+  .item strong { display: block; font-weight: 650; }
+  .item small { display: block; color: var(--muted); font-size: .84rem; margin-top: 1px; }
+  .stage { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+  .now { width: 100%; max-width: 760px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .now h3 { font: 700 1.2rem/1.25 var(--display); margin: 0; }
+  .now p { margin: 0; color: var(--ink-2); flex-basis: 100%; }
+  .now .links { display: flex; gap: 14px; font-weight: 600; font-size: .9rem; }
+  .now button.link { font: inherit; border: 0; background: none; color: var(--teal); cursor: pointer; padding: 0; }
+  .phone { --w: 390px; --h: 844px; --s: 1; width: calc((var(--w) + 24px) * var(--s)); height: calc((var(--h) + 24px) * var(--s)); }
+  .phone .bezel { width: calc(var(--w) + 24px); height: calc(var(--h) + 24px); padding: 12px; border-radius: 54px; background: var(--frame); box-shadow: 0 18px 50px rgba(11,53,54,.18), inset 0 0 0 2px rgba(255,255,255,.06); transform: scale(var(--s)); transform-origin: 0 0; }
+  .phone iframe { width: var(--w); height: var(--h); border: 0; border-radius: 42px; background: #fff; display: block; }
+  .phone.desk { --w: 1200px; --h: 760px; }
+  .phone.desk .bezel { border-radius: 16px; padding: 8px; }
+  .phone.desk iframe { border-radius: 10px; }
+  .note { color: var(--muted); font-size: .85rem; margin: 0; }
+  .pages { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .hidden { display: none !important; }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 0 16px 24px; }
+</style>
+<header class="top">
+  <img src="app/kangaboo/logo.webp?v=k2" alt="Kangabooh" width="488" height="153">
+  <h1>Review hub</h1>
+  <span class="safe">Synthetic families only. Nothing here connects to a real database, and changes vanish when a page reloads.</span>
+  <nav class="tabs" role="tablist" aria-label="What to review">
+    <button role="tab" data-tab="app" aria-selected="true">App</button>
+    <button role="tab" data-tab="website" aria-selected="false">Website</button>
+    <button role="tab" data-tab="boo" aria-selected="false">Boo</button>
+  </nav>
+</header>
+<div class="wrap">
+  <aside>
+    <section class="card ctl" id="controls" aria-label="Settings for the app preview">
+      <span>Language</span><div class="seg" data-key="lang"><button data-v="en">English</button><button data-v="hi" lang="hi">हिंदी</button></div>
+      <span>Theme</span><div class="seg" data-key="mode"><button data-v="light">Day</button><button data-v="dark">Dark</button><button data-v="night">Night Care</button><button data-v="auto">Phone</button></div>
+      <span>Living Embrace</span><div class="seg" data-key="emb"><button data-v="">Still (as in app)</button><button data-v="motion">Motion preview</button></div>
+    </section>
+    <div id="pane-app"></div>
+    <div id="pane-website" class="hidden">
+      <div class="card"><p class="note">The public website, page by page. Its "Open the app" buttons open the review copy here (new account), never the live app.</p></div>
+      <div class="seg" data-key="dev" style="margin-top:12px"><button data-v="phone">Phone width</button><button data-v="desk">Desktop width</button></div>
+      <div class="list pages" id="site-pages" style="margin-top:12px"></div>
+    </div>
+    <div id="pane-boo" class="hidden"><div class="list" id="boo-pages"></div></div>
+  </aside>
+  <main class="stage">
+    <div class="now">
+      <h3 id="now-title">…</h3>
+      <span class="links"><a id="now-open" href="#" target="_blank" rel="noopener">Open full size ↗</a><button class="link" id="now-reload" type="button">Start again</button></span>
+      <p id="now-try"></p>
+    </div>
+    <div class="phone" id="phone"><div class="bezel"><iframe id="frame" title="Preview"></iframe></div></div>
+  </main>
+</div>
+<footer>Runs on this computer only (127.0.0.1). The app is the real one from <code>public/</code>; only its database is a fake. <code>noindex</code>.</footer>
+<script>
+(async function () {
+  const data = await (await fetch("scenarios.json")).json(), S = data.scenarios;
+  const PAGE_NAMES = { "index.html": "Home", "features.html": "Features", "families.html": "Families & twins", "growing-journey.html": "Growing journey", "boo.html": "Meet Boo",
+    "why.html": "Why Kangabooh", "about.html": "About", "screens.html": "Screens tour", "trust.html": "Trust centre", "help.html": "Help & FAQ", "try.html": "Open Kangabooh",
+    "baby-age-calculator.html": "Baby age calculator", "corrected-age-calculator.html": "Corrected age calculator", "privacy.html": "Privacy (draft)", "terms.html": "Terms (draft)" };
+  const st = { tab: "app", s: "infant", lang: "en", mode: "light", emb: "", dev: "phone", page: "index.html", boo: 0 };
+  try { Object.assign(st, JSON.parse(localStorage.getItem("rv.hub") || "{}")); } catch (e) {}
+  new URLSearchParams(location.hash.slice(1)).forEach((v, k) => { if (k in st) st[k] = v; });
+  { const n = location.hash.slice(1); if (/^[a-z0-9-]+$/.test(n)) { if (["app", "website", "boo"].includes(n)) st.tab = n; else if (n in S) { st.tab = "app"; st.s = n; } } }
+  addEventListener("hashchange", () => { if (/^#[a-z0-9-]+$/.test(location.hash)) location.reload(); });   // a shared #name opened in a tab that is already open
+  if (!S[st.s]) st.s = "infant";
+  const $ = id => document.getElementById(id), frame = $("frame"), phone = $("phone");
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const appUrl = id => `app/index.html?s=${id}&lang=${st.lang}&mode=${st.mode}&fresh=1${st.emb ? "&embrace=" + st.emb : ""}`;
+  const BOO = [
+    { label: "Living Embrace in the app", sub: "Today of a newborn, with the motion preview on", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion`, phone: true },
+    { label: "Living Embrace at night", sub: "Night Care Today (11:20 pm), motion preview", href: () => `app/index.html?s=nightcare&lang=${st.lang}&fresh=1&embrace=motion`, phone: true },
+    { label: "Meet Boo (website)", sub: "The public Boo page", href: () => "website/boo.html", phone: true },
+    ...data.lab.map(l => ({ label: l.label + " (design lab)", sub: "Living Boo review page", href: () => l.href, phone: false }))
+  ];
+
+  // ---- the App pane: scenarios by group
+  const groups = {}; Object.entries(S).forEach(([id, sc]) => (groups[sc.group] = groups[sc.group] || []).push([id, sc]));
+  $("pane-app").innerHTML = Object.entries(groups).map(([g, items]) => `<h2 class="grp">${esc(g)}</h2><div class="list">${items.map(([id, sc]) =>
+    `<button class="item" data-s="${id}"><strong>${esc(sc.label)}</strong><small>${esc(sc.try)}</small></button>`).join("")}</div>`).join("");
+  $("site-pages").innerHTML = data.website.sort((a, b) => (a === "index.html" ? -1 : b === "index.html" ? 1 : (PAGE_NAMES[a] || a).localeCompare(PAGE_NAMES[b] || b)))
+    .map(p => `<button class="item" data-page="${p}"><strong>${esc(PAGE_NAMES[p] || p.replace(".html", ""))}</strong><small>website/${p}</small></button>`).join("");
+  $("boo-pages").innerHTML = BOO.map((b, i) => `<button class="item" data-boo="${i}"><strong>${esc(b.label)}</strong><small>${esc(b.sub)}</small></button>`).join("")
+    + (data.lab.length ? "" : `<p class="note" style="margin:8px 4px">The design-lab Boo pages appear here when the <code>design-lab/</code> folder is present in this checkout.</p>`);
+
+  function current() {
+    if (st.tab === "website") return { title: PAGE_NAMES[st.page] || st.page, sub: "Website page", url: "website/" + st.page, desk: st.dev === "desk" };
+    if (st.tab === "boo") { const b = BOO[+st.boo] || BOO[0]; return { title: b.label, sub: b.sub, url: b.href(), desk: !b.phone }; }
+    const sc = S[st.s]; return { title: sc.label, sub: sc.try, url: appUrl(st.s), desk: false };
+  }
+  function paint(load = true) {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === st.tab));
+    ["app", "website", "boo"].forEach(t => $("pane-" + t).classList.toggle("hidden", st.tab !== t));
+    $("controls").classList.toggle("hidden", st.tab === "website");
+    document.querySelectorAll(".seg").forEach(s => s.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(st[s.dataset.key]) === b.dataset.v)));
+    document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === st.s));
+    document.querySelectorAll("[data-page]").forEach(b => b.setAttribute("aria-current", b.dataset.page === st.page));
+    document.querySelectorAll("[data-boo]").forEach(b => b.setAttribute("aria-current", b.dataset.boo === String(st.boo)));
+    const c = current();
+    $("now-title").textContent = c.title; $("now-try").textContent = c.sub; $("now-open").href = c.url;
+    phone.classList.toggle("desk", c.desk); fit();
+    if (load && frame.getAttribute("src") !== c.url) frame.src = c.url;
+    try { localStorage.setItem("rv.hub", JSON.stringify(st)); } catch (e) {}
+    history.replaceState(null, "", "#" + new URLSearchParams({ tab: st.tab, s: st.s, lang: st.lang, mode: st.mode, emb: st.emb, page: st.page, dev: st.dev, boo: st.boo }));
+  }
+  // Scale the phone to fit the window height (never wider than the column).
+  function fit() {
+    const desk = phone.classList.contains("desk"), w = (desk ? 1200 : 390) + 24, h = (desk ? 760 : 844) + 24;
+    const col = phone.parentElement.clientWidth, avail = Math.max(420, innerHeight - 170);
+    phone.style.setProperty("--s", Math.min(1, avail / h, col / w).toFixed(3));
+  }
+  addEventListener("resize", fit);
+  document.addEventListener("click", e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); }
+    else if (t.dataset.s) { st.s = t.dataset.s; paint(); }
+    else if (t.dataset.page) { st.page = t.dataset.page; paint(); }
+    else if (t.dataset.boo) { st.boo = t.dataset.boo; paint(); }
+    else if (t.parentElement.classList.contains("seg")) { st[t.parentElement.dataset.key] = t.dataset.v; paint(); }
+    else if (t.id === "now-reload") { frame.src = "about:blank"; setTimeout(() => { frame.src = current().url; }, 30); }
+  });
+  paint();
+})();
+</script>
+
+</html>

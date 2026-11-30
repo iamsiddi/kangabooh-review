@@ -1,0 +1,168 @@
+/* Kangabooh look for the health screen. Uses the tokens in kangaboo.css; loaded after it.
+   Hybrid icons: clinical information keeps the vector line icons (emoji are drawn as icons by iconize);
+   Boo's Little Things appear only in empty states (an entry point), never on a warning or a dense record.
+   Day (Velvet Pop), Dark / Night (Nightlight: warm amber on deep teal) are both designed here. */
+
+/* ---------- page rhythm ---------- */
+.kb-hsec { margin: 22px 4px 10px; }
+.kb-hsec h2 { display: flex; align-items: center; gap: 8px; font: 800 19px/1.2 var(--kb-display); letter-spacing: -.02em; }
+.kb-hsec h2 .ico, .kb-hsec h2 svg { width: 20px; height: 20px; color: var(--accent-ink); }
+.shell .segments.four { margin-bottom: 16px; }
+.shell .segments.four button { min-height: 52px; }
+
+/* ---------- Coming up: one quiet card, three rows ---------- */
+.hs-card { padding: 16px 16px 8px; }
+.hs-card .section-head.tight h3 { font: 800 13px/1 var(--kb-ui); letter-spacing: .08em; font-variant-caps: all-small-caps; color: var(--muted); }
+.hs-row { min-height: 60px; padding: 10px 0; border-top-color: var(--line); grid-template-columns: 44px minmax(0, 1fr) auto; }
+.hs-row:active { transform: scale(.985); }
+.hs-row .t-icon { border-radius: 14px; }
+.hs-body strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.hs-body em { line-height: 1.35; }
+.hs-row .chev { color: var(--muted); display: grid; place-items: center; width: 24px; }
+.hs-row .chev svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.hs-pill { padding: 6px 11px; letter-spacing: .01em; }
+
+/* ---------- medical summary: soft tiles, chips that read as records ---------- */
+.med-card { padding: 16px; text-align: left; width: 100%; }
+.med-card .section-head.tight { margin-bottom: 4px; }
+.med-card .section-head h3 { display: flex; align-items: center; gap: 8px; font: 800 17px/1.2 var(--kb-display); }
+.med-card .section-head .text-link { min-height: 44px; padding: 0 4px; }
+.med-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.med-grid > div { background: var(--kb-aqua-s); border-radius: 16px; padding: 10px 12px; box-shadow: var(--kb-hl); min-width: 0; }
+.med-grid strong { overflow-wrap: anywhere; }
+/* Dark and Night: the medical summary tiles get a dark aqua surface, so values and labels stay readable (was light-on-light) */
+body[data-mode="dark"] .med-grid > div { background: rgba(114, 196, 185, .12); box-shadow: inset 0 0 0 1px rgba(114, 196, 185, .18); }
+body[data-mode="dark"] .med-grid > div, body[data-mode="dark"] .med-grid strong { color: var(--ink); }
+body[data-mode="dark"] .med-grid small, body[data-mode="dark"] .med-grid span { color: var(--muted); }
+.med-row-chips { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 6px 10px !important; }
+.med-row-chips > small { min-width: 84px; }
+.allergy-chips, .cond-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.allergy-chips i, .cond-chips i { font-style: normal; font-size: 13px; font-weight: 800; padding: 5px 11px; border-radius: 999px; background: var(--pink); color: var(--pink-ink); }
+.cond-chips i { background: var(--lilac); color: var(--lilac-ink); }
+
+/* ---------- temperature ---------- */
+.kb-temp { padding: 16px; }
+.kb-temp .section-head h3 { display: flex; align-items: center; gap: 8px; font: 800 17px/1.2 var(--kb-display); }
+.kb-temp .temp-chart { display: block; width: 100%; height: auto; margin: 4px 0 6px; }
+.kb-temp p { line-height: 1.45; }
+
+/* ---------- illness history ---------- */
+.ill-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.ill-actions .small-btn { min-height: 44px; flex: 1 1 140px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
+.health-sum { padding: 14px 16px; }
+.ill-stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.ill-stats span { padding: 6px 12px; border-radius: 999px; background: var(--chip); font-size: 13.5px; font-weight: 700; }
+.ill-list { display: grid; gap: 10px; }
+.ill-card { border-left-width: 4px; padding: 14px 16px; min-height: 56px; width: 100%; }
+.ill-card .ill-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ill-card .ill-top strong { display: flex; align-items: center; gap: 6px; font-weight: 800; overflow-wrap: anywhere; }
+.ill-card .ill-top span { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--mint); color: var(--mint-ink); }
+.ill-card.well .ill-top span { background: var(--blue); color: var(--blue-ink); }
+.med-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.med-chips i { font-style: normal; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--peach); color: var(--peach-ink); display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---------- empty states with a little object (never on a warning) ---------- */
+.kb-hempty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 6px 4px 2px; }
+.kb-hempty .kb-obj { width: 72px; height: 72px; margin-bottom: 2px; filter: drop-shadow(0 8px 10px rgba(11,53,54,.14)); }
+.kb-hempty strong { font: 800 17px/1.25 var(--kb-display); letter-spacing: -.015em; color: var(--ink); max-width: 30ch; }
+.kb-hempty p { margin: 0 0 6px; color: var(--muted); font-size: 14px; line-height: 1.45; max-width: 36ch; }
+.kb-hempty .primary, .kb-hempty .secondary { width: 100%; min-height: 50px; }
+.kb-hempty .secondary { margin-top: 2px; }
+.vax-empty { padding: 20px 16px; }
+.kb-empty-plain { padding: 22px 14px; }
+body[data-mode="dark"] .kb-hempty .kb-obj { filter: brightness(.9) saturate(.9) drop-shadow(0 8px 12px rgba(0,0,0,.4)); }
+
+/* ---------- health-access gate (caregivers, viewers) ---------- */
+.kb-gate { display: flex; gap: 14px; align-items: flex-start; padding: 16px; }
+.kb-gate .kb-gate-ico { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--lilac); color: var(--lilac-ink); }
+.kb-gate h3 { margin: 0 0 4px; font: 800 16px/1.25 var(--kb-display); }
+.kb-gate p { margin: 0; line-height: 1.45; }
+
+/* ---------- vaccines ---------- */
+.vax-hero { padding: 16px; gap: 14px; align-items: center; }
+.vax-hero .ring-fg { stroke: var(--accent); }
+.vax-hero .ring-bg { stroke: var(--track); }
+.vax-next { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vax-next strong { font: 800 17px/1.25 var(--kb-display); overflow-wrap: anywhere; }
+.vax-next .small-btn { align-self: flex-start; min-height: 44px; margin-top: 6px; padding: 0 18px; }
+.vax-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.vax-tools .segments { flex: 1 1 200px; margin: 0; }
+.vax-tools .segments button { min-height: 44px; }
+.vax-tools .text-link { min-height: 44px; }
+.vax-item { min-height: 56px; }
+.vax-pills i { line-height: 1.3; }
+.vax-review .review-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vax-review .review-actions input { flex: 1 1 150px; min-height: 44px; }
+.vax-review .review-actions .secondary { min-height: 44px; }
+.vax-review .icon-btn.sm, .day-nav .icon-btn.sm { width: 44px; height: 44px; }
+.cal-grid .cal-day { min-height: 44px; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+/* ---------- medicines ---------- */
+.task-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.task-tools p { margin: 0; line-height: 1.4; }
+.task-tools .small-btn { flex: none; min-height: 44px; padding: 0 16px; }
+.course-list { display: grid; gap: 10px; }
+.med-course { padding: 14px 16px; gap: 4px; }
+.med-course .mc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.med-course .mc-top .text-link { min-height: 44px; padding: 0 4px; }
+.med-course strong { font: 800 17px/1.25 var(--kb-display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.med-course .mc-given { color: var(--mint-ink); font-weight: 700; }
+.med-course .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
+.med-course .row-actions .small-btn { min-height: 44px; padding: 0 18px; }
+.med-course .row-actions .text-link { min-height: 44px; }
+.kind-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; font-size: 12px; }
+.done-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 800; color: var(--accent-ink); }
+
+/* ---------- visits and appointments ---------- */
+.add-card summary { min-height: 48px; display: flex; align-items: center; font-weight: 800; color: var(--accent-ink); cursor: pointer; list-style: none; }
+.add-card summary::-webkit-details-marker { display: none; }
+.visit .row-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.visit .row-actions .small-btn, .visit .row-actions .text-link { min-height: 44px; }
+.visit .icon-btn.sm { width: 44px; height: 44px; flex: none; }
+.visit .notes { white-space: pre-line; }
+
+/* ---------- fever alert: a clinical warning. Vector icon only, no Boo, no 3D, no decoration. ---------- */
+.fever-alert { gap: 12px; padding: 6px 2px 8px; }
+.fever-alert .fa-icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 22px; display: grid; place-items: center; background: var(--kb-danger-bg); color: var(--kb-danger); font-size: 0; }
+.fever-alert .fa-icon svg, .fever-alert .fa-icon .ico { width: 34px; height: 34px; }
+.fever-alert h2 { font: 800 24px/1.15 var(--kb-display); letter-spacing: -.02em; color: var(--kb-danger); }
+.fever-alert p { font-size: 15.5px; color: var(--ink); }
+.fever-alert .small.muted { font-size: 13px; color: var(--muted); }
+.fever-alert .fa-lang { margin-top: -4px; font-size: 13px; color: var(--soft-ink); }
+.fever-alert a.primary, .fever-alert a.secondary, .fever-alert button.secondary { min-height: 52px; gap: 8px; display: flex; align-items: center; justify-content: center; }
+.fever-alert.urgent a.primary { background: var(--kb-danger); color: #fff; box-shadow: 0 10px 22px -12px rgba(179,38,30,.7); }
+.fever-alert.urgent { border-top: 4px solid var(--kb-danger); padding-top: 14px; border-radius: 4px; }
+.fever-alert .text-link.wide { min-height: 48px; width: 100%; justify-content: center; }
+body[data-mode="dark"] .fever-alert .fa-icon { background: rgba(255,138,128,.14); color: #FF8A80; }
+body[data-mode="dark"] .fever-alert h2 { color: #FF8A80; }
+body[data-mode="dark"] .fever-alert.urgent { border-top-color: #FF8A80; }
+body[data-mode="dark"] .fever-alert.urgent a.primary { background: #FF8A80; color: #2A0B08; box-shadow: none; }
+
+/* ---------- passport and doctor report: calm paper, readable, printable ---------- */
+.report { padding: 18px 16px; }
+.report .r-head h2 { font: 800 24px/1.1 var(--kb-display); letter-spacing: -.02em; }
+.report .r-head small { letter-spacing: .06em; font-variant-caps: all-small-caps; font-weight: 800; color: var(--accent-ink); }
+.report .r-sec h3 { font: 800 15px/1.25 var(--kb-display); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.report .r-table th, .report .r-table td { overflow-wrap: anywhere; }
+.report .r-foot { line-height: 1.45; }
+.report-actions .primary, .report-actions .secondary { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+body[data-mode="dark"] .report { background: var(--card); }
+body[data-mode="dark"] .report .r-sec h3 { border-bottom-color: var(--line); }
+
+/* ---------- small screens and large text: wrap, never clip ---------- */
+@media (max-width: 360px) {
+  .med-grid { grid-template-columns: 1fr; }
+  .vax-hero { flex-wrap: wrap; }
+  .task-tools { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .hs-row:active, .ill-card:active { transform: none; } }
+/* 200% text / very narrow: medicine cards and report numbers wrap inside the page */
+.med-course { min-width: 0; overflow-wrap: anywhere; }
+.med-course .mc-top { flex-wrap: wrap; }
+.med-course .kind-badge { max-width: 100%; }
+.report .r-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+.report .r-stats > div { min-width: 0; overflow-wrap: anywhere; }
+
+/* links and labels in Health wrap instead of pushing the page wider (200% text) */
+@media (max-width: 300px) { .text-link, .section-head .text-link, .med-card .text-link { white-space: normal; text-align: left; } .section-head { flex-wrap: wrap; gap: 4px 10px; } }

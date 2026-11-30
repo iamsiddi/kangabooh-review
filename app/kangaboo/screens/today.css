@@ -1,0 +1,96 @@
+/* Kangabooh look for the Today screen. Uses the tokens in kangaboo.css; loaded after it. */
+
+/* Right Now: a small label says what the record is, the big line is only the number */
+.now-label { margin: 0 0 2px; font: 800 14px/1.25 var(--kb-ui); color: var(--kb-ink-2); }
+.now-main { font-size: clamp(30px, 9vw, 38px); line-height: 1; overflow-wrap: anywhere; }
+body[data-mode="dark"] .now-label { color: var(--ink); opacity: .8; }
+
+/* Boo's complete figure for the recorded state: never cropped by the card, never faded */
+.now-boo.now-figure { width: 112px; margin: 0 12px 0 4px; align-self: center; display: grid; place-items: center; }
+.now-figure img.kb-state { display: block; width: 100%; height: auto; max-height: 128px; object-fit: contain;
+  -webkit-mask-image: none; mask-image: none; filter: drop-shadow(0 8px 10px rgba(80, 55, 30, .16)); }
+.now-figure.is-sleepy { width: 132px; }
+.now-figure.is-sleepy img.kb-state { max-height: 92px; }
+@media (max-width: 359px) { .now-boo.now-figure { width: 86px; margin-right: 8px; } .now-figure.is-sleepy { width: 104px; } }
+body[data-mode="dark"] .now-figure img.kb-state { filter: brightness(.86) saturate(.88) drop-shadow(0 8px 12px rgba(0, 0, 0, .35)); }
+
+/* Growing Journey: a compact chapter introduction, not a document */
+.ls-card.ls-v2 { padding: 14px 16px 6px; border-radius: 24px; background: linear-gradient(135deg, color-mix(in srgb, var(--kb-teal) 7%, var(--card, #fff)), var(--card, #fff) 60%); border: 1px solid color-mix(in srgb, var(--kb-teal) 14%, transparent); }
+.ls-v2 .ls-head { display: flex; align-items: center; gap: 12px; }
+.ls-v2 .ls-titles { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ls-v2 .ls-eyebrow { font: 800 12px/1.3 var(--kb-ui); letter-spacing: .04em; color: var(--kb-teal); }
+.ls-v2 .ls-title { margin: 0; font: 800 22px/1.15 var(--kb-display); letter-spacing: -.02em; color: var(--kb-ink); overflow-wrap: anywhere; }
+.ls-v2 .ls-path { display: flex; gap: 5px; margin-top: 6px; }
+.ls-v2 .ls-path i { width: 18px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--kb-teal) 18%, transparent); }
+.ls-v2 .ls-path i.done { background: color-mix(in srgb, var(--kb-teal) 45%, transparent); }
+.ls-v2 .ls-path i.here { width: 30px; background: var(--kb-teal); }
+.ls-v2 .ls-objs { display: flex; flex: none; }
+.ls-v2 .ls-objs .ls-hero-obj { width: 48px; height: 48px; margin-left: -10px; filter: drop-shadow(0 4px 5px rgba(80, 55, 30, .16)); }
+.ls-v2 .ls-objs .ls-hero-obj:first-child { margin-left: 0; }
+.ls-v2 .ls-more { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--kb-teal) 12%, transparent); }
+.ls-v2 .ls-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font: 800 14px/1.3 var(--kb-ui); color: var(--kb-ink); }
+.ls-v2 .ls-more > summary::-webkit-details-marker { display: none; }
+.ls-v2 .ls-more > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+.ls-v2 .ls-more[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.ls-v2 .ls-more ul { margin: 0 0 6px; padding: 0; font-size: 14.5px; line-height: 1.45; }
+.ls-v2 .ls-actions { display: flex; justify-content: flex-end; }
+.ls-v2 .ls-actions .text-link { min-height: 44px; padding: 0 6px; font-weight: 800; }
+body[data-mode="dark"] .ls-card.ls-v2 { background: linear-gradient(135deg, rgba(233, 176, 127, .08), rgba(255, 255, 255, .02) 60%); border-color: rgba(233, 176, 127, .16); }
+body[data-mode="dark"] .ls-v2 .ls-title, body[data-mode="dark"] .ls-v2 .ls-more > summary { color: var(--ink); }
+body[data-mode="dark"] .ls-v2 .ls-eyebrow { color: var(--accent); }
+body[data-mode="dark"] .ls-v2 .ls-path i.here { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .ls-v2 .ls-more > summary::after { transition: none; } }
+.now-main.is-long { font-size: clamp(24px, 7vw, 30px); line-height: 1.08; }
+/* feed and diaper estimates past their time: calm amber, not alarm red (scheduled doses keep .due) */
+.due-soft { color: #8A5A12; font-weight: 800; }
+body[data-mode="dark"] .due-soft { color: #E9B07F; }
+.next-list .list-row.due-later { background: color-mix(in srgb, #F3C77A 14%, var(--card, #fff)); }
+body[data-mode="dark"] .next-list .list-row.due-later { background: rgba(233, 176, 127, .08); }
+
+/* The Living Embrace (Mother & Boo, owner-approved art, 30 Nov 2026), embedded in the card's own living environment:
+   no frame, no rounded photo, no shadow. The mother's fur fills the card's right side up to its top and right edges
+   (the card's own corner clips it) and dissolves into the card's aqua-mint light on the left and towards the tiles
+   below, so Boo sits in the same air as the words. Same footprint as Boo's figure (128 px; 98 px on small phones),
+   no intrinsic height: the card is exactly as tall as before. Colours come from the engine's Day / Dark / Night tint. */
+.now-card .now-boo.now-embrace { position: relative; display: block; flex: none; align-self: stretch; width: 128px; min-height: 146px;
+  margin: -18px 0 0 0; border-radius: 0; overflow: hidden; container-type: size; background: none; box-shadow: none; filter: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.55) 14%, #000 34%), linear-gradient(to top, transparent 0, rgba(0,0,0,.6) 10%, #000 24%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,.55) 14%, #000 34%), linear-gradient(to top, transparent 0, rgba(0,0,0,.6) 10%, #000 24%);
+  mask-composite: intersect; }
+.now-card .now-embrace::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, var(--kb-teal, #2A8C88) 10%, transparent), transparent 70%); mix-blend-mode: soft-light; }
+.now-card .now-embrace .rn-embrace-host { --emb-z: 1.06; position: absolute; left: 54%; top: 0; height: auto;
+  width: calc(100% * var(--emb-z)); width: max(calc(100% * var(--emb-z)), calc(100cqh * .72)); transform: translateX(-50%); }
+.now-card .now-embrace canvas.living-pouch { display: block; }
+@media (max-width: 359px) {
+  .now-card .now-boo.now-embrace { width: 98px; margin-right: 0; }
+  .now-card .now-embrace .rn-embrace-host { --emb-z: 1.14; }
+}
+body[data-mode="dark"] .now-card .now-boo.now-embrace { background: none; box-shadow: none; filter: none; }
+body[data-mode="dark"] .now-card .now-embrace::after { background: radial-gradient(90% 70% at 0% 100%, rgba(11, 31, 37, .35), transparent 70%); mix-blend-mode: normal; }
+body.night-care .now-card .now-boo.now-embrace { filter: none; }
+
+/* Long words in the status tiles (Hindi "3 घंटे 15 मिनट", "दूध पी रही है"): they wrap inside the tile, never cut off */
+html[lang="hi"] .now-card .since { min-width: 0; overflow: visible; }
+html[lang="hi"] .now-card .since strong, html[lang="hi"] .now-card .since-top { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+html[lang="hi"] .now-card .since strong { font-size: 18px !important; line-height: 1.15; }
+html[lang="hi"] .now-card .since-top { line-height: 1.25 !important; }
+
+/* 200% text / very narrow screens (≤ 300 CSS px): the words win. The decorative art panel steps aside,
+   the family strip and the three status tiles stack, so nothing is clipped or scrolls sideways. */
+@media (max-width: 300px) {
+  .now-card .now-boo, .now-card .now-embrace { display: none !important; }
+  .now-card { padding-right: 16px; }
+  .family-strip { flex-direction: column; overflow: visible; }
+  .family-strip .fk-card { flex: none; min-width: 0; width: 100%; }
+  .since-grid { grid-template-columns: 1fr !important; }
+  .since-grid .since { border-left: 0 !important; border-top: 1px solid color-mix(in srgb, var(--kb-teal) 12%, transparent); }
+  .since-top { white-space: normal; }
+}
+
+/* Viewers: Today is read-only, so Quick log becomes one calm line (no buttons that would only say no) */
+.view-only-note { margin: 6px 2px 14px; padding: 12px 14px; border-radius: 16px; font: 700 14px/1.4 var(--kb-ui);
+  color: var(--kb-ink-2); background: color-mix(in srgb, var(--kb-teal) 7%, var(--card, #fff)); }
+body[data-mode="dark"] .view-only-note { color: var(--muted); background: rgba(114, 196, 185, .08); }
+/* Viewers see records only: the dock keeps its shape but the Add pouch is hidden */
+body.is-viewer .tabbar .tab-pouch { visibility: hidden; pointer-events: none; }

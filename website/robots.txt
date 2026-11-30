@@ -1,0 +1,8 @@
+# Kangabooh public website (canonical: kangabooh.com; kangabooh.in, kangaboo.app and kangaboo.in are planned to redirect here once DNS is set up).
+# The app itself runs on a separate host and must be served with "noindex" so family screens are never indexed.
+# Only this marketing site is meant for search engines. Privacy and Terms drafts carry a page-level noindex.
+User-agent: *
+Allow: /
+Disallow: /_src/
+
+Sitemap: https://kangabooh.com/sitemap.xml

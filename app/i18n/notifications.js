@@ -1,0 +1,48 @@
+/* Strings for the notifications screen (English and Hindi). Standard: docs/kangaboo/localization-standard.md
+ * Reminder titles and bodies themselves come from the server's reminder engine (generate_reminders) and stay as sent;
+ * only the screen around them is here. */
+I18N.extend({ en: {
+  notif_fresh_n: "{n} new reminders", notif_title: "Notifications", notif_need_db: "Reminders need the latest database update, which hasn't been applied yet.",
+  notif_inbox: "Inbox", notif_mark_read: "Mark all read", notif_empty: "No reminders right now. All calm.", notif_snoozed_n: "Snoozed ({n})",
+  notif_snoozed_until: "Snoozed until {time}", notif_quiet: "quiet hours", notif_at: "At {time}",
+  notif_snooze: "Snooze", notif_snooze_for: "Snooze: {title}", notif_15: "15 min", notif_60: "1 hour", notif_dismiss: "Dismiss", notif_dismiss_for: "Dismiss: {title}", notif_unread: "Unread",
+  notif_snoozed_15: "Snoozed for 15 minutes 😴", notif_snoozed_60: "Snoozed for 1 hour 😴",
+  // my settings
+  notif_k_feeding: "Feeds", notif_k_diaper: "Diapers", notif_k_medicines: "Medicines", notif_k_tasks: "Tasks", notif_k_vaccines: "Vaccines", notif_k_appointments: "Appointments", notif_k_weekly_report: "Weekly summary",
+  notif_settings: "My notification settings", notif_settings_on: "On · {n} of {total} types · just for you", notif_settings_off: "Off · just for you",
+  notif_on: "Reminders on", notif_on_help: "Turn off for yourself, e.g. when your partner is on duty", notif_kinds_label: "Which reminders",
+  notif_ahead: "Warn me ahead", notif_ahead_0: "At due time", notif_ahead_n: "{n} min",
+  notif_quiet_from: "Quiet from", notif_optional: "optional", notif_quiet_until: "until", notif_quiet_help: "In quiet hours, reminders wait here without buzzing.",
+  notif_save: "Save my settings", notif_quiet_both: "Set both quiet-hours times, or neither.", notif_saved: "Saved. These settings are just for you.",
+  // lock-screen push
+  notif_push: "Lock-screen notifications", notif_push_sub: "This phone", notif_push_checking: "Checking…",
+  notif_push_ios: "On iPhone, first add the app to your Home Screen (Share → Add to Home Screen), then open it from there and come back here.",
+  notif_push_unsupported: "This browser can't show lock-screen notifications.", notif_push_on: "On for this phone ✓",
+  notif_push_test: "Send a test notification", notif_push_off_btn: "Turn off on this phone",
+  notif_push_quiet: "During your quiet hours ({from}–{to}) reminders stay in the app and don't reach the lock screen.",
+  notif_push_blocked: "Blocked. Allow notifications for Kangabooh in your phone's Settings.", notif_push_pitch: "Get reminders even when the app is closed.", notif_push_turn_on: "Turn on",
+  notif_push_setup: "Lock-screen notifications are still being set up. Try again in a few minutes.", notif_push_denied: "Notifications weren't allowed.",
+  notif_push_enabled: "Lock-screen notifications on 🔔", notif_push_fail: "Couldn't turn on notifications: {why}", notif_push_disabled: "Lock-screen notifications off for this phone.",
+  notif_push_sending: "Sending…",
+}, hi: {
+  notif_fresh_n: "{n} नए रिमाइंडर", notif_title: "सूचनाएँ", notif_need_db: "रिमाइंडर के लिए डेटाबेस का नया अपडेट चाहिए, जो अभी लगा नहीं है।",
+  notif_inbox: "इनबॉक्स", notif_mark_read: "सब पढ़ लिया", notif_empty: "अभी कोई रिमाइंडर नहीं। सब शांत है।", notif_snoozed_n: "बाद में ({n})",
+  notif_snoozed_until: "{time} पर फिर याद दिलाएगा", notif_quiet: "शांत समय", notif_at: "{time} पर",
+  notif_snooze: "बाद में", notif_snooze_for: "बाद में याद दिलाएँ: {title}", notif_15: "15 मिनट", notif_60: "1 घंटे बाद", notif_dismiss: "हटाएँ", notif_dismiss_for: "हटाएँ: {title}", notif_unread: "नहीं पढ़ा",
+  notif_snoozed_15: "15 मिनट बाद फिर याद दिलाएगा 😴", notif_snoozed_60: "1 घंटे बाद फिर याद दिलाएगा 😴",
+  notif_k_feeding: "दूध", notif_k_diaper: "डायपर", notif_k_medicines: "दवाएँ", notif_k_tasks: "काम", notif_k_vaccines: "टीके", notif_k_appointments: "डॉक्टर से मिलने का समय", notif_k_weekly_report: "हफ़्ते का सार",
+  notif_settings: "मेरी सूचना सेटिंग", notif_settings_on: "चालू · {total} में से {n} तरह के · सिर्फ़ आपके लिए", notif_settings_off: "बंद · सिर्फ़ आपके लिए",
+  notif_on: "रिमाइंडर चालू", notif_on_help: "सिर्फ़ अपने लिए बंद करें, जैसे जब आपके साथी देखभाल कर रहे हों", notif_kinds_label: "कौन-से रिमाइंडर",
+  notif_ahead: "कितना पहले बताएँ", notif_ahead_0: "ठीक समय पर", notif_ahead_n: "{n} मिनट",
+  notif_quiet_from: "शांत समय शुरू", notif_optional: "ज़रूरी नहीं", notif_quiet_until: "कब तक", notif_quiet_help: "शांत समय में रिमाइंडर बिना आवाज़ के यहीं रहते हैं।",
+  notif_save: "मेरी सेटिंग सेव करें", notif_quiet_both: "शांत समय के दोनों समय भरें, या दोनों खाली छोड़ें।", notif_saved: "सेव हो गया। ये सेटिंग सिर्फ़ आपके लिए हैं।",
+  notif_push: "लॉक-स्क्रीन सूचनाएँ", notif_push_sub: "यह फ़ोन", notif_push_checking: "जाँच हो रही है…",
+  notif_push_ios: "iPhone पर पहले ऐप को होम स्क्रीन पर जोड़ें (Share → Add to Home Screen), फिर वहीं से खोलकर यहाँ आएँ।",
+  notif_push_unsupported: "यह ब्राउज़र लॉक-स्क्रीन सूचनाएँ नहीं दिखा सकता।", notif_push_on: "इस फ़ोन पर चालू ✓",
+  notif_push_test: "जाँच के लिए एक सूचना भेजें", notif_push_off_btn: "इस फ़ोन पर बंद करें",
+  notif_push_quiet: "आपके शांत समय ({from}–{to}) में रिमाइंडर ऐप में ही रहते हैं, लॉक स्क्रीन पर नहीं आते।",
+  notif_push_blocked: "रुकी हुई हैं। फ़ोन की Settings में Kangabooh के लिए सूचनाओं की अनुमति दें।", notif_push_pitch: "ऐप बंद होने पर भी रिमाइंडर पाएँ।", notif_push_turn_on: "चालू करें",
+  notif_push_setup: "लॉक-स्क्रीन सूचनाएँ अभी तैयार हो रही हैं। कुछ मिनट बाद फिर कोशिश करें।", notif_push_denied: "सूचनाओं की अनुमति नहीं मिली।",
+  notif_push_enabled: "लॉक-स्क्रीन सूचनाएँ चालू 🔔", notif_push_fail: "सूचनाएँ चालू नहीं हो सकीं: {why}", notif_push_disabled: "इस फ़ोन पर लॉक-स्क्रीन सूचनाएँ बंद।",
+  notif_push_sending: "भेज रहे हैं…",
+} });

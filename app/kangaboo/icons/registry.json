@@ -1,0 +1,232 @@
+{
+ "name": "Kangabooh · Boo's Little Things (3D icon library)",
+ "version": 3,
+ "rules": {
+  "use_for": "Everyday care entry points and moments: logging, Today, empty and success states, onboarding, Dreamland, website.",
+  "not_for": "Dense records, tables, charts, settings rows, functional controls (back, close, edit, delete, the night/day toggle, notifications bell, profile button) and clinical information or warnings: keep the vector line icons there.",
+  "sizes": "96 px up to 48 CSS px; 192 px up to 96 CSS px; 384 px for heroes. Always width/height attributes, alt='' and aria-hidden (the label carries the meaning).",
+  "night": "Dark mode: brightness .9, saturation .9 (no hue shift). Dreamland: brightness .78, warm drop-shadow glow.",
+  "naming": "public/kangaboo/icons/{name}-{96|192|384}.webp · masters: assets/kangaboo/icons/masters/{name}.webp (1024 px, lossless) · originals: assets/kangaboo/icons/originals/{name}.webp (as delivered)",
+  "sizes_set2": "Set 2 icons are ~170 px in the source: 96 and 192 px only (192 up to 96 CSS px). No 384: it would be an upscale.",
+  "navigation": "Set 2 is used for PLACES in the dock (Today, Routine, Growth, Health) and Today's Spaces (Dreamland, Family), with labels always visible. Hybrid (option C) chosen after measured comparison; body[data-nav] = vector | 3d | hybrid.",
+  "sizes_set3": "Collection 03 (food, potty, approved 30 Nov 2026): 96/192/384, cache key ?v=k3. Masters are lossless at the source's own scale (food 452 px, potty 596 px), never upscaled to 1024. Cut out with tools/icons/cutout.py, exported with tools/icons/export.py (optical size matched to set 1: 33.9% solid area, longest side ≤ 84%)."
+ },
+ "icons": {
+  "breastfeed": {
+   "meaning": "Breastfeeding",
+   "kinds": [
+    "feeding:Breastfeeding"
+   ],
+   "motion": "soft heartbeat (scale 1 → 1.06 → 1)"
+  },
+  "bottle": {
+   "meaning": "Feed / bottle",
+   "kinds": [
+    "feeding"
+   ],
+   "motion": "tilts 12° as if pouring, settles back"
+  },
+  "diaper": {
+   "meaning": "Diaper",
+   "kinds": [
+    "diaper"
+   ],
+   "motion": "quick fresh bounce"
+  },
+  "moon": {
+   "meaning": "Sleep",
+   "kinds": [
+    "sleep"
+   ],
+   "motion": "sinks and settles with a slow rock"
+  },
+  "rings": {
+   "meaning": "Activity / play",
+   "kinds": [
+    "activity"
+   ],
+   "motion": "elastic squash and stretch"
+  },
+  "dropper": {
+   "meaning": "Medicine",
+   "kinds": [
+    "medicine"
+   ],
+   "motion": "small squeeze (scaleY .94)"
+  },
+  "bath": {
+   "meaning": "Bath",
+   "kinds": [
+    "bath"
+   ],
+   "motion": "gentle side-to-side bob"
+  },
+  "tape": {
+   "meaning": "Growth",
+   "kinds": [
+    "growth"
+   ],
+   "motion": "expands horizontally, springs back"
+  },
+  "stethoscope": {
+   "meaning": "Health check (entry point only)",
+   "kinds": [
+    "health"
+   ],
+   "motion": "slight swing"
+  },
+  "syringe": {
+   "meaning": "Vaccine (entry point only)",
+   "kinds": [
+    "vaccine"
+   ],
+   "motion": "none beyond press (clinical)"
+  },
+  "camera": {
+   "meaning": "Memory / photo",
+   "kinds": [
+    "note"
+   ],
+   "motion": "shutter pulse"
+  },
+  "mic": {
+   "meaning": "Speak a log",
+   "kinds": [
+    "voice"
+   ],
+   "motion": "pulses while listening"
+  },
+  "clipboard": {
+   "meaning": "Task",
+   "kinds": [
+    "task"
+   ],
+   "motion": "small tick-tock tilt",
+   "source": "cropped from the approved reference sheet (top row, last); about 170 px tall in the sheet, so the 384 px file is upscaled: an individual 2000 px master would sharpen it (prompt D-03)"
+  },
+  "dreamland": {
+   "meaning": "Dreamland (sleep and lullabies)",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    173,
+    170
+   ],
+   "motion": "none (navigation)"
+  },
+  "family": {
+   "meaning": "Family",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    173,
+    174
+   ],
+   "motion": "none (navigation)"
+  },
+  "today": {
+   "meaning": "Today (home)",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    180,
+    162
+   ],
+   "motion": "none (navigation)"
+  },
+  "routine": {
+   "meaning": "Routine (log, tasks, history)",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    176,
+    162
+   ],
+   "motion": "none (navigation)"
+  },
+  "growth": {
+   "meaning": "Growth and development",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    172,
+    174
+   ],
+   "motion": "none (navigation)"
+  },
+  "health": {
+   "meaning": "Health",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    173,
+    149
+   ],
+   "motion": "none (navigation)"
+  },
+  "bell": {
+   "meaning": "Notifications",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    132,
+    163
+   ],
+   "motion": "none (navigation)"
+  },
+  "profile": {
+   "meaning": "Profile and settings",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    146,
+    165
+   ],
+   "motion": "none (navigation)"
+  },
+  "nightcare": {
+   "meaning": "Night care / switch to night mode",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    153,
+    167
+   ],
+   "motion": "none (navigation)"
+  },
+  "daymode": {
+   "meaning": "Day mode / switch to day mode",
+   "set": 2,
+   "kinds": [],
+   "source_px": [
+    168,
+    169
+   ],
+   "motion": "none (navigation)"
+  },
+  "food": {
+   "meaning": "Food / meals (bowl and spoon)",
+   "kinds": [
+    "food"
+   ],
+   "collection": "03",
+   "approved": "2026-11-30",
+   "source": "assets/kangaboo/icons/originals/food.png (as delivered, label removed)",
+   "motion": "none yet (static)"
+  },
+  "potty": {
+   "meaning": "Potty",
+   "kinds": [
+    "potty"
+   ],
+   "collection": "03",
+   "approved": "2026-11-30",
+   "source": "assets/kangaboo/icons/originals/potty.png (standalone render with the open seat)",
+   "alternate": "assets/kangaboo/icons/masters/potty-closed.png (closed seat, from the paired sheet; not shipped)",
+   "motion": "none yet (static)"
+  }
+ },
+ "missing": {
+  "lullaby": "Moon with music note (reference sheet, no individual master)"
+ }
+}

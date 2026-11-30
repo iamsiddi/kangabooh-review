@@ -1,0 +1,59 @@
+/* Kangabooh look for the family screen (members, invite, roles, child switcher, add a child, profiles).
+   Uses the tokens in kangaboo.css; loaded after it. "Family" is a place: its 3D object shows on the Family fold,
+   the invite sheet and Add a child. Rows, roles and settings keep vector icons. */
+
+/* ---------- Family fold in More: the place object ---------- */
+.fold.kb-fold-place > summary .t-icon { background: transparent; box-shadow: none; width: 48px; height: 48px; }
+.fold.kb-fold-place > summary .t-icon .kb-obj { width: 44px; height: 44px; filter: drop-shadow(0 6px 8px rgba(11,53,54,.16)); }
+body[data-mode="dark"] .fold.kb-fold-place > summary .t-icon .kb-obj { filter: brightness(.9) saturate(.9) drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+
+/* ---------- members ---------- */
+.parents { display: grid; gap: 2px; margin: 4px 0 8px; }
+.parent { flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); min-height: 56px; }
+.parent:last-child { border-bottom: 0; }
+.parent .t-body { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; }
+.parent .t-body strong { overflow-wrap: anywhere; }
+.parent .t-body small { color: var(--muted); }
+.role-chip { padding: 3px 10px; font-size: 12px; }
+.member-actions { gap: 4px 12px; align-items: center; }
+.member-actions .text-link { min-height: 44px; padding: 0 4px; }
+.owner-leave-hint { flex-basis: 100%; text-align: right; line-height: 1.35; }
+.fold-actions .text-link { min-height: 44px; }
+.share-invite { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.add-child-btn { min-height: 48px; }
+
+/* ---------- invite and member sheets: role cards ---------- */
+.kb-invite-head { display: flex; align-items: center; gap: 10px; }
+.kb-invite-head .kb-obj { width: 48px; height: 48px; flex: none; filter: drop-shadow(0 6px 8px rgba(11,53,54,.16)); }
+.kb-invite-head h2 { flex: 1; }
+body[data-mode="dark"] .kb-invite-head .kb-obj { filter: brightness(.9) saturate(.9); }
+.role-pick { width: 100%; border-radius: 18px; padding: 12px 16px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); border-color: transparent; transition: box-shadow .2s, background-color .2s; }
+.role-pick strong { font: 800 16px/1.2 var(--kb-display); color: var(--ink); }
+.role-pick small { overflow-wrap: anywhere; }
+.role-pick.on { background: var(--kb-mint); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+body[data-mode="dark"] .role-pick { background: var(--card); box-shadow: 0 0 0 1px rgba(233,168,119,.12); }
+body[data-mode="dark"] .role-pick.on { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+.kid-picks .check-row { min-height: 44px; }
+
+/* ---------- child switcher ---------- */
+.child-pick { width: 100%; border-radius: 18px; min-height: 60px; background: var(--card); box-shadow: var(--kb-hl), var(--kb-e1); border-color: transparent; }
+.child-pick.on { box-shadow: 0 0 0 2px var(--accent); }
+.cp-ava { background: var(--kb-mint); color: var(--kb-teal); font-family: var(--kb-display); }
+body[data-mode="dark"] .cp-ava { background: var(--accent-soft); color: var(--accent-ink); }
+body[data-mode="dark"] .child-pick { box-shadow: 0 0 0 1px rgba(233,168,119,.12); }
+body[data-mode="dark"] .child-pick.on { box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---------- add a child ---------- */
+.kb-add-child { padding: 18px 16px; }
+.kb-add-child-hero { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+.kb-add-child-hero .kb-obj { width: 64px; height: 64px; flex: none; filter: drop-shadow(0 8px 10px rgba(11,53,54,.16)); }
+.kb-add-child-hero p { margin: 0; line-height: 1.45; }
+body[data-mode="dark"] .kb-add-child-hero .kb-obj { filter: brightness(.9) saturate(.9); }
+
+/* ---------- baby profile edit ---------- */
+.photo-edit { padding: 16px; align-items: center; flex-wrap: wrap; }
+.photo-edit > div { flex: 1 1 180px; min-width: 0; }
+.photo-edit strong { font: 800 16px/1.25 var(--kb-display); }
+.photo-edit .row-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 8px; }
+.photo-edit label.secondary.small-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; }
+.photo-edit .text-link { min-height: 44px; }

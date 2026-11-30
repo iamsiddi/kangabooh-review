@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boo Alive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #0E3B3F; --ink-2: #4C6E70; --mint: #BFEBE3; --aqua: #8FDCD2; --teal: #0F4C52; --biscuit: #E9CFA6; --cream: #FBF7F1; --peach: #F7C9B3; }
+  * { box-sizing: border-box; } body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink); background: var(--cream); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 100px; }
+  h1 { font-size: clamp(36px, 6vw, 60px); letter-spacing: -.035em; line-height: 1; margin: 8px 0 12px; font-weight: 800; }
+  .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #138A86; }
+  .lead { font-size: 18px; color: var(--ink-2); max-width: 66ch; line-height: 1.55; margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .card { border-radius: 32px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(14,59,63,.06), 0 20px 40px -24px rgba(14,59,63,.25); }
+  .stage { height: 380px; position: relative; display: grid; place-items: end center; overflow: hidden; background: radial-gradient(120% 90% at 50% 10%, #E3F7F2, #BFEBE3 60%, #9FDDD3); }
+  .meta { padding: 16px 18px 18px; } .meta b { font-size: 17px; } .meta p { margin: 4px 0 10px; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.b { border: 0; border-radius: 999px; padding: 9px 14px; font: 700 13px "Plus Jakarta Sans"; background: #E9F4F2; color: var(--ink); cursor: pointer; }
+  button.b.p { background: var(--teal); color: #fff; }
+  .rim { position: absolute; left: 6%; right: 6%; bottom: 0; height: 96px; border-radius: 56px 56px 0 0; background: linear-gradient(180deg, #F1DCB8, #DDBE8E); box-shadow: inset 0 4px 0 rgba(255,255,255,.6), 0 -10px 30px -12px rgba(80,55,20,.35); z-index: 2; }
+  .rim::before { content: ""; position: absolute; left: 34px; right: 34px; top: 12px; border-top: 2px dashed rgba(255,255,255,.75); border-radius: 50%; }
+  .night { background: radial-gradient(120% 90% at 50% 0%, #1D5C63, #0F3C44 55%, #082A30); }
+  .night .rim { background: linear-gradient(180deg, #2C5A5E, #1B4246); box-shadow: inset 0 3px 0 rgba(255,255,255,.08); }
+  .glow { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,214,150,.35), transparent 65%); bottom: 40px; left: 50%; translate: -50% 0; }
+  .stars i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #FFF4DC; opacity: .7; animation: tw 4s ease-in-out infinite; }
+  @keyframes tw { 50% { opacity: .2; } }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 14.5px; background: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 1px 2px rgba(14,59,63,.06); }
+  .tbl th, .tbl td { text-align: left; padding: 12px 14px; border-top: 1px solid #E6EFEE; vertical-align: top; } .tbl th { border-top: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+  .ok { color: #138A86; font-weight: 800; } .mid { color: #B0731F; font-weight: 800; } .pro { color: #7A5AC9; font-weight: 800; }
+  .scroll { overflow-x: auto; }
+  @media (prefers-reduced-motion: reduce) { .stars i { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Kangaboo Design Lab · living character</div>
+  <h1>Boo, alive.</h1>
+  <p class="lead">This is your finalized 3D Boo, not a redraw. It's brought to life with techniques that run smoothly in a web app today: breathing, natural blinking, the folded ear flicking, curious head tilts, peekaboo through the pouch, and sleepy night companionship. Below the demos is an honest map of what flat renders can't do, and what needs a rigged model or Rive.</p>
+  <div class="grid">
+    <div class="card"><div class="stage" id="s1"></div><div class="meta"><b>Idle: breathing, blinking, ear flick</b><p>Boo breathes on a 4.5 s cycle, blinks every 2.5–6 s (sometimes twice), and flicks the folded ear every 7–16 s. Move your pointer and Boo tilts toward it.</p><div class="btns"><button class="b" data-a="blink" data-t="0">Blink</button><button class="b" data-a="flick" data-t="0">Ear flick</button></div></div></div>
+    <div class="card"><div class="stage" id="s2"></div><div class="meta"><b>Three-quarter: curious tilt</b><p>The ¾ pose occasionally tilts its head with curiosity, with spring physics, never on a loop you can notice.</p><div class="btns"><button class="b" data-a="blink" data-t="1">Blink</button><button class="b" data-a="tiltL" data-t="1">Tilt</button></div></div></div>
+    <div class="card"><div class="stage" id="s3"><div class="rim"></div></div><div class="meta"><b>Signature peekaboo</b><p>Boo moves between the pouch back and the rim: hidden, then ears, eyes, peek, a quick duck, and back to peek. It plays once on the first open of the day (about 1.4 s).</p><div class="btns"><button class="b p" id="playPeek">Play peekaboo</button><button class="b" data-s="hidden">Hidden</button><button class="b" data-s="ears">Ears</button><button class="b" data-s="eyes">Eyes</button><button class="b" data-s="peek">Peek</button></div></div></div>
+    <div class="card"><div class="stage night" id="s4"><div class="stars" id="stars"></div><div class="glow"></div><div class="rim"></div></div><div class="meta"><b>Night companion</b><p>At night Boo dozes in the pouch: eyes closed, slower breathing, dimmed warm light, no ear flicks. Logging never wakes Boo.</p><div class="btns"><button class="b p" id="wake">Wake up / sleep</button></div></div></div>
+    <div class="card"><div class="stage" id="s5" style="background:radial-gradient(120% 90% at 50% 10%,#FFF1E6,#F7D9C6 60%,#EFC3A9)"></div><div class="meta"><b>Milestone hop</b><p>The one time Boo leaves the pouch is a single springy hop, with a squash on landing and an ear that lags behind.</p><div class="btns"><button class="b p" id="hop">Celebrate</button></div></div></div>
+    <div class="card"><div class="stage" id="s6" style="place-items:center"></div><div class="meta"><b>Icon master, alive</b><p>The app-icon render also blinks and flicks its ear, which is ideal for splash screens and the website hero.</p><div class="btns"><button class="b" data-a="blink" data-t="3">Blink</button><button class="b" data-a="flick" data-t="3">Ear flick</button></div></div></div>
+  </div>
+
+  <h2 style="font-size:32px;letter-spacing:-.02em;margin:56px 0 8px">What this approach can and can't do</h2>
+  <p class="lead">These are flat renders, so anything that changes Boo's shape or face needs new art. The right production path for a living character is a rigged 3D model, with selected states exported to Rive for the app.</p>
+  <div class="scroll"><table class="tbl">
+    <tr><th>Behaviour</th><th>Now, from the masters</th><th>Needs</th></tr>
+    <tr><td>Breathing, sway, hop, squash</td><td class="ok">Yes, shown above</td><td>—</td></tr>
+    <tr><td>Blinking, sleepy eyes</td><td class="ok">Yes, with fur-matched eyelids</td><td>Fine at app sizes; a rig is better above 600 px</td></tr>
+    <tr><td>Folded-ear flick</td><td class="ok">Yes, ear on its own layer</td><td>Both ears moving independently need layered art</td></tr>
+    <tr><td>Peekaboo through the pouch</td><td class="ok">Yes, layered pouch and spring physics</td><td>3-layer pouch renders for the final look</td></tr>
+    <tr><td>Head tilt toward you</td><td class="mid">Partly: whole-body tilt</td><td>Head-only movement needs a rig</td></tr>
+    <tr><td>Eyes following you</td><td class="pro">No, eyes are painted in</td><td>Rive or 3D rig with separate eyes</td></tr>
+    <tr><td>Expressions (surprised, yawning, shy…)</td><td class="pro">No</td><td>The 10 expression renders, or a facial rig</td></tr>
+    <tr><td>Paws, waving, holding props</td><td class="pro">No</td><td>The 10 pose renders, or a body rig</td></tr>
+    <tr><td>Lock Screen companion (Live Activity)</td><td class="pro">No, not possible in a PWA</td><td>Future native app</td></tr>
+  </table></div>
+</div>
+<script src="motion-kit.js"></script>
+<script src="boo-live.js"></script>
+<script>
+const L = [];
+L[0] = BooLive.mount(document.getElementById("s1"), { art: "front", height: 340, tilt: "pointer", label: "Boo, breathing and blinking" });
+L[1] = BooLive.mount(document.getElementById("s2"), { art: "threequarter", height: 340, tilt: true, label: "Boo, three-quarter view" });
+const pk = BooLive.peekStage(document.getElementById("s3"), { art: "front", height: 300, windowHeight: 380, rim: 70, label: "Boo peeking from the pouch" });
+pk.el.style.position = "absolute"; pk.el.style.inset = "0"; pk.el.style.height = "auto"; pk.el.style.zIndex = 1; pk.jump("peek");
+const nightStage = document.getElementById("s4");
+const nk = BooLive.peekStage(nightStage, { art: "front", height: 300, windowHeight: 380, rim: 70, night: true, sleepy: true, ear: false, label: "Boo asleep in the pouch" });
+nk.el.style.position = "absolute"; nk.el.style.inset = "0"; nk.el.style.height = "auto"; nk.el.style.zIndex = 1; nk.jump("peek");
+document.getElementById("stars").innerHTML = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37 + 7) % 96}%;top:${(i * 53 + 5) % 50}%;animation-delay:${(i % 6) * .6}s"></i>`).join("");
+const hopHost = document.getElementById("s5"); const hopWrap = document.createElement("div"); hopHost.append(hopWrap);
+L[2] = BooLive.mount(hopWrap, { art: "front", height: 300, label: "Boo celebrating" });
+L[3] = BooLive.mount(document.getElementById("s6"), { art: "peek", height: 330, label: "Boo peeking, app icon master" });
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const l = L[+b.dataset.t]; if (b.dataset.a === "blink") l.blink(); if (b.dataset.a === "flick") l.flick(8); if (b.dataset.a === "tiltL") { l.tiltTo(-6); setTimeout(() => l.tiltTo(0), 1200); } MK.haptic("light"); });
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => pk.set(b.dataset.s));
+const sl = ms => new Promise(r => setTimeout(r, ms / MK.timeScale));
+document.getElementById("playPeek").onclick = async () => {
+  MK.haptic("light"); pk.jump("hidden"); await sl(250);
+  pk.set("ears", { stiffness: 300, damping: 24 }); await sl(380); pk.live.flick(8);
+  pk.set("eyes", { stiffness: 280, damping: 22 }); await sl(420); pk.live.blink();
+  await sl(200); pk.set("hidden", { stiffness: 520, damping: 40 }); await sl(330);
+  pk.set("peek", { stiffness: 380, damping: 17 }); MK.haptic("success");
+};
+let asleep = true;
+document.getElementById("wake").onclick = () => { asleep = !asleep; nk.live.sleepy(asleep); nk.live.night(asleep); nk.set(asleep ? "peek" : "full", { stiffness: asleep ? 50 : 200, damping: asleep ? 13 : 20 }); };
+document.getElementById("hop").onclick = async () => {
+  const el = hopWrap; MK.haptic("success");
+  await el.animate([{ transform: "translateY(0) scale(1,1)" }, { transform: "translateY(6px) scale(1.06,.92)", offset: .15 }, { transform: "translateY(-120px) scale(.97,1.04)", offset: .55 }, { transform: "translateY(0) scale(1.08,.9)", offset: .85 }, { transform: "translateY(0) scale(1,1)" }], { duration: 950 / MK.timeScale, easing: "cubic-bezier(.3,.7,.4,1)" }).finished;
+  L[2].flick(12);
+};
+</script>
+<script src="nav.js"></script>
+<style>.lab-nav{position:sticky;top:0;z-index:50;display:flex;gap:4px;align-items:center;padding:10px 16px;background:#FBF7F1;border-bottom:1px solid rgba(14,59,63,.1);overflow-x:auto}.lab-nav a{color:#4C6E70;text-decoration:none;padding:7px 12px;border-radius:999px;font-weight:700;font-size:14px;white-space:nowrap}.lab-nav a[aria-current]{background:#0F4C52;color:#fff}.lab-nav .brand{display:flex;gap:6px;align-items:center;color:#0E3B3F}.lab-nav .note{margin-left:auto;font-size:12px;color:#7C9597;white-space:nowrap;padding-left:12px}</style>
+</body>
+</html>
