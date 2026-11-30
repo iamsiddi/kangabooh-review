@@ -50,6 +50,17 @@ I18N.extend({ en: {
   family_t_photo_updated: "Photo updated ♡", family_t_photo_removed: "Photo removed.", family_t_code_copied: "Invite code copied.", family_t_create_first: "Create an invite first.",
   family_t_link_copied: "Invite link copied. Paste it into WhatsApp or a message.", family_t_child_fields: "Add the child's name, date of birth and gender.", family_t_child_exists: "{name} is already in this family.",
   family_t_me_fields: "Add your name and choose Mother, Father or Other.", family_t_bad_phone: "That doesn't look like a phone number.", family_t_hi: "Hi {name} ♡",
+  // WS3 multi-child and family coordination (1 Dec 2026). Records, not care; scheduled with no record is "not recorded yet".
+  fk_feed_ago: "Feed · {t} ago", fk_meal_ago: "Meal · {t} ago", fk_diaper_ago: "Diaper · {t} ago", fk_potty_ago: "Potty · {t} ago", fk_no_meal: "No meal recorded yet", fk_feed_now: "Feed · just now", fk_meal_now: "Meal · just now", fk_diaper_now: "Diaper · just now", fk_potty_now: "Potty · just now",
+  fk_next: "Next: {what} · {time}", fk_tomorrow_at: "tomorrow {time}", fk_dose_open: "{med} · {time} · not recorded yet", fk_timer_long: "Timer running {t} · please check it",
+  fk_look: "Needs a look", fk_sync_n: "{n} waiting to sync", fk_showing: "Showing",
+  also_for_name: "Also for {name}", also_for_more: "Also for…", also_for_q: "{what}: also for…", also_all_n: "All {n}",
+  also_saved_offline: "Saved on this phone for {list} · waiting to sync", also_timer_running: "{list}: a sleep timer is already running, so no new one was started", also_none: "Nothing more was saved",
+  common_attn_for_kid: "{title} · {name}", common_save_kept_kid: "Not saved for {name}: {title} ({error}). It's kept on this phone under 'Needs attention'.",
+  dg_feeds_1: "🍼 1 feed at {time} by {who}", dg_feeds_n: "🍼 {n} feeds (last {time} by {who})", dg_meals_1: "🥣 1 meal", dg_meals_n: "🥣 {n} meals", dg_potty_n: "🚽 potty × {n}",
+  dg_asleep: "🌙 Sleep timer running since {time} ({who})", dg_med_1: "💊 {med} recorded as given by {who}", dg_med_n: "💊 {med} ×{n} recorded as given ({who})", dg_med_skip: "💊 {med} recorded as not given by {who}",
+  dg_not_yet: "⏰ {med} · {time} · not recorded yet", dg_see_day: "See the day", dg_note_from: "{who} · {time}", dg_recorded_only: "This shows what has been recorded so far.",
+  handover_title_kid: "Update the parents about {name}",
 }, hi: {
   family_offer_after_save: "पहले सेव करें, फिर आप परिवार का मालिकाना हक़ {name} को सौंप सकते हैं।",
   family_title: "परिवार", family_edit_my_profile: "मेरी प्रोफ़ाइल बदलें", family_not_set: "अभी नाम नहीं", family_name_you: "{name} (आप)", family_not_opened: "अपडेट के बाद ऐप नहीं खोला है",
@@ -98,4 +109,15 @@ I18N.extend({ en: {
   family_t_photo_updated: "फ़ोटो बदल गई ♡", family_t_photo_removed: "फ़ोटो हटा दी।", family_t_code_copied: "बुलावा कोड कॉपी हो गया।", family_t_create_first: "पहले बुलावा बनाएँ।",
   family_t_link_copied: "बुलावा लिंक कॉपी हो गया। WhatsApp या मैसेज में पेस्ट करें।", family_t_child_fields: "बच्चे का नाम, जन्म की तारीख़ और लिंग डालें।", family_t_child_exists: "{name} पहले से इस परिवार में है।",
   family_t_me_fields: "अपना नाम डालें और माँ, पिता या कोई और चुनें।", family_t_bad_phone: "यह फ़ोन नंबर नहीं लगता।", family_t_hi: "नमस्ते {name} ♡",
+  // WS3 (1 Dec 2026): all NEW, conversational draft for the native review round.
+  fk_feed_ago: "दूध की एंट्री · {t} पहले", fk_meal_ago: "खाने की एंट्री · {t} पहले", fk_diaper_ago: "डायपर · {t} पहले", fk_potty_ago: "पॉटी · {t} पहले", fk_no_meal: "खाने की अभी कोई एंट्री नहीं", fk_feed_now: "दूध की एंट्री · अभी-अभी", fk_meal_now: "खाने की एंट्री · अभी-अभी", fk_diaper_now: "डायपर · अभी-अभी", fk_potty_now: "पॉटी · अभी-अभी",
+  fk_next: "अगला: {what} · {time}", fk_tomorrow_at: "कल {time}", fk_dose_open: "{med} · तय समय {time} · एंट्री अभी नहीं हुई", fk_timer_long: "टाइमर {t} से चल रहा है · एक बार देख लें",
+  fk_look: "एक बार देख लें", fk_sync_n: "{n} एंट्री सिंक बाकी", fk_showing: "अभी यह",
+  also_for_name: "{name} के लिए भी", also_for_more: "औरों के लिए भी…", also_for_q: "{what}: और किसके लिए?", also_all_n: "सभी {n}",
+  also_saved_offline: "{list} के लिए इस फ़ोन पर सेव है · सिंक बाकी है", also_timer_running: "{list}: नींद का टाइमर पहले से चल रहा है, इसलिए नया शुरू नहीं किया", also_none: "और कुछ सेव नहीं हुआ",
+  common_attn_for_kid: "{title} · {name}", common_save_kept_kid: "{name} के लिए '{title}' की एंट्री सेव नहीं हो पाई ({error})। यह इस फ़ोन पर 'ध्यान दें' में रखी है।",
+  dg_feeds_1: "🍼 दूध की 1 एंट्री · {time} · {who}", dg_feeds_n: "🍼 दूध की {n} एंट्री (आख़िरी {time} · {who})", dg_meals_1: "🥣 खाने की 1 एंट्री", dg_meals_n: "🥣 खाने की {n} एंट्री", dg_potty_n: "🚽 पॉटी की {n} एंट्री",
+  dg_asleep: "🌙 नींद का टाइमर {time} से चल रहा है ({who})", dg_med_1: "💊 {who} ने {med} देने की एंट्री की", dg_med_n: "💊 {med} देने की {n} एंट्री ({who})", dg_med_skip: "💊 {who} ने {med} न देने की एंट्री की",
+  dg_not_yet: "⏰ {med} · तय समय {time} · एंट्री अभी नहीं हुई", dg_see_day: "पूरा दिन देखें", dg_note_from: "{who} · {time}", dg_recorded_only: "यहाँ अब तक की एंट्री ही दिखती हैं।",
+  handover_title_kid: "माता-पिता को {name} के बारे में बताएँ",
 } });

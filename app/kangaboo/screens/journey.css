@@ -47,3 +47,41 @@ body[data-mode="dark"] .gj-sec { background: rgba(255, 255, 255, .04); }
 
 /* Quick log: a card without a partner spans the row (no gap beside it) */
 .qa-grid > .qa-card.qa-wide { grid-column: 1 / -1; }
+
+/* Chapter 0 "Waiting for you" (expecting): one calm card and three small sections; no care lanes before the birth.
+   Tap targets 44 px; English and Hindi wrap. */
+.kb-expect { display: grid; gap: 12px; margin-top: 12px; }
+.kb-expect .exp-card { margin: 0; }
+.exp-card .exp-due { margin: 2px 0 0; font-weight: 700; font-size: .92rem; color: var(--kb-teal, #2f7f78); }
+.exp-card .exp-ready { margin: 10px 0 0; font-size: .95rem; line-height: 1.4; }
+.exp-ask { padding: 14px 16px; border-radius: 20px; background: color-mix(in srgb, var(--kb-butter, #f6e3a8) 40%, var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--kb-cocoa, #6b4a35) 12%, transparent); }
+.exp-ask h3 { margin: 0 0 4px; font-size: 1.02rem; }
+.exp-ask p { margin: 0 0 10px; }
+.exp-sec { padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--kb-cream, #fbf3e6) 60%, var(--card, #fff)); }
+.exp-sec h3 { margin: 0 0 4px; font-size: 1rem; }
+.exp-sec > p { margin: 0 0 8px; }
+.exp-invites { display: grid; gap: 8px; }
+.exp-inv { display: flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; white-space: normal; }
+.exp-inv .kb-obj { flex: 0 0 32px; width: 32px; height: 32px; }
+.exp-partner { margin: 0; font-weight: 700; }
+.exp-bag-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.exp-bag-list { list-style: none; margin: 4px 0 8px; padding: 0; }
+.exp-bag-list li { display: flex; align-items: center; gap: 6px; border-top: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.exp-bag-list li:first-child { border-top: 0; }
+.exp-bag-list .check-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; overflow-wrap: anywhere; }
+.exp-bag-list .check-row input { width: 22px; height: 22px; flex: none; }
+.exp-bag-list li.done .check-row span { text-decoration: line-through; opacity: .65; }
+.exp-bag-x { flex: none; width: 44px; height: 44px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); border-radius: 12px; }
+.exp-bag-add { display: flex; gap: 8px; }
+.exp-bag-add input { flex: 1; min-width: 0; min-height: 44px; }
+.exp-bag-add button { min-height: 44px; flex: none; }
+.exp-bag-reset { display: inline-block; min-height: 44px; margin-top: 4px; }
+.exp-help ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: .94rem; line-height: 1.4; }
+.exp-arrive { margin-top: 2px; }
+.exp-calm { display: grid; justify-items: center; gap: 10px; padding: 8px 4px 4px; text-align: center; }
+.exp-calm p { margin: 0; font-size: 1.02rem; font-weight: 600; }
+.exp-choice .chips .chip { min-height: 44px; white-space: normal; }
+.fk-card.fk-expected .fk-line { font-weight: 700; }
+body[data-mode="dark"] .exp-sec { background: rgba(255, 255, 255, .04); }
+body[data-mode="dark"] .exp-ask { background: rgba(246, 227, 168, .08); border-color: rgba(246, 227, 168, .16); }
+body[data-mode="dark"] .exp-card .exp-due { color: #9fd8c9; }

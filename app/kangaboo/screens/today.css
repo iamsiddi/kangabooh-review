@@ -105,3 +105,82 @@ body[data-embrace-edge="wide"] .now-card .now-embrace::after { background: none;
 body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 150px; clip-path: ellipse(88% 128% at 100% 42%); }
 body[data-embrace-edge="wide"] .now-card .now-embrace .rn-embrace-host { --emb-z: .98; left: 58%; }
 @media (max-width: 359px) { body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 112px; } }
+
+/* Family overview (WS3, mandate V3 §5): one calm card per child, all visible at once. A two-column grid (two rows for
+   3–4 children) was chosen over sideways scrolling: nothing hides off-screen, and a child never needs a swipe to be seen.
+   Odd counts: the last card spans the row. ≤ 300 px: one column. Lines wrap (Hindi), never clip. */
+.family-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; padding: 2px 0 10px; margin: 0 0 6px; }
+.family-strip.fk-n3 .fk-card:last-child { grid-column: 1 / -1; }
+@media (min-width: 560px) { .family-strip.fk-n3, .family-strip.fk-n4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .family-strip.fk-n3 .fk-card:last-child { grid-column: auto; } }
+.family-strip .fk-card { min-width: 0; width: auto; flex: none; gap: 1px; min-height: 64px; padding: 9px 11px 10px; border-radius: 18px; line-height: 1.25; }
+.fk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; width: 100%; min-width: 0; }
+.fk-top strong { font: 800 15px/1.2 var(--kb-ui); color: var(--ink); overflow-wrap: anywhere; }
+.fk-card .fk-now { font: 800 10.5px/1 var(--kb-ui); letter-spacing: .06em; font-variant-caps: all-small-caps; color: var(--kb-teal); white-space: nowrap; }
+.fk-card span.fk-line, .fk-card span.fk-live { display: block; font: 600 12.5px/1.3 var(--kb-ui); color: var(--soft-ink, var(--muted)); overflow-wrap: break-word; max-width: 100%; }
+.fk-card span.fk-lead { color: var(--ink); font-weight: 700; }
+.fk-card span.fk-next { color: var(--muted); }
+.fk-card span.fk-look { color: var(--kb-cocoa); font-weight: 700; }
+.fk-card b { font-weight: 800; }
+.fk-cues { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.fk-card .fk-cue { display: inline-block; padding: 2px 7px; border-radius: 999px; font: 800 11px/1.35 var(--kb-ui); color: var(--kb-ink-2); background: color-mix(in srgb, var(--kb-teal) 9%, transparent); }
+.fk-card .fk-cue-look { color: var(--kb-cocoa); background: color-mix(in srgb, var(--kb-butter) 85%, transparent); }
+.fk-card.look:not(.on) { border-color: color-mix(in srgb, var(--kb-fur) 70%, var(--line)); }
+body[data-mode="dark"] .fk-top strong, body[data-mode="dark"] .fk-card span.fk-lead { color: var(--ink); }
+body[data-mode="dark"] .fk-card span.fk-look, body[data-mode="dark"] .fk-card .fk-cue-look { color: #F1D3A8; }
+body[data-mode="dark"] .fk-card .fk-cue-look { background: rgba(233, 168, 119, .14); }
+body[data-mode="dark"] .fk-card .fk-cue { color: var(--muted); background: rgba(114, 196, 185, .10); }
+body[data-mode="dark"] .fk-card .fk-now { color: #8FD3C9; }
+@media (max-width: 300px) { .family-strip { grid-template-columns: 1fr; } .family-strip.fk-n3 .fk-card:last-child { grid-column: auto; } }
+
+/* "Since you last checked", grouped per child (WS3, mandate V3 §6): short chips, the helpers' updates as quotes,
+   "not recorded yet" for a scheduled dose with no record (neutral, never "missed"), and what the card can't know. */
+.handover .dg-kid + .dg-kid { margin-top: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--kb-teal) 12%, transparent); }
+.dg-kid-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.dg-kid-head strong { font: 800 15px/1.2 var(--kb-ui); }
+.dg-kid-head .dg-see { min-height: 40px; font-size: 13px; }
+.handover.dg-many { padding-right: 16px; }
+.handover.dg-many .handover-boo { width: 56px; top: 8px; bottom: auto; right: 10px; }
+.handover.dg-many .handover-head { padding-right: 60px; }
+.handover .handover-items { margin: 6px 0 4px; }
+.handover .handover-items span.dg-open { background: color-mix(in srgb, var(--kb-butter) 80%, transparent); color: var(--kb-cocoa); }
+.dg-note { margin: 6px 0 2px; padding: 6px 10px; border-left: 3px solid var(--kb-fur); border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--kb-peach) 45%, transparent); }
+.dg-note p { margin: 0; font: 600 14px/1.35 var(--kb-ui); overflow-wrap: anywhere; }
+.dg-note small { color: var(--muted); font-size: 12px; }
+.dg-recorded { margin: 8px 0 0; font: 600 12px/1.35 var(--kb-ui); color: var(--muted); }
+body[data-mode="dark"] .handover .handover-items span.dg-open { background: rgba(233, 168, 119, .14); color: #F1D3A8; }
+body[data-mode="dark"] .dg-note { background: rgba(233, 168, 119, .08); }
+@media (max-width: 359px) { .handover.dg-many .handover-head { padding-right: 0; } }
+
+/* Helper Mode with more than one child (WS3): the chooser is a plain question and big buttons (name, age, a tick on
+   the child chosen). Three or four children sit two per row, so every name stays large at 320 px. */
+.hm-kids-q { margin: 2px 2px 8px; font: 800 16px/1.3 var(--kb-ui); color: var(--ink); }
+.hm-kids.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hm-kid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 8px 10px; }
+.hm-kid .hm-kid-name { font: 800 20px/1.15 var(--kb-ui); overflow-wrap: anywhere; }
+.hm-kid small { font: 700 13px/1.2 var(--kb-ui); color: var(--muted); }
+.hm-kid[aria-pressed="true"] { border-width: 3px; }
+@media (max-width: 300px) { .hm-kids, .hm-kids.many { display: grid; grid-template-columns: 1fr; } }
+.hm-kids.many .hm-kid:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.handover.dg-many .handover-head + .dg-kid .dg-kid-head { padding-right: 62px; }   /* Boo never sits on "See the day" */
+@media (max-width: 359px) { .handover.dg-many .handover-head + .dg-kid .dg-kid-head { padding-right: 0; } }
+
+/* "Since you last checked" with 3+ children: one line per child that opens on tap (folded in Night Care, so the
+   night buttons stay near the top; open by day). */
+.handover details.dg-fold + details.dg-fold { margin-top: 4px; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--kb-teal) 12%, transparent); }
+.handover .dg-fold > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.handover .dg-fold > summary::-webkit-details-marker { display: none; }
+.handover .dg-fold > summary::after { content: "›"; margin-left: auto; flex: none; font-size: 18px; color: var(--muted); transition: transform .15s; }
+.handover .dg-fold[open] > summary::after { transform: rotate(90deg); }
+.handover .dg-fold > summary strong { flex: none; font: 800 15px/1.2 var(--kb-ui); }
+.handover .dg-fold .dg-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.3 var(--kb-ui); color: var(--muted); }
+.handover .dg-fold[open] .dg-sum { visibility: hidden; }
+.handover .dg-fold .dg-body .dg-see { min-height: 40px; font-size: 13px; }
+/* Night Care with 3+ children: the digest is compact (no Boo, tighter rows, "Got it" beside the note) */
+body.night-care .handover.dg-many { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; padding-top: 12px; padding-bottom: 8px; margin-bottom: 4px; }
+body.night-care .handover.dg-many + .nc-panel { margin-top: 8px; gap: 8px; }
+body.night-care .handover.dg-many > * { grid-column: 1 / -1; }
+body.night-care .handover.dg-many > .dg-recorded { grid-column: 1; margin: 6px 0 0; }
+body.night-care .handover.dg-many > .handover-actions { grid-column: 2; margin: 6px 0 0; }
+body.night-care .handover.dg-many .handover-boo { display: none; }
+body.night-care .handover.dg-many .handover-head { padding-right: 0; }
+body.night-care .handover details.dg-fold + details.dg-fold { margin-top: 0; padding-top: 0; }

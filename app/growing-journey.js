@@ -21,7 +21,9 @@
  *
  *   GJ.age(dob, today, {gestWeeks, corrected}) → { days, weeks, months, years, expecting }   (calendar months, local dates)
  *   GJ.chapterAt(age) · GJ.nextChapter(age, dob, today) · GJ.chapterIntro(age, dob, today, seen)
- *   GJ.ctx({ dob, today, hour, profile, usage, running, rules }) → the context every decision below reads
+ *   GJ.ctx({ dob, today, hour, profile, usage, running, rules, expecting }) → the context every decision below reads
+ *   GJ.expecting(dob, profile, today) → is this child still expected (chapter 0)? The family's word ("birth.status")
+ *     decides; without it, a due date ahead means expected. Nothing switches on the due date by itself.
  *   GJ.state(feature, ctx) → lifecycle · GJ.prominence(feature, ctx) → primary | secondary | hidden
  *   GJ.layout(ctx) → lanes, sheet order, restorable, Today tiles, Helper tiles, reminders
  *   GJ.suggestions(ctx) → at most one gentle question at a time (cooldowns, "don't suggest again")
@@ -29,7 +31,7 @@
  *   Profile: GJ.pget · GJ.pset · GJ.merge (last writer wins, per key) · GJ.migrate (never resets a parent's decision)
  */
 (function (root) {
-  const VERSION = "gj-2026-12-01.2";       // engine configuration (chapters, windows, rules)
+  const VERSION = "gj-2026-12-02.1";       // engine configuration (chapters, windows, rules)
   const PROFILE_VERSION = 1;               // shape of the care profile
 
   /* ---------------- calendar age (pure, by local calendar date: time zones and DST never move a boundary) ---------------- */
@@ -121,7 +123,7 @@
   const chapterStart = (c, dob) => c.fromM === null ? null : addMonths(dob, c.fromM);
   // the next chapter and the day it starts (its own prepare window, else a week ahead)
   function nextChapter(a, dob, today) {
-    const cur = chapterAt(a), nxt = CHAPTERS[cur.n + 1]; if (!nxt || !ymd(dob)) return null;
+    const cur = chapterAt(a), nxt = CHAPTERS[cur.n + 1]; if (!nxt || !ymd(dob) || cur.n === 0) return null;   // chapter 1 starts on the family's word, not on the due date
     const starts = chapterStart(nxt, dob), inDays = dayNum(ymd(starts)) - dayNum(ymd(toDay(today)));
     return { chapter: nxt, starts, inDays, lead: nxt.prepare ? nxt.prepare.leadDays : 7 };
   }
@@ -131,7 +133,7 @@
   function chapterIntro(a, dob, today, seen = () => false) {
     const was = id => seen(id) || (LEGACY_SEEN[id] || []).some(seen);
     const cur = chapterAt(a);
-    if (!cur.preview && !was(cur.id) && cur.introduce.some(visible) && !(cur.n === 0)) return { chapter: cur, soon: false, key: cur.id, items: cur.introduce.filter(visible), name: cur.name };
+    if (!cur.preview && !was(cur.id) && cur.introduce.some(visible)) return { chapter: cur, soon: false, key: cur.id, items: cur.introduce.filter(visible), name: cur.name };
     const nx = nextChapter(a, dob, today);
     if (nx && !nx.chapter.preview && nx.inDays > 0 && nx.inDays <= nx.lead) {
       const p = nx.chapter.prepare, key = p ? p.id : "pre-" + nx.chapter.id, items = (p ? p.introduce : nx.chapter.introduce).filter(visible);
@@ -188,6 +190,8 @@
        show.<feature>     "primary" | "secondary" | "hidden"                       (the family's own choice wins over everything)
        reminder.<id>      "on" | "off"
        suggest.<id>       "deferred" | "dismissed" | "done"                        (at = when)
+       birth.status       "expected" | "born"                                       (chapter 0 ends only on the family's word)
+       bag.<item>         "todo" | "done" | "removed"   bagname.<item>  the family's own item name (hospital-bag list, chapter 0)
        _v                 profile shape version */
   const KEY_RE = /^[a-z0-9_]{1,24}(\.[a-z0-9_]{1,32})?$/;
   const pget = (p, k) => { const e = p && p[k]; return e && typeof e === "object" ? (e.v ?? null) : null; };
@@ -244,8 +248,16 @@
   // what each potty stage means for diapers by day and by night (shown in plain words; never "failure" or "regression")
   const DIAPER_USE = { not_started: ["yes", "yes"], exploring: ["yes", "yes"], both: ["yes", "yes"], mostly_potty_day: ["sometimes", "yes"], night_only: ["no", "yes"], no_diapers: ["no", "no"], diaper_back: ["yes", "yes"] };
   const isNight = h => h >= 19 || h < 7;
-  function ctx({ dob, today, hour = 12, profile = {}, usage: us = {}, running = null, rules = [], gestWeeks = null, corrected = false, now = Date.now() } = {}) {
-    const a = age(dob, today, { gestWeeks, corrected }), p = migrate(profile);
+  // Chapter 0 ("Waiting for you"): a child is expected until the family confirms the arrival ("birth.status" = "born",
+  // with the actual birth date). Without a word from the family, a date ahead means expected and a date on or before
+  // today means born (every child added before chapter 0 existed). The due date passing never switches anything.
+  function expecting(dob, profile, today) {
+    const s = pget(profile, "birth.status"); if (s === "born") return false; if (s === "expected") return true;
+    return !!ymd(dob) && String(dob).slice(0, 10) > toDay(today);
+  }
+  function ctx({ dob, today, hour = 12, profile = {}, usage: us = {}, running = null, rules = [], gestWeeks = null, corrected = false, now = Date.now(), expecting: exp = null } = {}) {
+    const p = migrate(profile), a0 = age(dob, today, { gestWeeks, corrected });
+    const a = (exp === null ? expecting(dob, p, today) : !!exp) ? { ...a0, days: Math.min(a0.days, 0), weeks: 0, months: 0, years: 0, expecting: true } : { ...a0, expecting: false };
     return { dob, today: toDay(today), hour, now, age: a, months: a.months, chapter: chapterAt(a), profile: p, usage: us || {}, running: running || {}, rules: rules || [], night: isNight(hour) };
   }
   // a record in this feature after the family's decision (silent reactivation); `withinDays` limits it to recent use
@@ -314,7 +326,11 @@
   const hadHidden = (c, f) => !!pget(c.profile, "was_hidden." + f);
 
   /* ---------------- the layout of the real screens ---------------- */
+  // Chapter 0: nothing to log before the birth. No lanes, no + menu kinds, no Helper tiles, no optional estimates.
+  const EXPECTING_LAYOUT = () => ({ expecting: true, lanes: [], sheetTop: [], sheetMore: [], restorable: [], toddlerDay: false, foodLeads: false, toiletTile: "diaper", helper: [], feedChoices: [],
+    reminders: { feed_estimate: false, diaper_estimate: false }, naps: true, breastDetail: "sides", cupChip: false, foodNotice: false });
   function layout(c) {
+    if (c.age.expecting) return EXPECTING_LAYOUT();
     const pr = f => prominence(f, c), st = stage(c);
     const foodLeads = pr("food") === "primary" && c.months >= 12;                  // meals forward later, never instead of milk
     const pottyFirst = ["mostly_potty_day", "night_only", "no_diapers"].includes(st);
@@ -327,7 +343,10 @@
     const kinds = ["food", "potty", "bath", "growth", "health", "vaccine", "note"];
     const fOf = k => KIND_FEATURE[k] || k, ch = c.chapter, nx = nextChapter(c.age, c.dob, c.today);
     const prep = nx && nx.chapter.prepare && nx.inDays > 0 && nx.inDays <= nx.chapter.prepare.leadDays ? [...nx.chapter.prepare.forward] : [];
-    if (c.months >= FEATURES.potty.prepareM && pr("potty") !== "primary") prep.unshift("potty");   // quiet preparation: first in the + menu, no message
+    // Potty's quiet preparation (no message): from 18 months, while Potty is not a lane, it leads the + menu kinds that
+    // are not Quick log lanes (so it comes before Food whenever Food is not a lane). A kind that is already a lane (Food
+    // from 6 months or once logged) keeps its place ahead of it, in lane order, so the menu matches Today.
+    if (c.months >= FEATURES.potty.prepareM && pr("potty") !== "primary") prep.unshift("potty");
     const fw = [...prep, ...(ch.forward || [])], bk = ch.back || [];
     const rank = k => { const f = fOf(k); if (pr(f) === "primary" && (f === "food" || f === "potty")) return lanes.indexOf(f);
       const x = fw.includes(k) ? fw.indexOf(k) : fw.includes(f) ? fw.indexOf(f) : -1; if (x >= 0) return 100 + x;
@@ -354,6 +373,7 @@
   // Optional estimate reminders. The family's explicit choice wins; otherwise they follow the feature (diaper estimates
   // retire only once the family has said diapers are night-only or no longer in regular use).
   function reminderOn(id, c) {
+    if (c.age.expecting) return false;   // nothing is estimated before the birth
     const v = pget(c.profile, "reminder." + id); if (v === "on") return true; if (v === "off") return false;
     // Feed estimates never stop by age (mandate §15: meaningful reminder changes need the family's confirmation). From
     // 12 completed months the family is asked once (`feed_estimates`); until they answer, estimates stay as they were.
@@ -402,7 +422,7 @@
     return "open";
   }
   // The questions to offer now, most relevant first (the app shows only the first; "no repeated asks").
-  const suggestions = c => SUGGESTIONS.filter(s => suggestState(c, s.id, s.cooldown) === "open" && s.when(c)).map(s => ({ id: s.id, feature: s.feature, actions: s.actions.map(a => a[0]) }));
+  const suggestions = c => c.age.expecting ? [] : SUGGESTIONS.filter(s => suggestState(c, s.id, s.cooldown) === "open" && s.when(c)).map(s => ({ id: s.id, feature: s.feature, actions: s.actions.map(a => a[0]) }));
   // The care-profile changes an answer means (always including the answer itself, so it is never asked again too soon)
   function answer(id, action, now = new Date().toISOString()) {
     const s = SUGGESTIONS.find(x => x.id === id); if (!s) return null;
@@ -427,6 +447,7 @@
   // firsts: { feed, food, word, potty, cup } ISO times of the first records; never the "last" of anything.
   function timeline(dob, profile, firsts = {}, today) {
     const ev = [], p = profile || {};
+    if (expecting(dob, p, today)) return ev;   // before the family confirms the arrival there is no timeline yet
     if (ymd(dob)) ev.push({ at: dob, type: "born" });
     for (const c of CHAPTERS) { if (c.fromM === null || c.preview) continue; const s = chapterStart(c, dob); if (s && s <= toDay(today)) ev.push({ at: s, type: "chapter", chapter: c.n, name: c.name }); }
     for (const [k, at] of Object.entries(firsts)) if (at) ev.push({ at: toDay(at), type: "first", what: k });
@@ -446,7 +467,7 @@
 
   root.GJ = { version: VERSION, profileVersion: PROFILE_VERSION, chapters: CHAPTERS, features: FEATURES, reminders: REMINDERS, neverOptional: NEVER_OPTIONAL,
     suggestionsConfig: SUGGESTIONS, pottyStages: POTTY_STAGES, diaperUse: s => DIAPER_USE[s] || DIAPER_USE.not_started,
-    localDate, addMonths, addDays, monthsBetween, age, chapterAt, chapterStart, nextChapter, chapterIntro, visible, legacySeen: LEGACY_SEEN,
+    localDate, addMonths, addDays, monthsBetween, age, expecting, chapterAt, chapterStart, nextChapter, chapterIntro, visible, legacySeen: LEGACY_SEEN,
     pget, pset, merge, migrate, apply, keyOk: k => KEY_RE.test(k), featureOf: FEATURE_OF, usage, ctx, prominence, state, layout, reminderOn,
     suggestions, answer, showChanges, timeline, earlierCutoff, ageGroupKey, suggestionFits, heldCount, isNight };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -179,6 +179,7 @@ async function loadHelper() {
   helperData = { acks: acks?.error ? [] : (acks?.data || []), acts: rows, notes: notes.error ? null : (notes.data || []), doses: doses.data || [], phones: (profs.data || []).filter(p => p.contact_phone && p.user_id !== session.user.id && members.some(m => m.user_id === p.user_id && ["owner", "parent"].includes(m.role))), dayStart };
 }
 async function renderHelper() {
+  if (ackQueue().length && !isOffline()) flushAckQueue();   // a "Got it" saved offline goes now
   if (!helperData || helperData.babyId !== baby.id) { app.innerHTML = shell(skeleton()); await loadHelper(); helperData.babyId = baby.id; }
   const D = helperData, g = kidG(baby), now = Date.now(), lang = window.I18N?.lang || "en";
   const live = D.acts.find(a => a.kind === "sleep" && a.in_progress && !stoppedLocally(a.id));
@@ -192,9 +193,9 @@ async function renderHelper() {
   // the current instruction only: not replaced by a newer one, not expired; for this child, else for everyone
   const activeNote = n => n.kind === "instruction" && !n.superseded_at && (!n.expires_at || new Date(n.expires_at) > now);
   const note = (D.notes || []).find(n => activeNote(n) && n.baby_id === baby.id) || (D.notes || []).find(n => activeNote(n) && !n.baby_id);
-  const acked = note && (D.acks || []).some(k => k.note_id === note.id && k.user_id === session.user.id);
-  const can = !isViewer();
-  const status = [sleepLine, lf ? HT("last_fed", { t: I18N.ago(now - new Date(lf.occurred_at)) }) : HT("no_feed_yet"), ld ? HT("last_diaper", { t: I18N.ago(now - new Date(ld.occurred_at)) }) : ""].filter(Boolean);
+  const ackPending = !!note && ackWaiting(note.id), acked = note && (ackPending || (D.acks || []).some(k => k.note_id === note.id && k.user_id === session.user.id));
+  const can = !isViewer(), exp = expectingKid(baby);   // chapter 0: nothing to log yet (a calm line, no tiles)
+  const status = exp ? [] : [sleepLine, lf ? HT("last_fed", { t: I18N.ago(now - new Date(lf.occurred_at)) }) : HT("no_feed_yet"), ld ? HT("last_diaper", { t: I18N.ago(now - new Date(ld.occurred_at)) }) : ""].filter(Boolean);
   const mine = D.acts.filter(a => a.created_by === session.user.id && new Date(a.occurred_at) >= new Date(D.dayStart));
   const tile = (cls, obj, label, on, extra = "") => `<button class="hm-tile ${cls}" onclick="${on}">${kbObj(obj, "hm-obj", 64)}<span>${label}</span>${extra}</button>`;
   const step = helperStep;
@@ -209,7 +210,7 @@ async function renderHelper() {
     sleep: () => tile("tone-lilac", "moon", live ? HT("stop_sleep", { g }) : HT("start_sleep_btn", { g }), live ? `helperWake('${live.id}')` : "helperSleep()", live ? `<small>${HT("sleeping_now", { g })}</small>` : ""),
     medicine: () => tile("tone-mint", "dropper", HT("medicine"), "helperStep='medicine';renderHelper()", D.doses.length ? `<small>${D.doses.length} · ${fmtTime(D.doses[0].due_at)}</small>` : "") };
   const back = `<button class="hm-back" onclick="helperStep=null;renderHelper()">← ${HT("back")}</button>`;
-  const body = !can ? `<p class="hm-note">${esc(HT("view_only_helper", { name: baby.name, g }))}</p>`
+  const body = exp ? `<p class="hm-note hm-expect">${esc(HT("exp_helper", { name: baby.name }))}</p>` : !can ? `<p class="hm-note">${esc(HT("view_only_helper", { name: baby.name, g }))}</p>`
     : step === "feed" ? `<p class="hm-ask">${HT("what_feed")}</p><div class="hm-choices${HL.feedChoices.length === 3 ? " three" : ""}">${HL.feedChoices.map(f => FEED_TILE[f]()).join("")}</div>${back}`
     : step === "food" ? `<p class="hm-ask">${HT("gj_h_what_food")}</p><div class="hm-choices three">${tile("tone-butter", "food", HT("gj_h_meal"), "helperLog('food','Meal')")}${tile("tone-butter", "food", HT("gj_h_snack"), "helperLog('food','Snack')")}${tile("tone-blue", "bottle", HT("gj_h_drink"), "helperLog('food','Water / drink')")}</div>${back}`
     : step === "potty" ? `<p class="hm-ask">${HT("gj_h_what_potty")}</p><div class="hm-choices">${tile("tone-blue", "potty", HT("gj_h_pee"), "helperLog('potty','Pee in potty')")}${tile("tone-blue", "potty", HT("gj_h_poop"), "helperLog('potty','Poop in potty')")}${tile("tone-blue", "potty", HT("gj_h_tried"), "helperLog('potty','Tried, nothing')")}${tile("tone-blue", "potty", HT("gj_h_not_in"), "helperLog('potty','Accident')")}</div>${back}`
@@ -219,11 +220,11 @@ async function renderHelper() {
   const author = uid => uid === session.user.id ? HT("you_word") : parentName(uid);
   app.innerHTML = shell(`<header class="hm-head"><div><small>${HT("helper_title")}</small>${familyKids.length > 1 ? "" : `<h1>${esc(baby.name)}</h1>`}</div>
       <button class="hm-lang" onclick="helperLang()" aria-label="${esc(HT("lang_action"))}"><span lang="${lang === "hi" ? "en" : "hi"}">${HT("lang_toggle")}</span></button></header>
-    ${familyKids.length > 1 ? `<div class="hm-kids" role="group" aria-label="${esc(HT("choose_child"))}">${familyKids.map(k => `<button class="hm-kid" aria-pressed="${k.id === baby.id}" onclick="helperChild('${k.id}')">${esc(k.name)}</button>`).join("")}</div>` : ""}
+    ${familyKids.length > 1 ? `<p class="hm-kids-q" id="hm-kids-q">${HT("choose_child")}</p><div class="hm-kids${familyKids.length > 2 ? " many" : ""}" role="group" aria-labelledby="hm-kids-q">${familyKids.map(k => `<button class="hm-kid" aria-pressed="${k.id === baby.id}" onclick="helperChild('${k.id}')"><span class="hm-kid-name">${k.id === baby.id ? "✓ " : ""}${esc(k.name)}</span><small>${esc(childAge(k))}</small></button>`).join("")}</div>` : ""}
     <section class="hm-status" aria-live="polite">${status.map(x => `<p>${esc(x)}</p>`).join("")}${pending ? `<p class="hm-sync pending">⏳ ${HT("sync_pending")}</p>` : mine.length ? `<p class="hm-sync">✓ ${HT("synced")}</p>` : ""}</section>
-    <section class="hm-instr">${D.notes === null ? "" : note ? `<p>📝 ${esc(note.body)}</p><small>${esc(HT("note_from", { name: author(note.author), time: fmt(note.created_at) }))}</small>${acked ? `<small class="hm-acked">✓ ${HT("note_ack")}</small>` : `<button class="hm-ack" onclick="helperAck('${note.id}')">${HT("note_ack")}</button>`}` : `<small>${HT("no_note")}</small>`}</section>
+    <section class="hm-instr">${D.notes === null ? "" : note ? `<p>📝 ${esc(note.body)}</p><small>${esc(HT("note_from", { name: author(note.author), time: fmt(note.created_at) }))}</small>${acked ? `<small class="hm-acked${ackPending ? " pending" : ""}">✓ ${HT(ackPending ? "ack_queued" : "note_ack")}</small>` : `<button class="hm-ack" onclick="helperAck('${note.id}')">${HT("note_ack")}</button>`}` : `<small>${HT("no_note")}</small>`}</section>
     ${body}
-    ${can && D.notes !== null ? `<details class="hm-handover"><summary>${HT("handover_title")}</summary>
+    ${can && !exp && D.notes !== null ? `<details class="hm-handover"><summary>${familyKids.length > 1 ? esc(HT("handover_title_kid", { name: baby.name })) : HT("handover_title")}</summary>
       <p class="small">${esc(mine.length ? HT("today_by_you", { list: [["feeding", "feed"], ["diaper", "diaper"], ["sleep", "sleep"], ["medicine", "medicine"]].map(([k, w]) => { const n = mine.filter(a => a.kind === k).length; return n ? `${n} × ${HT(w)}` : ""; }).filter(Boolean).join(", ") }) : HT("nothing_logged"))}</p>
       <label class="sr-only" for="hm-hand">${HT("handover_title")}</label><textarea id="hm-hand" rows="3" maxlength="1000" placeholder="${esc(HT("handover_place"))}"></textarea>
       <button class="primary wide" onclick="helperHandover()">${HT("send")}</button></details>` : ""}
@@ -263,9 +264,35 @@ window.helperDose = async id => {
   const rec = cid && ((helperData?.acts || []).find(a => a.id === cid) || actsById[cid]);
   if (rec) { actsById[rec.id] = rec; toast(HT("given") + " · " + rec.title, { label: HT("dose_remove"), run: () => correctDoseRecord(rec.id) }); }
 };
+/* "Got it" on an instruction: sent at once; with no connection it waits in a small queue on this phone
+   (bc.ackq.<user>) and is sent on "online", at start and on the next Helper open, so it is never lost. A duplicate
+   (already acknowledged, e.g. from another phone) counts as sent; a refusal drops it and says why. */
+const ACKQ_KEY = () => `bc.ackq.${session?.user?.id || "x"}`;
+const ackQueue = () => { try { return JSON.parse(localStorage.getItem(ACKQ_KEY()) || "[]"); } catch { return []; } };
+const ackQueueWrite = q => { try { if (q.length) localStorage.setItem(ACKQ_KEY(), JSON.stringify(q)); else localStorage.removeItem(ACKQ_KEY()); } catch { } };
+const ackWaiting = noteId => ackQueue().some(a => a.note_id === noteId);
+let ackBusy = false;
+async function flushAckQueue() {
+  if (ackBusy || !session || !supabaseClient || !ackQueue().length) return 0; ackBusy = true; let sent = 0;
+  try {
+    for (const a of ackQueue()) {
+      const { error } = await supabaseClient.from("care_note_acks").insert({ note_id: a.note_id, user_id: session.user.id, family_id: a.family_id });
+      if (error && isNetworkError(error)) break;                                      // still offline: keep it for later
+      ackQueueWrite(ackQueue().filter(x => x.note_id !== a.note_id)); sent++;
+      if (error && !/duplicate/i.test(error.message || "")) toast(error.message, 6000);
+    }
+  } finally { ackBusy = false; }
+  if (sent && currentTab === "helper" && helperData) { helperData = null; renderHelper(); }
+  return sent;
+}
+window.addEventListener("online", () => flushAckQueue());
 window.helperAck = async noteId => {
   const { error } = await supabaseClient.from("care_note_acks").insert({ note_id: noteId, user_id: session.user.id, family_id: familyId });
-  if (error && !/duplicate/i.test(error.message || "")) { toast(isNetworkError(error) ? HT("send_offline") : error.message); return; }
+  if (error && isNetworkError(error)) {
+    if (!ackWaiting(noteId)) ackQueueWrite([...ackQueue(), { note_id: noteId, family_id: familyId, at: new Date().toISOString() }]);
+    toast(HT("ack_queued")); renderHelper(); return;
+  }
+  if (error && !/duplicate/i.test(error.message || "")) { toast(error.message); return; }
   helperData = null; renderHelper();
 };
 window.helperChild = id => { helperStep = null; helperData = null; switchChild(id); };
@@ -328,9 +355,9 @@ async function flushCareQueue() {
 }
 window.addEventListener("online", () => flushCareQueue());
 // A parent's decision about this child: applied here at once, then shared with the family.
-window.setCare = (changes, { quiet = false } = {}) => {
+window.setCare = (changes, { quiet = false, cid = baby?.id } = {}) => {
   if (!canManage()) { toast(HT("gj_only_parents"), 5000); return false; }
-  const at = new Date().toISOString(), cid = baby.id;
+  const at = new Date().toISOString();
   cpQueueWrite([...cpQueue(), { id: "cp" + Date.now() + Math.random().toString(36).slice(2, 6), baby: cid, changes: Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { v, at }])) }]);
   homeCache && (homeCache.sig = "");
   flushCareQueue().then(() => { if (!quiet && currentTab === "home") renderHome(); });
@@ -350,6 +377,117 @@ const gjPairLanes = cards => { let half = -1; const out = [...cards];
   if (half >= 0) out[half] = out[half].replace('class="qa-card ', 'class="qa-card qa-wide '); return out; };
 const gjLayout = acts => { const c = gjCtx(acts); return c ? GJ.layout(c) : null; };
 const gjMonths = () => window.GJ && baby?.date_of_birth ? GJ.age(baby.date_of_birth, new Date(), { gestWeeks: gestOf(baby), corrected: CLINICAL_RULES.corrected_age.on === true }).months : 0;
+/* ---------- Chapter 0 "Waiting for you" (expecting parents; lightweight, not a pregnancy app) ----------
+   A child added with "We're expecting" has an expected due date (babies.date_of_birth, a date ahead) and the family's
+   word birth.status = "expected" in the shared care profile (no schema change). Before the birth there is nothing to
+   log: no Quick log lanes, no + menu kinds, no Helper tiles, no feed or diaper estimates, no daily suggestions
+   (ensureAgeTasks makes none) and nothing to remind about (the server's feed and diaper reminders need a care record,
+   and there is none). Today shows one calm card: invite the partner, give a caregiver access, a simple hospital-bag
+   list (generic, non-clinical items in the care profile: bag.<item> = todo | done | removed, bagname.<item> for the
+   family's own), three lines on what comes after the birth, and "Our baby has arrived". Chapter 1 starts only when a
+   parent confirms the actual birth date (today or earlier); on or after the due date the card asks gently, and
+   nothing switches by itself. Owners and parents change it; caregivers and viewers read. */
+const expectingKid = k => !!(window.GJ && k?.date_of_birth && GJ.expecting(k.date_of_birth, careProfile(k.id), new Date()));
+const BAG_ITEMS = ["papers", "phone", "clothes_you", "toiletries", "baby_clothes", "blanket", "diapers", "snacks"];
+function bagList(cid = baby?.id) {
+  const p = careProfile(cid), v = k => GJ.pget(p, k), out = BAG_ITEMS.map(id => ({ id, name: HT("bag_i_" + id), st: v("bag." + id) || "todo", own: false }));
+  Object.keys(p).filter(k => k.startsWith("bagname.") && v(k)).sort((a, b) => String(p[a].at || "").localeCompare(String(p[b].at || "")))
+    .forEach(k => { const id = k.slice(8); out.push({ id, name: String(v(k)), st: v("bag." + id) || "todo", own: true }); });
+  return out;
+}
+const waitRepaint = () => { if (currentTab !== "home") return; if (homeCache?.key === homeKey()) paintHome(homeCache); else renderHome(); };
+window.bagToggle = id => { const cur = GJ.pget(careProfile(), "bag." + id) || "todo"; if (setCare({ ["bag." + id]: cur === "done" ? "todo" : "done" }, { quiet: true })) { haptic(); waitRepaint(); } };
+window.bagRemove = id => { if (setCare({ ["bag." + id]: "removed" }, { quiet: true })) { haptic(); toast(HT("bag_t_removed")); waitRepaint(); } };
+window.bagReset = () => { const ch = Object.fromEntries(BAG_ITEMS.filter(id => GJ.pget(careProfile(), "bag." + id) === "removed").map(id => ["bag." + id, "todo"])); if (Object.keys(ch).length && setCare(ch, { quiet: true })) waitRepaint(); };
+window.bagAdd = () => {
+  const el = document.getElementById("bag-new"), name = (el?.value || "").trim().replace(/\s+/g, " ").slice(0, 60); if (!name) { el?.focus(); return; }
+  const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
+  if (setCare({ ["bagname." + id]: name, ["bag." + id]: "todo" }, { quiet: true })) { haptic(); waitRepaint(); setTimeout(() => document.getElementById("bag-new")?.focus(), 0); }
+};
+const EXP_ASK_KEY = cid => `bc.exp.ask.${session?.user?.id || "x"}.${cid}`;
+window.expNotYet = () => { try { localStorage.setItem(EXP_ASK_KEY(baby.id), localDate(new Date())); } catch { } waitRepaint(); };
+// Today for an expected child: the chapter 0 card (GJ.chapterIntro gives the chapter's name and product line)
+function waitingHTML() {
+  const lang = isHi() ? "hi" : "en", can = canManage(), today = localDate(new Date()), due = String(baby.date_of_birth).slice(0, 10), dd = dshort(due + "T12:00:00", true);
+  const it = GJ.chapterIntro({ ...GJ.age(due, new Date()), expecting: true }, due, new Date(), () => false);
+  const title = it ? (it.name[lang] || it.name.en) : HT("exp_eyebrow", { name: baby.name });
+  const dueLine = due > today ? HT("exp_due_on", { date: dd }) : due === today ? HT("exp_due_today") : HT("exp_due_was", { date: dd });
+  let asked = false; try { asked = localStorage.getItem(EXP_ASK_KEY(baby.id)) === today; } catch { }
+  const ask = due <= today && can && !asked ? `<section class="exp-ask" aria-labelledby="exp-ask-q"><h3 id="exp-ask-q">${esc(HT("exp_arrived_q", { name: baby.name }))}</h3><p class="small muted">${HT("exp_arrived_sub")}</p>
+    <div class="gj-actions"><button class="primary gj-act" onclick="openArrival()">${HT("exp_arrived_yes")}</button><button class="secondary gj-act" onclick="expNotYet()">${HT("exp_not_yet")}</button></div></section>` : "";
+  const partner = members.find(m => m.user_id !== session.user.id && ["owner", "parent"].includes(m.role));
+  const family = can ? `<section class="exp-sec exp-family"><h3>${HT("exp_sec_family")}</h3><p class="small muted">${HT("exp_invite_help")}</p><div class="exp-invites">
+      ${partner ? `<p class="exp-partner">${esc(HT("exp_partner_in", { name: parentName(partner.user_id) }))}</p>` : isOwner() ? `<button class="secondary exp-inv" data-inv="parent" onclick="openInvite('parent')">${kbObj("family", "", 32)}<span>${HT("exp_invite_partner")}</span></button>` : ""}
+      <button class="secondary exp-inv" data-inv="caregiver" onclick="openInvite('caregiver')">${kbObj("clipboard", "", 32)}<span>${HT("exp_invite_carer")}</span></button></div></section>` : "";
+  const items = bagList(), shown = items.filter(i => i.st !== "removed"), packed = shown.filter(i => i.st === "done").length, dis = can ? "" : " disabled";
+  const bag = `<section class="exp-sec exp-bag" aria-labelledby="exp-bag-h"><div class="exp-bag-head"><h3 id="exp-bag-h">${HT("exp_sec_bag")}</h3><small class="muted">${esc(HT("exp_bag_count", { n: packed, total: shown.length }))}</small></div>
+    <p class="small muted">${HT(can ? "exp_bag_sub" : "exp_bag_readonly")}</p>
+    <ul class="exp-bag-list">${shown.map(i => `<li data-item="${esc(i.id)}"${i.st === "done" ? ' class="done"' : ""}><label class="check-row"><input type="checkbox"${i.st === "done" ? " checked" : ""}${dis} onchange="bagToggle('${esc(i.id)}')"><span>${esc(i.name)}</span></label>${can ? `<button class="exp-bag-x" onclick="bagRemove('${esc(i.id)}')" aria-label="${esc(HT("exp_bag_remove", { item: i.name }))}">×</button>` : ""}</li>`).join("")}</ul>
+    ${can ? `<div class="exp-bag-add"><input id="bag-new" maxlength="60" aria-label="${esc(HT("exp_bag_add_ph"))}" placeholder="${esc(HT("exp_bag_add_ph"))}" onkeydown="if(event.key==='Enter'){event.preventDefault();bagAdd()}"><button class="secondary" onclick="bagAdd()">${HT("exp_bag_add")}</button></div>
+      ${items.some(i => !i.own && i.st === "removed") ? `<button class="text-link exp-bag-reset" onclick="bagReset()">${HT("exp_bag_reset")}</button>` : ""}` : ""}</section>`;
+  const help = `<section class="exp-sec exp-help"><h3>${HT("exp_sec_help")}</h3><ul>${[1, 2, 3].map(n => `<li>${esc(HT("exp_help_" + n))}</li>`).join("")}</ul></section>`;
+  return `${ask}<section class="ls-card ls-v2 exp-card" data-chapter="0" aria-label="${esc(title)}">
+    <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${esc(HT("exp_eyebrow", { name: baby.name }))}</small><h3 class="ls-title">${esc(title)}</h3><p class="exp-due">${esc(dueLine)}</p></div>
+      <span class="ls-objs" aria-hidden="true">${kbObj("family", "ls-hero-obj", 48)}</span></div>
+    ${it ? `<p class="exp-ready">${esc(it.items[0].text[lang] || it.items[0].text.en)}</p>` : ""}</section>
+    ${family}${bag}${help}
+    ${can ? `<button class="primary wide exp-arrive" onclick="openArrival()">${HT("exp_arrived_btn")}</button>` : ""}`;
+}
+function paintWaiting(head, H) {
+  app.innerHTML = shell(head + (H.handover || "").split(DG_OPEN).join(" open") + `<div class="kb-expect">${waitingHTML()}</div>`);
+  window.I18N?.pageLang?.(true); document.body.classList.remove("night-care");
+  if (kbWelcomePending) { kbWelcomePending = false; setTimeout(kbPlayWelcome, 120); }
+}
+// The + button before the birth: nothing to log, one calm line (and the arrival, for parents)
+function openExpectQuick() {
+  openSheet(`<div class="sheet-head"><div><h2>${HT("qm_title")}</h2><p class="sheet-sub">${esc(HT("exp_quick_sub"))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    <div class="exp-calm">${kbObj("family", "", 64)}<p>${esc(HT("exp_nothing_to_log", { name: baby.name }))}</p>
+    ${canManage() ? `<button class="primary wide" onclick="closeSheet();openArrival()">${HT("exp_arrived_btn")}</button>` : ""}</div>`, HT("qm_title"));
+}
+// "Our baby has arrived": the actual birth date (today or earlier), name and gender, then an explicit confirmation.
+window.openArrival = () => {
+  if (!canManage()) { toast(HT("gj_only_parents"), 5000); return; }
+  const today = localDate(new Date()), due = String(baby.date_of_birth).slice(0, 10);
+  openSheet(`<div class="sheet-head"><div><h2>${HT("arr_title")}</h2><p class="sheet-sub">${HT("arr_sub")}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    <div class="field"><label for="arr-dob">${HT("arr_dob")}</label><input id="arr-dob" type="date" max="${today}" value="${due <= today ? due : today}"></div>
+    <div class="field"><label for="arr-name">${HT("forms_name")}</label><input id="arr-name" value="${esc(baby.name || "")}"></div>
+    ${chips("arr-gender", HT("family_child_is"), [["boy", "💙 " + HT("health_boy")], ["girl", "🩷 " + HT("health_girl")]], { value: baby.gender || "", optional: true })}
+    <button class="primary wide" onclick="confirmArrival()">${HT("arr_confirm_btn")}</button>`, HT("arr_title"));
+};
+window.confirmArrival = async () => {
+  if (!canManage()) return;
+  const today = localDate(new Date()), dob = document.getElementById("arr-dob")?.value || "", name = (document.getElementById("arr-name")?.value || "").trim() || baby.name, gender = document.getElementById("arr-gender")?.value || null;
+  if (!dob || dob > today) { toast(HT("arr_t_date")); return; }
+  if (!await askConfirm(HT("arr_q", { name, date: dshort(dob + "T12:00:00", true) }), { ok: HT("arr_q_ok"), cancel: HT("arr_q_cancel"), danger: false })) return;
+  const cid = baby.id, { data, error } = await supabaseClient.from("babies").update({ name, date_of_birth: dob, gender }).eq("id", cid).select().single();
+  if (error) { toast(isNetworkError(error) ? String(NEEDS_NET) : error.message, 6000); return; }
+  setCare({ "birth.status": "born" }, { quiet: true, cid });
+  familyKids = familyKids.map(k => k.id === cid ? data : k); if (baby?.id === cid) baby = data;
+  ensuredFor = ""; homeCache = null; savePhoneCopy(); applyTheme(); closeSheet(); haptic(20);
+  toast(HT("arr_t_welcome", { name: data.name || name }), 4000);
+  currentTab = "home"; renderApp();
+};
+// The "We're expecting" choice on the add-a-child forms: a due date ahead is allowed only through it.
+const expectChoiceHTML = () => `<div class="field exp-choice"><label id="exp-choice-l">${HT("exp_choice_label")}</label><div class="chips" role="radiogroup" aria-labelledby="exp-choice-l">
+  <button type="button" role="radio" class="chip on" aria-checked="true" data-exp="0" onclick="setExpecting(false)">${HT("exp_born")}</button>
+  <button type="button" role="radio" class="chip" aria-checked="false" data-exp="1" onclick="setExpecting(true)">${HT("exp_expecting")}</button></div></div>`;
+const expectingChosen = () => document.querySelector(".exp-choice .chip[data-exp='1']")?.classList.contains("on") === true;
+window.setExpecting = on => {
+  document.querySelectorAll(".exp-choice .chip").forEach(c => { const me = (c.dataset.exp === "1") === on; c.classList.toggle("on", me); c.setAttribute("aria-checked", me); });
+  const d = document.getElementById("baby-dob"), l = document.querySelector("label[for='baby-dob']"), help = document.querySelector(".exp-help"), today = localDate(new Date());
+  if (!d) return;
+  if (on) { d.removeAttribute("max"); d.min = today; if (d.value && d.value < today) d.value = ""; } else { d.removeAttribute("min"); d.max = today; if (d.value > today) d.value = ""; }
+  if (l) l.textContent = on ? HT("exp_due_label") : l.dataset.born;
+  if (help) help.hidden = !on;
+};
+// A birth date is never ahead; a due date is today or later
+function birthDateOk(dob, exp) {
+  const today = localDate(new Date());
+  if (exp && dob < today) { toast(HT("exp_t_future")); return false; }
+  if (!exp && dob > today) { toast(HT("exp_t_born_future"), 6000); return false; }
+  return true;
+}
+
 // "ever recorded" for each milk method (one small query each, once per child per session): a method used long ago is
 // still a method the family uses until they say otherwise
 async function loadEver(cid = baby?.id) {
@@ -402,6 +540,7 @@ window.gjAnswer = (id, action) => {
 const GJ_FEAT_OBJ = { breast: "breastfeed", bottle: "bottle", cup: null, food: "food", diaper: "diaper", potty: "potty", sleep: "moon", activity: "rings", medicine: "dropper" };
 window.openCareFit = (section = "") => {
   if (!window.GJ || !baby) return;
+  if (expectingKid(baby)) { toast(HT("exp_fit_later", { name: baby.name }), 5000); return; }
   const c = gjCtx(), L = GJ.layout(c), p = c.profile, can = canManage() && careProfileSupported, v = k => GJ.pget(p, k), dis = can ? "" : " disabled";
   const seg = (key, opts, cur) => `<div class="chips gj-seg" role="radiogroup" aria-label="${esc(HT("gj_k_" + key.replace(".", "_")))}">${opts.map(o => `<button type="button" role="radio" class="chip${cur === o ? " on" : ""}" aria-checked="${cur === o}"${dis} onclick="careFitSet('${key}','${o}')">${esc(HT(`gj_o_${key.replace(".", "_")}_${o}`))}</button>`).join("")}</div>`;
   const place = f => L.lanes.includes(f) ? "primary" : GJ.prominence(f, c) === "hidden" ? "hidden" : "secondary";
@@ -458,8 +597,8 @@ window.openGrowingUp = async () => {
 const CHILD_KEY = () => `bc.child.${session?.user?.id || "x"}`;
 function pickChild(kids) { let id = null; try { id = localStorage.getItem(CHILD_KEY()); } catch {} return kids.find(k => k.id === id) || kids[0] || null; }
 const manyKids = () => familyKids.length > 1;
-const childAgeHi = b => { const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? HT("home_age_soon") : d < 14 ? HT(d === 1 ? "home_cs_day" : "home_cs_days", { n: d }) : d < 98 ? HT("home_cs_weeks", { n: Math.floor(d / 7) }) : (m => m < 24 ? HT("home_cs_months", { n: m }) : HT("home_cs_years", { n: Math.floor(m / 12) }))(calMonths(b.date_of_birth, new Date(), d)); };
-const childAge = b => { if (isHi()) return childAgeHi(b); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? "arriving soon" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : d < 98 ? `${Math.floor(d / 7)} weeks` : (m => m < 24 ? `${m} months` : `${Math.floor(m / 12)} years`)(calMonths(b.date_of_birth, new Date(), d)); };
+const childAgeHi = b => { if (expectingKid(b)) return HT("exp_head_due", { date: dshort(b.date_of_birth + "T12:00:00") }); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? HT("home_age_soon") : d < 14 ? HT(d === 1 ? "home_cs_day" : "home_cs_days", { n: d }) : d < 98 ? HT("home_cs_weeks", { n: Math.floor(d / 7) }) : (m => m < 24 ? HT("home_cs_months", { n: m }) : HT("home_cs_years", { n: Math.floor(m / 12) }))(calMonths(b.date_of_birth, new Date(), d)); };
+const childAge = b => { if (isHi()) return childAgeHi(b); if (expectingKid(b)) return HT("exp_head_due", { date: dshort(b.date_of_birth + "T12:00:00") }); const d = Math.floor((startOfDay(new Date()) - new Date(b.date_of_birth + "T00:00:00")) / 86400000); return d < 0 ? "arriving soon" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : d < 98 ? `${Math.floor(d / 7)} weeks` : (m => m < 24 ? `${m} months` : `${Math.floor(m / 12)} years`)(calMonths(b.date_of_birth, new Date(), d)); };
 window.switchChild = async id => {
   const next = familyKids.find(k => k.id === id); if (!next) return;
   if (currentTab === "log") { toast(HT("common_finish_entry", { name: baby.name })); return; }
@@ -471,32 +610,93 @@ window.switchChild = async id => {
   toast(HT("common_now_showing", { name: baby.name }), 1800);
   renderApp(); Promise.all([loadRules(), loadMyPrefs(), loadCareProfile(), loadEver()]).then(() => { if (currentTab === "home") renderHome(); });
 };
-// Every child at a glance: what's running and when each was last fed, from one query (only children this person may see)
+/* ---------- Family overview (mandate V3 §5): every child at a glance, from records only ----------
+   One compact card per child this person may see (the server decides which): a running timer, the last feed (or the
+   last meal when that child's Growing Journey leads with meals), the last diaper or potty (by that child's lane), the
+   next scheduled task or dose for THAT child, entries for that child still waiting to sync on this phone, and a quiet
+   "needs a look" cue that comes only from recorded or scheduled facts: a scheduled dose whose time has passed with no
+   dose record, or a timer running longer than its stale limit. Never from a gap in the records. Every query is per
+   child, so a sibling with many entries never crowds another child out. Tap a card to switch child. */
 let familyGlance = null;
+const cpLoadedFor = new Set();   // siblings' care profiles fetched this session (the child on screen loads its own)
+const FK_KINDS = ["feeding", "food", "diaper", "potty"];
 async function loadFamilyGlance() {
   if (!manyKids()) { familyGlance = null; return; }
   const ids = familyKids.map(k => k.id);
-  const [run, last] = await Promise.all([
-    supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at").in("baby_id", ids).eq("in_progress", true),
-    // the latest feed and diaper of EACH child (one small query per child and kind), so a child who is logged less often
-    // never shows "nothing yet" just because a sibling's many entries filled a shared limit
-    Promise.all(ids.flatMap(id => ["feeding", "diaper"].map(k => supabaseClient.from("activities").select("baby_id,kind,occurred_at").eq("baby_id", id).eq("kind", k).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(1))))
-      .then(rs => ({ error: rs.every(r => r.error) ? rs[0].error : null, data: rs.flatMap(r => r.data || []) }))
+  const per = (id, q) => q.then(r => ({ id, error: r.error, data: r.data || [] }), e => ({ id, error: e, data: [] }));
+  const [run, recent, tasks] = await Promise.all([
+    supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at,created_by").in("baby_id", ids).eq("in_progress", true),
+    Promise.all(ids.map(id => per(id, supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at,created_by,in_progress").eq("baby_id", id).in("kind", FK_KINDS).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(60)))),
+    Promise.all(ids.map(id => per(id, supabaseClient.from("tasks").select("id,baby_id,title,due_at,category,source,description,completed_at").eq("baby_id", id).is("completed_at", null).order("due_at").limit(8)))),
+    ...ids.filter(id => id !== baby?.id && !cpLoadedFor.has(id)).map(id => { cpLoadedFor.add(id); return loadCareProfile(id).catch(() => { }); })
   ]);
-  if (run.error && last.error) return;
-  const g = {}; ids.forEach(id => g[id] = { running: [], feed: null, diaper: null });
+  if (run.error && recent.every(r => r.error)) return;   // offline: keep what was shown
+  // a kind missing from a child's last 60 entries: one small query for its latest record (still per child)
+  const missing = recent.flatMap(r => r.error ? [] : FK_KINDS.filter(k => !r.data.some(a => a.kind === k)).map(k => [r.id, k]));
+  const extra = await Promise.all(missing.map(([id, k]) => supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at,created_by,in_progress").eq("baby_id", id).eq("kind", k).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(1).then(r => r.data || [], () => [])));
+  const g = {}; ids.forEach(id => g[id] = { running: [], rows: [], tasks: [], ok: true });
   (run.data || []).forEach(a => g[a.baby_id]?.running.push(a));
-  (last.data || []).forEach(a => { const x = g[a.baby_id]; if (x && !x[a.kind === "feeding" ? "feed" : "diaper"]) x[a.kind === "feeding" ? "feed" : "diaper"] = a.occurred_at; });
+  recent.forEach(r => { if (r.error) g[r.id].ok = false; else g[r.id].rows.push(...r.data); });
+  extra.flat().forEach(a => g[a.baby_id]?.rows.push(a));
+  // scheduled care only: parents' tasks and medicine doses with a time (not the day's suggested activities, not old vaccine tasks)
+  tasks.forEach(r => { g[r.id].tasks = r.data.filter(t => t.due_at && !t.completed_at && t.source !== "age_based" && !String(t.description || "").includes("[VACCINE")); });
   familyGlance = g;
+}
+// What this child's day leads with (Growing Journey, per child): meals or milk first; diaper or potty
+function kidLayout(k, rows, running) {
+  if (!window.GJ || !k?.date_of_birth) return null;
+  try {
+    const rf = running.find(a => a.kind === "feeding");
+    return GJ.layout(GJ.ctx({ dob: k.date_of_birth, today: new Date(), hour: new Date().getHours(), profile: careProfile(k.id), usage: GJ.usage(rows, Date.now(), gjEver[k.id] || []),
+      running: { breast: !!(rf && /breast/i.test(rf.title || "")), bottle: !!(rf && !/breast/i.test(rf.title || "")) }, rules: k.id === baby?.id ? rules : [], gestWeeks: gestOf(k), corrected: CLINICAL_RULES.corrected_age.on === true }));
+  } catch { return null; }
+}
+// Entries for this child saved on this phone and not yet on the server (new entries, timer stops, dose records)
+const pendingFor = kid => outboxRead().filter(r => (r.baby_id || actsById[r.id]?.baby_id) === kid).length;
+// One child's overview, from records and schedules only. Used by the strip and its tests.
+function kidGlance(k) {
+  const x = familyGlance?.[k.id] || { running: [], rows: [], tasks: [] }, now = Date.now();
+  // this phone's own unsent entries and stops count too (a timer stopped offline is no longer running here)
+  const local = outboxRead().filter(r => !r.op && r.baby_id === k.id).map(r => ({ ...r, created_by: session.user.id, in_progress: !!r.in_progress }));
+  const running = [...x.running.filter(a => !stoppedLocally(a.id)), ...local.filter(a => a.in_progress && !stoppedLocally(a.id) && !x.running.some(b => b.id === a.id))];
+  const rows = [...local.filter(a => !a.in_progress && !x.rows.some(b => b.id === a.id)), ...x.rows].sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
+  const L = kidLayout(k, rows, running), lead = L?.toddlerDay ? "food" : "feeding", last = kind => rows.find(a => a.kind === kind) || null;
+  // the child's toilet lane; with no record there yet, the other one if it has a record (a potty used before diapers stop)
+  const toilet0 = L?.toiletTile === "potty" ? "potty" : "diaper", toilet = last(toilet0) || !last(toilet0 === "potty" ? "diaper" : "potty") ? toilet0 : toilet0 === "potty" ? "diaper" : "potty";
+  const stale = running.find(a => now - new Date(a.occurred_at) > KB_STATE_RULES.staleTimerH * 3600000) || null;
+  // a scheduled dose whose time has passed, with no dose record (one waiting to sync on this phone is not "no record")
+  const late = x.tasks.find(t => isMedicine(t) && new Date(t.due_at) < now - 60000 && !doseWaiting(t.id)) || null;
+  const next = x.tasks.find(t => new Date(t.due_at) >= now - 60000 && !doseWaiting(t.id)) || null;
+  return { running: running[0] || null, lead, toilet, lastLead: last(lead), lastToilet: last(toilet), next, late, stale, pending: pendingFor(k.id), known: x.ok !== false };
 }
 function familyStripHTML() {
   if (!manyKids() || !familyGlance) return "";
-  const card = k => { const x = familyGlance[k.id] || { running: [] }, on = k.id === baby.id, run = x.running[0];
-    const status = run ? `<span class="fk-live">${HT(run.kind === "sleep" ? "today_sleeping" : "today_feeding", { g: kidG(k) })} <b data-since="${new Date(run.occurred_at).getTime()}">${clock(Date.now() - new Date(run.occurred_at))}</b></span>`
-      : x.feed ? `<span>${HT("rn_fed_ago", { t: `<b data-ago-short="${new Date(x.feed).getTime()}">${agoShort(new Date(x.feed).getTime())}</b>` })}</span>` : `<span class="muted">${HT("no_feed_yet")}</span>`;
-    return `<button class="fk-card${on ? " on" : ""}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(HT(on ? "home_fk_on" : "home_fk_switch", { name: k.name }))}"><strong>${esc(k.name)}</strong>${status}</button>`; };
-  return `<section class="family-strip" aria-label="${HT("home_children")}">${familyKids.map(card).join("")}</section>`;
+  const ago = t => `<b data-ago-short="${new Date(t).getTime()}">${agoShort(new Date(t).getTime())}</b>`;
+  // under a minute: "Diaper · just now" (its own sentence; never "अभी पहले")
+  const agoLine = (kind, t) => Date.now() - new Date(t) < 60000 ? HT(`fk_${kind}_now`) : HT(`fk_${kind}_ago`, { t: ago(t) });
+  const card = k => {
+    // an expected child: the due date only (nothing is logged before the birth)
+    if (expectingKid(k)) { const on = k.id === baby.id, line = HT("exp_head_due", { date: dshort(k.date_of_birth + "T12:00:00") });
+      return `<button class="fk-card fk-expected${on ? " on" : ""}" data-kid="${k.id}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(HT(on ? "home_fk_on" : "home_fk_switch", { name: k.name }) + ". " + line)}"><span class="fk-top"><strong>${esc(k.name)}</strong>${on ? `<span class="fk-now" aria-hidden="true">${HT("fk_showing")}</span>` : ""}</span><span class="fk-line fk-lead">${esc(line)}</span></button>`; }
+    const G = kidGlance(k), on = k.id === baby.id, g = kidG(k), lines = [];
+    const leadLine = G.lastLead ? agoLine(G.lead === "food" ? "meal" : "feed", G.lastLead.occurred_at) : HT(G.lead === "food" ? "fk_no_meal" : "no_feed_yet");
+    const toiletLine = G.lastToilet ? agoLine(G.toilet, G.lastToilet.occurred_at) : "";
+    if (G.running && G.running !== G.stale) lines.push(`<span class="fk-live">${HT(G.running.kind === "sleep" ? "today_sleeping" : "today_feeding", { g })} <b data-since="${new Date(G.running.occurred_at).getTime()}">${clock(Date.now() - new Date(G.running.occurred_at))}</b></span>`);
+    lines.push(`<span class="fk-line${G.running ? "" : " fk-lead"}${G.lastLead ? "" : " muted"}">${leadLine}</span>`);
+    if (toiletLine) lines.push(`<span class="fk-line">${toiletLine}</span>`);
+    // the quiet cue: only from a schedule or a running timer, never from a gap; neutral words ("not recorded yet")
+    if (G.late) lines.push(`<span class="fk-line fk-look">${esc(HT("fk_dose_open", { med: G.late.title, time: fmtTime(G.late.due_at) }))}</span>`);
+    else if (G.stale) lines.push(`<span class="fk-line fk-look">${HT("fk_timer_long", { t: I18N.dur(Date.now() - new Date(G.stale.occurred_at)) })}</span>`);
+    else if (G.next) lines.push(`<span class="fk-line fk-next">${esc(HT("fk_next", { what: G.next.title, time: dueWhen(G.next.due_at) }))}</span>`);
+    const look = !!(G.late || G.stale);
+    const cues = `${look ? `<span class="fk-cue fk-cue-look">${HT("fk_look")}</span>` : ""}${G.pending ? `<span class="fk-cue fk-cue-sync">⏳ ${HT("fk_sync_n", { n: G.pending })}</span>` : ""}`;
+    const spoken = [HT(on ? "home_fk_on" : "home_fk_switch", { name: k.name }), ...lines.map(l => l.replace(/<[^>]+>/g, "")), look ? HT("fk_look") : "", G.pending ? HT("fk_sync_n", { n: G.pending }) : ""].filter(Boolean).join(". ");
+    return `<button class="fk-card${on ? " on" : ""}${look ? " look" : ""}" data-kid="${k.id}" onclick="switchChild('${k.id}')" aria-pressed="${on}" aria-label="${esc(spoken)}"><span class="fk-top"><strong>${esc(k.name)}</strong>${on ? `<span class="fk-now" aria-hidden="true">${HT("fk_showing")}</span>` : ""}</span>${lines.join("")}${cues ? `<span class="fk-cues">${cues}</span>` : ""}</button>`; };
+  return `<section class="family-strip fk-n${Math.min(familyKids.length, 4)}" aria-label="${HT("home_children")}">${familyKids.map(card).join("")}</section>`;
 }
+// "3:00 pm" today, "tomorrow 9:00 am", or a short date: when the task is scheduled (never "overdue")
+const dueWhen = t => { const d = new Date(t), diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+  return diff === 0 ? fmtTime(t) : diff === 1 ? HT("fk_tomorrow_at", { time: fmtTime(t) }) : dshort(t); };
 window.openChildSwitcher = () => {
   if (!manyKids()) { go("profile"); return; }
   openSheet(`<div class="sheet-head"><h2>${HT("family_your_children")}</h2><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
@@ -512,17 +712,20 @@ function renderAddChild() {
   app.innerHTML = shell(`${pageHead(HT("family_add_child"), "", "go('more')")}<div class="card kb-add-child">
     <div class="kb-add-child-hero">${kbObj("family", "kb-hero-obj", 72)}<p class="small muted">${HT("family_add_child_help")}</p></div>
     <div class="field"><label for="babyname">${HT("forms_name")}</label><input id="babyname" placeholder="${HT("family_child_name_ph")}"></div>
-    <div class="field"><label for="baby-dob">${HT("family_dob")}</label><input id="baby-dob" type="date" max="${localDate(new Date())}"></div>
+    ${expectChoiceHTML()}
+    <div class="field"><label for="baby-dob" data-born="${esc(HT("family_dob"))}">${HT("family_dob")}</label><input id="baby-dob" type="date" max="${localDate(new Date())}"><small class="muted exp-help" hidden>${HT("exp_due_help")}</small></div>
     ${chips("baby-gender", HT("family_child_is"), [["boy", "💙 " + HT("health_boy")], ["girl", "🩷 " + HT("health_girl")]])}
     <button class="primary wide" onclick="addChild()">${HT("family_add_child_btn")}</button></div>`);
 }
 window.renderAddChild = renderAddChild;
 window.addChild = async () => {
-  const name = document.getElementById("babyname").value.trim(), dob = document.getElementById("baby-dob").value, gender = document.getElementById("baby-gender").value;
-  if (!name || !dob || !gender) { toast(HT("family_t_child_fields")); return; }
+  const exp = expectingChosen(), name = document.getElementById("babyname").value.trim() || (exp ? HT("exp_default_name") : ""), dob = document.getElementById("baby-dob").value, gender = document.getElementById("baby-gender").value;
+  if (!name || !dob || (!gender && !exp)) { toast(HT("family_t_child_fields")); return; }
+  if (!birthDateOk(dob, exp)) return;
   if (familyKids.some(k => k.name.trim().toLowerCase() === name.toLowerCase() && k.date_of_birth === dob)) { toast(HT("family_t_child_exists", { name })); return; }
-  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender }).select().single();
+  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }).select().single();
   if (error) { toast(error.message); return; }
+  if (exp) setCare({ "birth.status": "expected" }, { quiet: true, cid: data.id });   // chapter 0 until a parent confirms the arrival
   familyKids = [...familyKids, data]; currentTab = "home"; await switchChild(data.id); loadFamilyGlance().then(() => currentTab === "home" && renderHome());
 };
 /* ---------- Roles (D-019 matrix): owner, parent, caregiver, viewer. The server enforces every rule; the app only
@@ -754,9 +957,10 @@ function toast(msg, action) {
   if (!action && typeof msg === "string" && QUIET_SAVE.test(msg)) return;
   document.querySelectorAll(".toast").forEach(t => t.remove());
   const el = document.createElement("div"); el.className = "toast"; el.append(document.createTextNode(msg));
-  if (action) {
-    const b = document.createElement("button"); b.className = "toast-action"; b.textContent = action.label;
-    b.onclick = () => { el.remove(); action.run(); }; el.append(b);
+  // one action, or several ([Undo, Also for Anaya]); each button runs once and closes the toast
+  for (const x of action ? [].concat(action) : []) {
+    const b = document.createElement("button"); b.className = "toast-action" + (x.cls ? " " + x.cls : ""); b.textContent = x.label;
+    b.onclick = () => { el.remove(); x.run(); }; el.append(b);
   }
   // Undo stays up for 10 s: a parent holding a baby needs time to notice a mistaken tap.
   document.body.append(el); setTimeout(() => el.remove(), ms || (action ? 10000 : 2800));
@@ -1232,7 +1436,7 @@ async function fetchWorkspace() {
     kids: (bab.data || []).filter(b => b.family_id === fid), baby: pickChild((bab.data || []).filter(b => b.family_id === fid)), babyError: bab.error,
     profilesSupported: !prof.error, profiles: Object.fromEntries((prof.data || []).filter(p => ids.has(p.user_id)).map(p => [p.user_id, p])) };
 }
-function startWorkspace() { applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox(); }
+function startWorkspace() { applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox(); flushAckQueue(); }
 async function loadWorkspace() {
   const copy = readPhoneCopy(session.user.id);
   if (copy?.familyId && copy.baby) {
@@ -1354,21 +1558,24 @@ window.openMyProfile = () => {
 function renderBabySetup() {
   app.innerHTML = authShell(`<h1>${HT("auth_baby_title")}</h1>
   <div class="field"><label for="babyname">${HT("auth_baby_name")}</label><input id="babyname" placeholder="${HT("auth_baby_name")}"></div>
-  <div class="field"><label for="baby-dob">${HT("auth_dob")}</label><input id="baby-dob" type="date" max="${localDate(new Date())}"></div>
+  ${expectChoiceHTML()}
+  <div class="field"><label for="baby-dob" data-born="${esc(HT("auth_dob"))}">${HT("auth_dob")}</label><input id="baby-dob" type="date" max="${localDate(new Date())}"><small class="muted exp-help" hidden>${HT("exp_due_help")}</small></div>
   ${chips("baby-gender", HT("auth_baby_is"), [["boy", "💙 " + HT("auth_boy")], ["girl", "🩷 " + HT("auth_girl")]])}
   <button class="primary wide" onclick="createBaby()">${HT("auth_baby_save")}</button>`);
   window.I18N?.pageLang?.(true);
 }
 window.createBaby = async () => {
-  const name = document.getElementById("babyname").value.trim(), dob = document.getElementById("baby-dob").value, gender = document.getElementById("baby-gender").value;
-  if (!name || !dob || !gender) { toast(HT("auth_baby_missing")); return; }
-  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender }).select().single();
+  const exp = expectingChosen(), name = document.getElementById("babyname").value.trim() || (exp ? HT("exp_default_name") : ""), dob = document.getElementById("baby-dob").value, gender = document.getElementById("baby-gender").value;
+  if (!name || !dob || (!gender && !exp)) { toast(HT("auth_baby_missing")); return; }
+  if (!birthDateOk(dob, exp)) return;
+  const { data, error } = await supabaseClient.from("babies").insert({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }).select().single();
   if (error) { toast(error.message); return; }
+  if (exp) setCare({ "birth.status": "expected" }, { quiet: true, cid: data.id });   // chapter 0 until a parent confirms the arrival
   baby = data; applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox();
   try { if (!localStorage.getItem(kbWelcomeKey())) kbWelcomePending = true; } catch { }   // a new family: the welcome story plays once on the first Today
   await loadProfiles();
   if (profilesSupported && !profiles[session.user.id]) { renderParentSetup(); return; }
-  ensureAgeTasks(); if (!hasPrivacyConsent()) { renderConsentGate(); return; } renderApp();
+  ensureAgeTasks(); currentTab = "home"; if (!hasPrivacyConsent()) { renderConsentGate(); return; } renderApp();
 };
 // Changes this phone just made are already on screen; their live-sync echo needn't redraw it again.
 const recentOwn = new Map();
@@ -1543,7 +1750,7 @@ const QUICK_ACTIONS = [
   { icon: "✓", label: "Task", tone: "butter", run: "closeSheet();openTask()" }
 ];
 // Small icon tiles, four to a row, with a short name under each (phones have no hover, so the name stays visible).
-window.openQuickMenu = () => { if (viewOnly()) return; const QL = gjLayout(); openSheet(`<div class="pouch-rim" aria-hidden="true"><div class="pr-mouth"></div><div class="pr-boo"></div>
+window.openQuickMenu = () => { if (viewOnly()) return; if (expectingKid(baby)) { openExpectQuick(); return; } const QL = gjLayout(); openSheet(`<div class="pouch-rim" aria-hidden="true"><div class="pr-mouth"></div><div class="pr-boo"></div>
     <svg class="pr-lip" viewBox="0 0 220 40" preserveAspectRatio="none"><defs><linearGradient id="kbLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF3E6"/><stop offset="1" stop-color="#F8ECDA"/></linearGradient></defs>
       <path class="lip-fill" d="M0 26 C40 26 62 6 110 6 C158 6 180 26 220 26 Z"/><path class="lip-stitch" d="M46 22 C66 17 80 11 110 11 C140 11 154 17 174 22"/></svg></div>
   <div class="sheet-head"><div><h2>${HT("qm_title")}</h2><p class="sheet-sub">${esc(HT("qm_sub", { name: baby?.name || "baby" }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="Close">×</button></div>
@@ -1760,13 +1967,14 @@ const growthHead = () => pageHead(HT("growth_title")) + segmentsHTML([["growth",
 window.setGrowthTab = t => { growthTab = t; renderApp(); };
 
 /* ---------- Home ---------- */
-const ageText = () => ageAt(new Date());
+const expDueText = () => HT("exp_head_due", { date: dshort(baby.date_of_birth + "T12:00:00") });   // chapter 0: the due date, never "0 days old"
+const ageText = () => expectingKid(baby) ? expDueText() : ageAt(new Date());
 // Ages in Hindi use the neutral "उम्र: 4 महीने" form (no gender agreement needed); same steps as the English ageAt.
 const ageWordsHi = (days, months = Math.floor(days / 30.44)) => days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 90 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : months < 24 ? HT("home_age_months", { n: months }) : HT("home_age_years", { n: Math.floor(months / 12) });
 // Months and years by the calendar (GJ.age): a child is 12 months on the first birthday and 2 years on the second (counting
 // 30.44-day months used to say "11 months" and "1 years" on those days); `days` is the fallback if the engine is missing.
 const calMonths = (dob, at, days) => window.GJ && dob ? GJ.age(dob, at).months : Math.floor(days / 30.44);
-const ageTextL = () => ageAt(new Date());
+const ageTextL = () => expectingKid(baby) ? expDueText() : ageAt(new Date());
 function dayLabel(d) {
   const diff = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000);
   if (diff === 0) return HT("sh_today");
@@ -1815,7 +2023,7 @@ async function renderHome() {
 }
 // Puts a just-saved entry into Home's data so it shows before the refresh comes back.
 function homeAddLocal(row) {
-  if (!row || homeCache?.key !== homeKey()) return;
+  if (!row || homeCache?.key !== homeKey() || (row.baby_id && row.baby_id !== baby?.id)) return;   // only the child on screen
   const [dayRes, recentRes] = homeCache.res, byTime = (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at);
   if (localDate(new Date(row.occurred_at)) === localDate(new Date())) dayRes.data = [row, ...(dayRes.data || []).filter(a => a.id !== row.id)].sort(byTime);
   if (["feeding", "diaper", "sleep"].includes(row.kind)) recentRes.data = [row, ...(recentRes.data || []).filter(a => a.id !== row.id)].sort(byTime);
@@ -1825,6 +2033,7 @@ function homeAddLocal(row) {
 // loading screen; the usual background refresh then confirms it with the database.
 function homePatch(id, row) {
   if (!homeCache || homeCache.key !== homeKey()) { homeCache = null; return; }
+  if (row && row.baby_id && row.baby_id !== baby?.id) row = null;   // another child's entry: never shown in this child's Today
   const [day, recent, running] = homeCache.res, byTime = (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at);
   const put = (res, keep) => { if (!res) return; res.data = (res.data || []).filter(a => a.id !== id); if (row && keep) res.data = [row, ...res.data].sort(byTime); };
   put(day, row && localDate(new Date(row.occurred_at)) === localDate(new Date()));
@@ -1907,7 +2116,7 @@ function paintHome(H) {
   const greetK = hr < 12 ? "home_greet_morning" : hr < 17 ? "home_greet_afternoon" : "home_greet_evening";
   const greet = me && me !== "You" ? HT(greetK + "_name", { name: esc(me) }) : HT(greetK);
   const days = Math.floor((startOfDay(new Date()) - new Date(baby.date_of_birth + "T00:00:00")) / 86400000);
-  const ageLine = days < 0 ? HT("home_age_soon") : days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 98 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : esc(ageTextL());
+  const ageLine = expectingKid(baby) ? esc(HT("exp_head_due", { date: dshort(baby.date_of_birth + "T12:00:00") })) : days < 0 ? HT("home_age_soon") : days < 14 ? HT(days === 1 ? "home_age_day" : "home_age_days", { n: days }) : days < 98 ? HT("home_age_weeks", { n: Math.floor(days / 7) }) : esc(ageTextL());
   let html = `<header class="home-head">
     <button class="baby-id" onclick="${manyKids() ? "openChildSwitcher()" : "go('profile')"}" aria-label="${manyKids() ? esc(HT("home_switch_child", { name: baby.name })) : HT("home_baby_profile")}">${avatarHTML()}
       <div><small class="greet">${greet}</small><h1>${esc(baby.name)}${manyKids() ? ' <span class="switch-chev" aria-hidden="true">⇅</span>' : ""}</h1><small>${ageLine}</small></div></button>
@@ -1920,6 +2129,8 @@ function paintHome(H) {
       <button class="kb-space sp-mem" data-go="memories" onclick="go('memories')"><span class="sp-ico has-obj" aria-hidden="true">${kbObj("camera", "", 34)}</span><span><strong>${HT("home_sp_mem")}</strong><small>${HT("home_sp_mem_sub")}</small></span></button>
       <button class="kb-space sp-fam" data-go="more" onclick="openFamilySpace()"><span class="sp-ico ni-vec" aria-hidden="true">👨‍👩‍👧</span><span class="sp-ico has-obj ni-3d-wrap" aria-hidden="true">${kbObj("family", "", 34)}</span><span><strong>${HT("home_sp_fam")}</strong><small>${HT("home_sp_fam_sub")}</small></span></button>
     </nav>`;
+  // Chapter 0: the calm "Waiting for you" card instead of care lanes (no Right now, Quick log, estimates or Next up)
+  if (expectingKid(baby)) { paintWaiting(html.replace(/<nav class="kb-spaces"[\s\S]*?<\/nav>/, ""), H); return; }
 
   // The banner is for what genuinely can't wait: overdue medicine doses. Other overdue tasks stay in "Next up" (no second
   // alarm). Feed and diaper estimates are soft amber by day and plain text in Night Care (calm, never loud or repeated).
@@ -1932,7 +2143,8 @@ function paintHome(H) {
   if (fev) html += `<button class="alert alert-fever${fev.urgent ? " urgent" : ""}" onclick="careTab='overview';go('health')" role="alert"${isHi() ? ' lang=en' : ""}><span>🌡️</span><div><strong>${fev.urgent ? "Fever · contact your doctor now" : fev.amber ? "Fever · contact your doctor" : "Fever"} · ${lastC.toFixed(1)} °C at ${clockAt(lastTemp.occurred_at)}</strong><small>${esc(fev.msg)}</small><small class="msg-note">${esc(REVIEW_NOTE)}</small></div><em>Health</em></button>`;
   if (overdue.length) html += `<button class="alert" onclick="go('tasks')"><span>⏰</span><div><strong>${HT(overdue.length > 1 ? "home_overdue_n" : "home_overdue_1", { n: overdue.length })}</strong><small>${esc(overdue[0].title)}</small></div><em>${HT("home_view")}</em></button>`;
 
-  html += H.handover || "";
+  // the digest is cached as HTML; with 3+ children it opens per child by day and starts folded in Night Care
+  html += (H.handover || "").split(DG_OPEN).join(nightCare() && familyKids.length >= 3 ? "" : " open");
 
   // Right now: one sentence answers "how is the baby right now?", then the three status tiles.
   // Boo sits in the card (dozing while the baby sleeps) but never on the same screen as a fever warning.
@@ -2131,31 +2343,81 @@ function nextTop(items) {
   if (visit && !top.includes(visit) && top.length === 3) top[top[2] === feed ? 1 : 2] = visit;
   return top.sort((a, b) => a.at - b.at);
 }
+/* "Since you last checked" (mandate V3 §6): for the parent coming back, what OTHER people recorded for each child since
+   this person last looked (profiles.last_seen_at, or a later "Got it" on this phone), grouped and short:
+   "3 feeds (last 2:10 pm by Nani) · 2 diapers · sleep 1h 20m · Vitamin D recorded as given by Rahul".
+   Records only: a scheduled dose with no record says "not recorded yet" (never "missed"); entries still on someone
+   else's phone can't be known, so the card says it shows what has been recorded so far. Updates the helpers sent
+   (handover notes) show with their author and time. "Got it" closes it for this window, on this phone at once and for
+   the account when the server has it. Every query is per child. */
+const SEEN_KEY = () => `bc.seen.${session?.user?.id || "x"}`;
+const DG_CAP = 4;   // chips per child; the rest is "+ n more" (the full list is one tap away in the day log)
+const DG_OPEN = "<!--dg-open-->";   // a child's digest line with 3+ children: replaced by " open" by day, removed in Night Care
+function seenAt() {
+  const me = profiles[session.user.id]; let local = null; try { local = localStorage.getItem(SEEN_KEY()); } catch { }
+  const t = [me?.last_seen_at, local].filter(Boolean).sort().pop() || null; return t;
+}
 async function handoverHTML() {
   if (!profilesSupported || !session || !baby) return "";
   const me = profiles[session.user.id]; if (!me) return "";
-  if (!me.last_seen_at) { markSeen(true); return ""; }
-  const { data } = await supabaseClient.from("activities").select("*").eq("baby_id", baby.id).neq("created_by", session.user.id).gt("created_at", me.last_seen_at).order("occurred_at", { ascending: true }).limit(300);
-  const acts = (data || []).filter(a => !a.in_progress);
-  if (!acts.length) { if (Date.now() - new Date(me.last_seen_at) > 60000) markSeen(true); return ""; }
-  const by = [...new Set(acts.map(a => parentName(a.created_by)))].join(HT("home_ho_and"));
-  const c = k => acts.filter(a => a.kind === k), ml = c("feeding").reduce((s, a) => s + mlOf(a), 0), sleep = c("sleep").reduce((s, a) => s + minOf(a), 0);
-  const nF = c("feeding").length, nD = c("diaper").length;
-  const parts = [nF && HT((nF > 1 ? "home_ho_feeds" : "home_ho_feed") + (ml ? "_ml" : ""), { n: nF, ml }),
-    nD && HT(nD > 1 ? "home_ho_diapers" : "home_ho_diaper", { n: nD }), sleep && HT("home_ho_sleep", { h: hrsL(sleep) }),
-    c("medicine").length && `💊 ${Object.entries(c("medicine").reduce((m, a) => (m[a.title] = (m[a.title] || 0) + 1, m), {})).map(([t, n]) => n > 1 ? `${t} ×${n}` : t).join(", ")}`, c("health").length && `🩺 ${c("health").map(a => isTempEntry(a) && tempC(a.details) ? `${tempC(a.details).toFixed(1)} °C` : a.title).join(", ")}`,
-    (acts.length - c("feeding").length - c("diaper").length - c("sleep").length - c("medicine").length - c("health").length) && HT("home_ho_more", { n: acts.length - c("feeding").length - c("diaper").length - c("sleep").length - c("medicine").length - c("health").length })].filter(Boolean);
-  // One compact card: who, what (as small chips), and Got it. The full entries are one tap away in the log.
-  return `<section class="handover"><img class="kb-state handover-boo" src="${KB_STATE("handover")}" alt="" aria-hidden="true"><div class="handover-head"><strong>👋 ${HT("home_ho_title")}</strong><small>${esc(by)} · ${esc(agoL(me.last_seen_at))}</small></div>
-    <div class="handover-items">${parts.map(p => `<span>${esc(p)}</span>`).join("")}</div>
-    <div class="handover-actions"><button class="text-link" onclick="go('routine')">${HT("home_ho_see")}</button><button class="primary small-btn" onclick="markSeen()">${HT("home_ho_got")}</button></div></section>`;
+  const since = seenAt();
+  if (!since) { markSeen(true); return ""; }
+  const nowIso = new Date().toISOString(), kids = familyKids.length ? familyKids : [baby];
+  const [acts, doses, notes] = await Promise.all([
+    Promise.all(kids.map(k => supabaseClient.from("activities").select("*").eq("baby_id", k.id).neq("created_by", session.user.id).gt("created_at", since).order("occurred_at", { ascending: true }).limit(200).then(r => r.data || [], () => []))),
+    Promise.all(kids.map(k => supabaseClient.from("tasks").select("id,baby_id,title,due_at,category,completed_at").eq("baby_id", k.id).eq("category", "medicine").is("completed_at", null).gt("due_at", since).lte("due_at", nowIso).order("due_at").limit(6).then(r => r.data || [], () => []))),
+    supabaseClient.from("care_notes").select("*").eq("family_id", familyId).eq("kind", "handover").gt("created_at", since).order("created_at", { ascending: false }).limit(10).then(r => r.error ? [] : (r.data || []).filter(n => n.author !== session.user.id), () => [])
+  ]);
+  const who = uid => parentName(uid);
+  const sections = kids.map((k, i) => {
+    const all = acts[i].filter(a => a.baby_id === k.id), done = all.filter(a => !a.in_progress), c = kind => done.filter(a => a.kind === kind);
+    const items = [], lastOf = xs => xs[xs.length - 1];
+    const F = c("feeding"); if (F.length) { const l = lastOf(F), ml = F.reduce((s, a) => s + mlOf(a), 0);
+      items.push(HT(F.length > 1 ? "dg_feeds_n" : "dg_feeds_1", { n: F.length, time: fmtTime(l.occurred_at), who: who(l.created_by) }) + (ml ? ` · ${ml} ml` : "")); }
+    const M = c("food"); if (M.length) items.push(HT(M.length > 1 ? "dg_meals_n" : "dg_meals_1", { n: M.length }));
+    const D = c("diaper"); if (D.length) items.push(HT(D.length > 1 ? "home_ho_diapers" : "home_ho_diaper", { n: D.length }));
+    const P = c("potty"); if (P.length) items.push(HT("dg_potty_n", { n: P.length }));
+    const sl = c("sleep").reduce((s, a) => s + (minOf(a) || 0), 0); if (sl) items.push(HT("home_ho_sleep", { h: hrsL(sl) }));
+    const runS = all.find(a => a.kind === "sleep" && a.in_progress && !stoppedLocally(a.id)); if (runS) items.push(HT("dg_asleep", { time: fmtTime(runS.occurred_at), who: who(runS.created_by) }));
+    // medicine RECORDS, grouped by medicine and status; "given" describes the record, not the care
+    const med = {}; c("medicine").forEach(a => { const st = /Skipped|Not given/i.test(a.details || "") || a.data?.status === "Skipped" ? "skip" : "given", key = a.title + "|" + st;
+      (med[key] = med[key] || { title: a.title, st, n: 0, by: new Set() }).n++; med[key].by.add(who(a.created_by)); });
+    Object.values(med).forEach(m => items.push(HT(m.st === "skip" ? "dg_med_skip" : m.n > 1 ? "dg_med_n" : "dg_med_1", { med: m.title, n: m.n, who: [...m.by].join(HT("home_ho_and")) })));
+    c("health").forEach(a => items.push(`🩺 ${isTempEntry(a) && tempC(a.details) ? `${tempC(a.details).toFixed(1)} °C` : recTitle(a.title)}`));
+    const shown = new Set(["feeding", "food", "diaper", "potty", "sleep", "medicine", "health"]), rest = done.filter(a => !shown.has(a.kind)).length;
+    const open = doses[i].filter(t => t.baby_id === k.id && !doseWaiting(t.id)).map(t => HT("dg_not_yet", { med: t.title, time: fmtTime(t.due_at) }));
+    const kidNotes = notes.filter(n => n.baby_id === k.id || (!n.baby_id && i === 0));
+    const capped = items.length > DG_CAP ? [...items.slice(0, DG_CAP - 1), HT("home_ho_more", { n: items.length - DG_CAP + 1 + rest })] : rest ? [...items, HT("home_ho_more", { n: rest })] : items;
+    return { k, chips: capped, open, notes: kidNotes, any: items.length || rest || open.length || kidNotes.length, by: [...new Set([...all.map(a => a.created_by), ...kidNotes.map(n => n.author)])] };
+  }).filter(x => x.any);
+  if (!sections.length) { if (Date.now() - new Date(since) > 60000) markSeen(true); return ""; }
+  const by = [...new Set(sections.flatMap(x => x.by))].map(who).join(HT("home_ho_and")), many = kids.length > 1;
+  window.__digestNotes = sections.flatMap(x => x.notes.map(n => n.id));
+  const inner = x => `${x.chips.length || x.open.length ? `<div class="handover-items">${x.chips.map(p => `<span>${esc(p)}</span>`).join("")}${x.open.map(p => `<span class="dg-open">${esc(p)}</span>`).join("")}</div>` : ""}
+      ${x.notes.map(n => `<blockquote class="dg-note"><p>🤝 ${esc(n.body)}</p><small>${esc(HT("dg_note_from", { who: who(n.author), time: fmtTime(n.created_at) }))}</small></blockquote>`).join("")}`;
+  // 3 or more children: each child is also a one-line summary that opens on tap. By day every child starts open; in
+  // Night Care (paintHome) they start closed, so the Feed · Diaper · Sleep buttons stay near the top.
+  const fold = kids.length >= 3;
+  const sec = x => fold ? `<details class="dg-kid dg-fold" data-kid="${x.k.id}"${DG_OPEN}><summary class="dg-line"><strong>${esc(x.k.name)}</strong><span class="dg-sum">${esc([...x.open, ...x.chips].slice(0, 2).join(" · ") || (x.notes.length ? "🤝 " + x.notes[0].body : ""))}</span></summary>
+      <div class="dg-body">${inner(x)}<button class="text-link dg-see" onclick="seeKidDay('${x.k.id}')">${HT("dg_see_day")}</button></div></details>`
+    : `<div class="dg-kid" data-kid="${x.k.id}">${many ? `<div class="dg-kid-head"><strong>${esc(x.k.name)}</strong><button class="text-link dg-see" onclick="seeKidDay('${x.k.id}')">${HT("dg_see_day")}</button></div>` : ""}
+      ${inner(x)}</div>`;
+  return `<section class="handover${many ? " dg-many" : ""}" aria-label="${esc(HT("home_ho_title"))}"><img class="kb-state handover-boo" src="${KB_STATE("handover")}" alt="" aria-hidden="true"><div class="handover-head"><strong>👋 ${HT("home_ho_title")}</strong><small>${esc(by)} · ${esc(agoL(since))}</small></div>
+    ${sections.map(sec).join("")}
+    <p class="dg-recorded">${HT("dg_recorded_only")}</p>
+    <div class="handover-actions">${many ? "" : `<button class="text-link" onclick="go('routine')">${HT("home_ho_see")}</button>`}<button class="primary small-btn" onclick="markSeen()">${HT("home_ho_got")}</button></div></section>`;
 }
+window.seeKidDay = async id => { if (id !== baby?.id) { if (currentTab === "log") return; await switchChild(id); } viewDate = startOfDay(new Date()); go("routine"); };
 window.markSeen = async (quiet = false) => {
   const at = new Date().toISOString();
-  const { error } = await supabaseClient.from("profiles").update({ last_seen_at: at }).eq("user_id", session.user.id);
-  if (error) return;
+  // "Got it" closes the card on this phone at once (even offline), so the same window never comes back here
+  if (!quiet) try { localStorage.setItem(SEEN_KEY(), at); } catch { }
   if (profiles[session.user.id]) profiles[session.user.id].last_seen_at = at;
-  if (!quiet) renderHome();
+  // "Got it" also tells the helpers their updates were seen
+  const ids = quiet ? [] : (window.__digestNotes || []); window.__digestNotes = [];
+  if (ids.length) supabaseClient.from("care_note_acks").insert(ids.map(note_id => ({ note_id, user_id: session.user.id, family_id: familyId }))).then(() => { }, () => { });
+  if (!quiet) { if (homeCache) { homeCache.handover = ""; homeCache.sig = ""; } renderHome(); }
+  await supabaseClient.from("profiles").update({ last_seen_at: at }).eq("user_id", session.user.id).then(() => { }, () => { });
 };
 
 // Seven days around the chosen one (Sunday–Saturday); future days can't be picked.
@@ -2303,7 +2565,7 @@ window.quickSave = async i => {
   if (viewOnly()) return;   // viewers see, never add (journey J-03)
   const q = quickPresets[i]; if (!q) return;
   // A second tap on the same one-tap button within 1.5 s is a double tap, not a second diaper (K-003).
-  const key = q.kind + "|" + q.title + "|" + q.details;
+  const key = baby.id + "|" + q.kind + "|" + q.title + "|" + q.details;   // per child: Wet for one twin, then Wet for the other, is two entries
   if (lastQuick.key === key && Date.now() - lastQuick.at < 1500) { haptic(4); return; }
   lastQuick = { key, at: Date.now() };
   const data = actInsertFast({ family_id: familyId, baby_id: baby.id, kind: q.kind, title: q.title, details: q.details, occurred_at: new Date().toISOString() });
@@ -2311,8 +2573,10 @@ window.quickSave = async i => {
   viewDate = startOfDay(new Date()); if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); }
   booMoment(q.kind);
   // A mistaken one-handed tap is undone in one tap (10 s), not five: the toast names what was saved and offers Undo.
-  toast(HT("home_saved_title", { title: recTitle(q.title) }), { label: HT("undo"), run: async () => {
-    await actDeleteFast(data.id); if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); } toast(HT("undone")); } });
+  const undo = { label: HT("undo"), run: async () => {
+    await actDeleteFast(data.id); if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); } toast(HT("undone")); } };
+  const also = alsoForAction(data);
+  toast(HT("home_saved_title", { title: recTitle(q.title) }), also ? [undo, also] : undo);
 };
 /* ---------- calendar day picker ---------- */
 let calMonth = null;
@@ -2373,8 +2637,9 @@ window.startTimer = async (kind, side = "") => {
   if (viewOnly()) return;
   const already = runningTimer(kind);
   if (already) { toast(HT(kind === "sleep" ? "home_sleep_running" : "home_feed_running")); openEntry(already.id); return; }
-  if (timerStarting) return;
-  timerStarting = true; setTimeout(() => { timerStarting = false; }, 1500);
+  // a double tap guard per child and kind: starting one twin's sleep and then the other's at once is two timers
+  const tKey = baby.id + "|" + kind; if (timerStarting === tKey) return;
+  timerStarting = tKey; setTimeout(() => { if (timerStarting === tKey) timerStarting = false; }, 1500);
   // Check the database too (the other parent may have started one on their phone).
   try { const { data: live } = await supabaseClient.from("activities").select("*").eq("baby_id", baby.id).eq("kind", kind).eq("in_progress", true).limit(1); if (live?.[0] && !stoppedLocally(live[0].id)) { actsById[live[0].id] = live[0]; homePatch(live[0].id, live[0]); toast(HT(kind === "sleep" ? "home_sleep_running" : "home_feed_running")); renderApp(); openEntry(live[0].id); return; } } catch { }
   const now = new Date(), h = now.getHours();
@@ -2382,7 +2647,8 @@ window.startTimer = async (kind, side = "") => {
   // Through the outbox, like any new entry: it starts at once, with or without internet.
   const local = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details: side ? `Side: ${side}` : "", occurred_at: now.toISOString(), in_progress: true });
   homePatch(local.id, local);
-  if (kind === "sleep") toastK("home_sleep_started"); else toastK("home_feed_started", { side: lv(side) });
+  const also = kind === "sleep" && alsoForAction(local);
+  if (also) toast(HT("home_sleep_started"), also); else if (kind === "sleep") toastK("home_sleep_started"); else toastK("home_feed_started", { side: lv(side) });
   if (kind === "feeding") scheduleLocalReminders();
   renderApp();
 };
@@ -2621,7 +2887,10 @@ function holdForAttention(row, why, extra = {}) {
   const list = attnRead().filter(x => !(x.row.id === row.id && (x.row.op || "") === (row.op || "")));
   attnWrite([...list, { row, why, error: extra.error || "", kept: extra.kept || null, at: new Date().toISOString() }]);
 }
-const attnTitle = row => row.title ? recTitle(row.title) : row.base?.title ? recTitle(row.base.title) : HT("common_attn_entry");
+const attnTitle0 = row => row.title ? recTitle(row.title) : row.base?.title ? recTitle(row.base.title) : HT("common_attn_entry");
+// with more than one child, every held or refused entry says whose it was (partial success is never ambiguous)
+const kidOfRow = row => familyKids.find(k => k.id === (row.baby_id || actsById[row.id]?.baby_id));
+const attnTitle = row => { const k = manyKids() && kidOfRow(row); return k ? HT("common_attn_for_kid", { title: attnTitle0(row), name: k.name }) : attnTitle0(row); };
 const heldText = it => HT(it.row.kind === "feeding" ? "common_attn_held_feeding" : "common_attn_held_sleep",
   { time: it.kept?.at ? clockAtL(it.kept.at) : "?", who: !it.kept?.by ? "?" : it.kept.by === session?.user?.id ? HT("you_word") : parentName(it.kept.by) });
 window.openAttention = () => {
@@ -2673,10 +2942,11 @@ async function offerHeld(id) {
 const pendingIds = new Set();
 // Entries this phone saved in the last 20 s. A Home refresh that started before the save reached the database
 // would otherwise repaint without them (a timer started right after another tap vanished until the next refresh).
+// Only the child on screen: a timer just started for one twin never shows (or can be stopped) on the other's Today.
 const justSaved = new Map();
 function keepJustSaved(rows, keep) {
   const now = Date.now(), have = new Set((rows || []).map(a => a.id)), add = [];
-  for (const [id, at] of justSaved) { if (now - at > 20000) { justSaved.delete(id); continue; } const a = actsById[id]; if (a && !have.has(id) && keep(a)) add.push(a); }
+  for (const [id, at] of justSaved) { if (now - at > 20000) { justSaved.delete(id); continue; } const a = actsById[id]; if (a && a.baby_id === baby?.id && !have.has(id) && keep(a)) add.push(a); }
   return add.length ? [...add, ...(rows || [])].sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at)) : rows;
 }
 // Returns the entry straight away (for the screen); the insert runs in the background.
@@ -2747,7 +3017,8 @@ async function sendOne(row, auth = false) {   // auth: already refreshed the sig
   // A definite refusal from the database: off the outbox and the screen, onto "Needs attention" (retry or discard).
   outboxWrite(outboxRead().filter(r => r.id !== row.id)); pendingIds.delete(row.id); homePatch(row.id, null);
   holdForAttention(row, "refused", { error: res.error.message });
-  toast(row.title ? HT("common_save_kept", { title: recTitle(row.title), error: res.error.message }) : HT("common_save_kept_entry", { error: res.error.message }), 9000); renderApp();
+  const kidK = manyKids() && kidOfRow(row);
+  toast(kidK ? HT("common_save_kept_kid", { title: recTitle(row.title || ""), name: kidK.name, error: refusalText(res.error) }) : row.title ? HT("common_save_kept", { title: recTitle(row.title), error: res.error.message }) : HT("common_save_kept_entry", { error: res.error.message }), 9000); renderApp();
   return false;
 }
 // The sign-in expired (401 / PGRST3xx): refresh it once. "ok" → send again; "offline" → keep waiting; "refused" → the
@@ -2850,10 +3121,61 @@ const timerHint = (kind, label) => timersSupported ? `<button type="button" clas
 // Twins (P1-2): "Also for…" copies a ROUTINE entry to the other child(ren) as separate records with their own ids.
 // Never for medicine, vaccines, health, growth, feeds (amounts and sides differ) or memories.
 const BOTH_KINDS = ["diaper", "sleep", "bath", "activity", "potty"];
+/* Shared recording (mandate V3 §5): the same routine entry for brothers and sisters, chosen explicitly each time (none
+   by default), from the children this person may log for (the server's list; a caregiver limited to one child sees
+   no others). Each child gets a SEPARATE record: its own id, its own sync, corrected or removed on its own. A sleep
+   timer is started for a sibling only if none is running for that child. Never medicine, vaccines, health, growth,
+   feeds (amounts and sides differ per child), meals or memories. */
+const siblingsFor = srcKid => isViewer() ? [] : familyKids.filter(k => k.id !== srcKid && !expectingKid(k));   // never a child not yet born
+const kidRunning = (kid, kind) => [...(familyGlance?.[kid]?.running || []), ...outboxRead().filter(r => !r.op && r.baby_id === kid && r.in_progress)]
+  .some(a => a.kind === kind && !stoppedLocally(a.id)) || (kid === baby?.id && !!runningTimer(kind));
+const kidNames = ks => { const n = ks.map(k => k.name), and = isHi() ? " और " : " and "; return n.length < 3 ? n.join(and) : n.slice(0, -1).join(", ") + and + n[n.length - 1]; };
+function saveForSiblings(src, ids) {
+  if (!src || !BOTH_KINDS.includes(src.kind) || isViewer()) return { done: [], skipped: [] };
+  const kids = [...new Set(ids)].map(id => familyKids.find(k => k.id === id)).filter(k => k && k.id !== src.baby_id && !expectingKid(k));
+  const done = [], skipped = [];
+  for (const k of kids) {
+    if (src.in_progress && kidRunning(k.id, src.kind)) { skipped.push(k); continue; }
+    const row = actInsertFast({ family_id: familyId, baby_id: k.id, kind: src.kind, title: src.title, details: src.details || "", occurred_at: src.occurred_at, ...(src.in_progress ? { in_progress: true } : {}) });
+    if (src.in_progress && familyGlance?.[k.id]) familyGlance[k.id].running.push(row);
+    done.push(k);
+  }
+  return { done, skipped };
+}
+// What was saved, for whom, and whether it is on the server yet (offline: on this phone, waiting to sync)
+function siblingsSavedText(srcKid, r) {
+  const first = familyKids.find(k => k.id === srcKid), all = [first, ...r.done].filter(Boolean);
+  const parts = [r.done.length ? HT(isOffline() ? "also_saved_offline" : "saved_for_list", { list: kidNames(all) }) : "",
+    r.skipped.length ? HT("also_timer_running", { list: kidNames(r.skipped) }) : ""].filter(Boolean);
+  return parts.join(" · ");
+}
+// After a one-tap save (diaper chip, sleep timer): "Also for Anaya" in the toast; with 3+ children it opens a chooser
+function alsoForAction(src) {
+  const sibs = siblingsFor(src.baby_id);
+  if (!sibs.length || !BOTH_KINDS.includes(src.kind)) return null;
+  return { label: sibs.length === 1 ? HT("also_for_name", { name: sibs[0].name }) : HT("also_for_more"), cls: "also-for",
+    run: () => sibs.length === 1 ? toastSiblings(src, [sibs[0].id]) : openAlsoFor(src) };
+}
+function toastSiblings(src, ids) {
+  const r = saveForSiblings(src, ids); haptic(10);
+  if (currentTab === "home") { if (homeCache) paintHome(homeCache); else renderHome(); }
+  toast(siblingsSavedText(src.baby_id, r) || HT("also_none"), 5000);
+}
+window.openAlsoFor = src => {
+  const sibs = siblingsFor(src.baby_id); window.__alsoSrc = src;
+  openSheet(`<div class="sheet-head" id="also-sheet"><div><h2>${HT("also_for_q", { what: recTitle(src.title) || HT("k_" + src.kind) })}</h2><p class="sheet-sub">${HT("also_for_help")}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("common_close")}">×</button></div>
+    <div class="chips also-kids" role="group" aria-label="${esc(HT("also_for"))}">${sibs.map(k => `<button type="button" class="chip also-kid" data-kid="${k.id}" aria-pressed="false" onclick="alsoToggle(this)">${esc(k.name)}</button>`).join("")}
+      ${sibs.length > 1 ? `<button type="button" class="chip also-all" aria-pressed="false" onclick="alsoAll(this)">${HT("also_all_n", { n: sibs.length })}</button>` : ""}</div>
+    <button class="primary wide" onclick="alsoSave()">${HT("save")}</button>`, HT("also_for"));
+};
+window.alsoToggle = b => { b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); const all = document.querySelector(".also-all"), kids = [...document.querySelectorAll(".also-kid")];
+  if (all) { const on = kids.every(x => x.classList.contains("on")); all.classList.toggle("on", on); all.setAttribute("aria-pressed", on); } };
+window.alsoAll = b => { const on = !b.classList.contains("on"); document.querySelectorAll(".also-kid, .also-all").forEach(x => { x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); };
+window.alsoSave = () => { const ids = [...document.querySelectorAll(".also-kid.on")].map(b => b.dataset.kid); closeSheet(); if (ids.length && window.__alsoSrc) toastSiblings(window.__alsoSrc, ids); window.__alsoSrc = null; };
 function paintLogBoth(kind) {
   const el = document.getElementById("log-both"); if (!el) return;
-  const others = familyKids.filter(k => k.id !== baby?.id);
-  el.innerHTML = manyKids() && BOTH_KINDS.includes(kind) && !isViewer() ? `<div class="field log-both"><label>${HT("also_for")} <em>${HT("optional")}</em></label><div class="chips">${others.map(k => `<button type="button" class="chip" data-kid="${k.id}" aria-pressed="false" onclick="this.classList.toggle('on');this.setAttribute('aria-pressed',this.classList.contains('on'))">${esc(k.name)}</button>`).join("")}</div><small class="muted">${HT("also_for_help")}</small></div>` : "";
+  const others = familyKids.filter(k => k.id !== baby?.id && !expectingKid(k));
+  el.innerHTML = others.length && BOTH_KINDS.includes(kind) && !isViewer() ? `<div class="field log-both"><label>${HT("also_for")} <em>${HT("optional")}</em></label><div class="chips">${others.map(k => `<button type="button" class="chip also-kid" data-kid="${k.id}" aria-pressed="false" onclick="alsoToggle(this)">${esc(k.name)}</button>`).join("")}${others.length > 1 ? `<button type="button" class="chip also-all" aria-pressed="false" onclick="alsoAll(this)">${HT("also_all_n", { n: others.length })}</button>` : ""}</div><small class="muted">${HT("also_for_help")}</small></div>` : "";
 }
 function renderLogFields() {
   const kind = document.getElementById("kind")?.value || "feeding", box = document.getElementById("log-fields"); if (!box) return;
@@ -2973,6 +3295,7 @@ let logFrom = "home";
 // `only`: the form is for that one choice (e.g. the Temperature card's Add) — the other choices are hidden.
 window.quickLog = (k, pick, only = false) => {
   if (viewOnly()) return;
+  if (expectingKid(baby)) { toast(HT("exp_nothing_to_log", { name: baby.name })); return; }   // chapter 0: nothing to log before the birth
   if (isOffline() && !OFFLINE_KINDS.includes(k)) { toast(NEEDS_NET); return; }
   if (currentTab !== "log") logFrom = TAB_OF[currentTab] || currentTab;
   closeSheet(); animateNext = currentTab !== "log"; currentTab = "log"; toTop(); renderLog(k);
@@ -3109,13 +3432,13 @@ window.saveActivity = async () => {
   savedFormId = logFormId;
   const saved = actInsertFast({ family_id: familyId, baby_id: baby.id, kind, title, details, occurred_at });
   homeAddLocal(saved);
-  const alsoFor = BOTH_KINDS.includes(kind) ? [...document.querySelectorAll("#log-both .chip.on")].map(b => b.dataset.kid).filter(id => id !== baby.id && familyKids.some(k => k.id === id)) : [];
-  alsoFor.forEach(id => actInsertFast({ family_id: familyId, baby_id: id, kind, title, details, occurred_at }));
+  const alsoIds = BOTH_KINDS.includes(kind) ? [...document.querySelectorAll("#log-both .chip.also-kid.on")].map(b => b.dataset.kid) : [];
+  const alsoR = saveForSiblings({ baby_id: baby.id, kind, title, details, occurred_at }, alsoIds), alsoFor = alsoR.done;
   const reaction = kind === "food" && val("food-reaction") && val("food-reaction") !== "None";
   // the reaction warning itself is clinical guidance: it stays in English until reviewed
   if (reaction) toast(HT("log_reaction_noted", { warn: FOOD_REACTION_WARN }), 9000);
   else if (newFoods.length) toastK("log_first_taste", { list: newFoods.join(", ") });
-  else if (alsoFor.length) toastK("saved_for_list", { list: [baby.name, ...alsoFor.map(id => familyKids.find(k => k.id === id).name)].join(window.I18N?.lang === "hi" ? " और " : " and ") });
+  else if (alsoFor.length) toast(siblingsSavedText(baby.id, alsoR), 4000);
   else toastK("log_saved_shared");
   if (kind === "activity" || kind === "bath") tickMatchingTask(title);
   // Back to the screen the log was started from (it used to jump to Home from Routine, Tasks etc.).
@@ -3298,6 +3621,7 @@ const AGE_TASKS = [
 ];
 let ensuredFor = "";
 async function ensureAgeTasks() {
+  if (baby && expectingKid(baby)) return false;   // chapter 0: no age-based tasks before the birth
   if (!baby || baby.auto_daily_tasks === false || baby.auto_daily_tasks === undefined) return; // undefined = migration not applied yet
   const day = localDate(new Date()), stamp = `${baby.id}:${day}`;
   if (!ensuredFor) try { ensuredFor = localStorage.getItem("bc.tasks.ensured") || ""; } catch {}
@@ -4268,7 +4592,7 @@ async function refreshNotifications(generate = true) {
 function scheduleLocalReminders() { setTimeout(() => refreshNotifications(), 300); }
 async function startReminderEngine() {
   await Promise.all([loadRules(), loadMyPrefs()]);
-  flushCareQueue().then(() => Promise.all([loadCareProfile(), loadEver()])).then(() => { if (currentTab === "home" && document.querySelector("#app .since-grid")) refreshSoon(); });   // never over a setup or privacy step
+  flushCareQueue().then(() => Promise.all([loadCareProfile(), loadEver()])).then(() => { if (homeCache) homeCache.sig = ""; if (currentTab === "home" && document.querySelector("#app .since-grid, #app .kb-expect")) refreshSoon(); });   // never over a setup or privacy step
   if (engineTimer) clearInterval(engineTimer);
   refreshNotifications(); engineTimer = setInterval(refreshNotifications, 60000);
   setTimeout(() => syncPush(), 2000);   // make sure the server still has this phone for lock-screen reminders
@@ -6147,15 +6471,17 @@ function renderProfileEdit() {
         ${baby.photo_path ? `<button class="text-link" onclick="removeBabyPhoto()">${HT("health_remove")}</button>` : ""}</div>
         <input id="baby-photo" type="file" accept="image/*" hidden onchange="uploadBabyPhoto(this.files[0])"></div></div>
     <div class="card"><div class="field"><label for="edit-baby-name">${HT("family_baby_name")}</label><input id="edit-baby-name" value="${esc(baby.name || "")}" placeholder="${HT("family_baby_name")}"></div>
-    <div class="field"><label for="edit-baby-dob">${HT("family_dob")}</label><input id="edit-baby-dob" type="date" value="${esc(baby.date_of_birth || "")}" max="${localDate(new Date())}"></div>
+    ${expectingKid(baby) ? `<div class="field"><label for="edit-baby-dob">${HT("exp_due_label")}</label><input id="edit-baby-dob" type="date" value="${esc(baby.date_of_birth || "")}" min="${localDate(new Date())}"><small class="muted">${HT("exp_due_help")}</small></div>`
+      : `<div class="field"><label for="edit-baby-dob">${HT("family_dob")}</label><input id="edit-baby-dob" type="date" value="${esc(baby.date_of_birth || "")}" max="${localDate(new Date())}"></div>`}
     ${chips("edit-baby-gender", HT("family_baby_is"), [["boy", "💙 " + HT("health_boy")], ["girl", "🩷 " + HT("health_girl")]], { value: baby.gender || "" })}
     <p class="small muted">${HT("family_gender_help")}</p>
     <button class="primary wide" onclick="saveBabyProfile()">${HT("health_save_changes")}</button><button class="text-link center muted" onclick="go('more')">${HT("family_cancel")}</button></div>`);
 }
 window.saveBabyProfile = async () => {
-  const name = document.getElementById("edit-baby-name").value.trim(), dob = document.getElementById("edit-baby-dob").value, gender = document.getElementById("edit-baby-gender").value;
-  if (!name || !dob || !gender) { toast(HT("family_t_baby_fields")); return; }
-  const { data, error } = await supabaseClient.from("babies").update({ name, date_of_birth: dob, gender }).eq("id", baby.id).select().single();
+  const exp = expectingKid(baby), name = document.getElementById("edit-baby-name").value.trim(), dob = document.getElementById("edit-baby-dob").value, gender = document.getElementById("edit-baby-gender").value;
+  if (!name || !dob || (!gender && !exp)) { toast(HT("family_t_baby_fields")); return; }
+  if (!exp && dob > localDate(new Date())) { toast(HT("exp_t_born_future"), 6000); return; }   // the arrival is confirmed from Today
+  const { data, error } = await supabaseClient.from("babies").update({ name, date_of_birth: dob, gender: gender || null }).eq("id", baby.id).select().single();
   if (error) { toast(error.message); return; } baby = data; applyTheme(); hToast("family_t_profile_updated"); go("more");
 };
 window.uploadBabyPhoto = async file => {
