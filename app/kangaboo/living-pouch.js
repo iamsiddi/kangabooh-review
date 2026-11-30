@@ -72,7 +72,7 @@
       cv.style.width = cssW + "px"; cv.style.height = cssH + "px"; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); };
     const ready = loadMeta(o.base, o.manifest).then(async m => {
       meta = m; const BASEI = o.base, [W, H] = m.size;
-      if (m.order) ORD = m.order; if (m.boo) BOOS = new Set(m.boo); if (m.eyes) EYE = Object.assign({}, EYE, m.eyes); if (m.motherEyes) MEYE = m.motherEyes;
+      if (m.order) ORD = m.order; if (m.boo) BOOS = new Set(m.boo); if (m.eyes) EYE = { closed: m.eyes.closed || null, half: m.eyes.half || null, gaze: m.eyes.gaze || null }; if (m.motherEyes) MEYE = m.motherEyes;
       if (m.ears) { EARL = m.ears.left || EARL; EARR = m.ears.right || EARR; } if (m.paws) { PAW = m.paws.prefix || PAW; PSH = m.paws.shadow || PSH; } if (m.head) HEAD = m.head;
       const names = Object.keys(m.layers);
       const ims = await Promise.all(names.map(n => img(BASEI + n + ".webp" + o.query)));

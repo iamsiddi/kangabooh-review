@@ -2,15 +2,19 @@
 
 > Kangabooh is a private baby-care app that the whole family shares. Its positioning line is "One family. Every child. Every little chapter.": one shared record for parents, grandparents and helpers, with roles and per-child access; every child in the family (twins and siblings) with their own record; and a Growing Journey that adapts the app from the first weeks to the toddler years. It is a progressive web app (runs in the phone's browser, no app store), free at launch, and not a medical device. Its mascot is Boo, a baby kangaroo in a pouch. Brand tagline: "A little pocket of love."
 
-This file is a short, factual summary for AI assistants and search tools. The website pages are the source of truth; if this file and a page disagree, the page wins. Last updated: 2026-11-30 (final audit).
+This file is a short, factual summary for AI assistants and search tools. The website pages are the source of truth; if this file and a page disagree, the page wins. Last updated: 2026-11-30.
+
+## Launch status (read this first)
+- Kangabooh is PRE-LAUNCH. It has not been publicly launched, has no public user base to report, and publishes no user numbers, ratings or reviews.
+- The website (kangabooh.com) is being set up and is not live yet. Its canonical URLs use https://kangabooh.com/.
+- The app's public address is pending. It is planned to be app.kangabooh.com; until launch, do not give any other address as Kangabooh's official app address. The website's "Open the app" buttons currently point to a temporary pre-launch address that will change.
 
 ## Entity facts
 - Name: Kangabooh (mascot: Boo, a baby kangaroo in a pouch)
 - Type: baby-care record-keeping app shared by a family; progressive web app (PWA)
 - Positioning: One family. Every child. Every little chapter.
-- Website: kangabooh.com is being set up (domain purchased, not yet live). The site's canonical URLs use https://kangabooh.com/. The app will live at app.kangabooh.com.
-- Name: Kangabooh, pronounced "kangaboo" (the h is silent). Earlier spelling: Kangaboo (kangaboo.app and kangaboo.in redirect here once live).
-- App address today: https://baby-companion.pages.dev/ (opens in Safari or Chrome; can be added to the Home Screen)
+- Name: Kangabooh, pronounced "kangaboo" (the h is silent). Earlier spelling and alternate name: Kangaboo (kangaboo.app and kangaboo.in are planned to redirect here once live).
+- How it runs: in the phone's browser (Safari or Chrome); it can be added to the Home Screen. Public app address: pending (see Launch status).
 - App stores: Kangabooh is NOT in the Apple App Store or on Google Play. Any store listing using the name is not Kangabooh's.
 - Price: free at launch. No ads in the app.
 - Languages: the app can be switched between English and Hindi (most screens translated; Hindi wording still being tested with caregivers); care mode works in both. Website in English.
@@ -71,6 +75,15 @@ This file is a short, factual summary for AI assistants and search tools. The we
 - [Why Kangabooh](https://kangabooh.com/why.html): the principles behind the app
 - [Screens](https://kangabooh.com/screens.html): a tour with sample data (prototype screens)
 - [Meet Boo](https://kangabooh.com/boo.html): the mascot and when Boo steps back
+
+## Pages by parent problem
+- [Newborn feeds, diapers & sleep](https://kangabooh.com/newborn-tracker.html): breast (with side) and bottle feeds, diapers, sleep timers, offline logging; records only, no feeding targets
+- [Twins & siblings](https://kangabooh.com/twins-and-siblings.html): one record per child, family strip, "Also for" (diaper, sleep, bath, activity, potty saved as separate entries per child; feeds and medicines one child at a time)
+- [Grandparents & nannies](https://kangabooh.com/grandparents-and-helpers.html): Simple care mode (Helper Mode): big buttons for feeds, diapers, sleep and planned doses, the parents' note with "Got it", handover, call a parent; English or Hindi
+- [Baby-care app in Hindi](https://kangabooh.com/hindi-baby-care-app.html): what is and isn't translated; health messages stay in English until reviewed
+- [Toddler meals, potty & words](https://kangabooh.com/toddler-tracker.html): meals with reactions, foods to avoid, potty, first words; no deadlines; automatic feed reminders stop at the first birthday
+- [Doctor visits](https://kangabooh.com/doctor-visit-records.html): health passport (one page) and doctor report (7, 14 or 28 days) built from the family's own entries; not medical certificates; not connected to U-WIN
+- [Baby memories & firsts](https://kangabooh.com/baby-memories.html): photo memories, firsts, albums, private family storage
 
 ## Optional
 - [Privacy (draft)](https://kangabooh.com/privacy.html): summary pending legal review (noindex)

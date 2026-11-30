@@ -878,3 +878,28 @@ fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* Header button stays on one line next to the wider Kangabooh wordmark */
 .h-cta { white-space: nowrap; }
 @media (max-width: 420px) { .h-cta { padding-left: 14px; padding-right: 14px; } }
+
+/* ===== PROBLEM PAGES (30 Nov 2026 IA): related links, review line, honest limits, home guide grid, four footer columns ===== */
+@media (min-width: 900px) { .f-cols { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .f-cols { grid-template-columns: repeat(4, 1fr); } }
+.related { margin-top: 48px; padding-top: 24px; border-top: 1px solid rgba(11,53,54,.12); }
+.related h2 { margin-bottom: 12px; }
+.related ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.related a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--paper); box-shadow: var(--hl), inset 0 0 0 1px rgba(11,53,54,.1); color: var(--ink); font-weight: 700; text-decoration: none; }
+.related a:hover { text-decoration: underline; }
+.reviewed { margin-top: 28px; max-width: 860px; font-size: 14.5px; color: var(--ink-2); }
+.limits { max-width: 860px; }
+.dd ul.limits { display: block; list-style: disc; padding-left: 20px; }
+.dd ul.limits li { display: list-item; }
+.limits li + li { margin-top: 8px; }
+.home-guides { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 24px; }
+@media (min-width: 640px) { .home-guides { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .home-guides { grid-template-columns: repeat(4, 1fr); } }
+.home-guides a { display: block; padding: 16px 18px; border-radius: var(--r-m); background: var(--paper); box-shadow: var(--hl), inset 0 0 0 1px rgba(11,53,54,.08); color: var(--ink); text-decoration: none; }
+.home-guides a b { display: block; font-size: 16.5px; }
+.home-guides a span { display: block; margin-top: 4px; font-size: 14.5px; color: var(--ink-2); }
+.home-guides a:hover b { text-decoration: underline; }
+@media (prefers-color-scheme: dark) {
+  .related { border-top-color: rgba(255,255,255,.14); }
+  .related a, .home-guides a { box-shadow: var(--hl), inset 0 0 0 1px rgba(255,255,255,.1); }
+}

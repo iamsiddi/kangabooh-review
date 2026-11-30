@@ -328,7 +328,10 @@ async function loadFamilyGlance() {
   const ids = familyKids.map(k => k.id);
   const [run, last] = await Promise.all([
     supabaseClient.from("activities").select("id,baby_id,kind,title,occurred_at").in("baby_id", ids).eq("in_progress", true),
-    supabaseClient.from("activities").select("baby_id,kind,occurred_at").in("baby_id", ids).in("kind", ["feeding", "diaper"]).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(80)
+    // the latest feed and diaper of EACH child (one small query per child and kind), so a child who is logged less often
+    // never shows "nothing yet" just because a sibling's many entries filled a shared limit
+    Promise.all(ids.flatMap(id => ["feeding", "diaper"].map(k => supabaseClient.from("activities").select("baby_id,kind,occurred_at").eq("baby_id", id).eq("kind", k).eq("in_progress", false).order("occurred_at", { ascending: false }).limit(1))))
+      .then(rs => ({ error: rs.every(r => r.error) ? rs[0].error : null, data: rs.flatMap(r => r.data || []) }))
   ]);
   if (run.error && last.error) return;
   const g = {}; ids.forEach(id => g[id] = { running: [], feed: null, diaper: null });
@@ -1394,7 +1397,7 @@ document.addEventListener("click", e => { const t = e.target.closest?.("#sheet .
      awake     a wake-up recorded in the last 3 h, or a feed recorded in the last 90 min
      unknown   anything else: no records, stale records, data still loading → neutral, quiet behaviour
    It never creates, changes or ends a record. Published as body[data-baby-state] and a "kb:baby" event. */
-const KB_STATE_RULES = { staleTimerH: 16, wakeMin: 180, feedMin: 90 };
+const KB_STATE_RULES = { staleTimerH: 16, wakeMin: 180 };   // a recent feed alone never means "awake" (mandate V3 §7.3)
 let kbBaby = null;   // the first state, even "unknown", is always published
 const childActs = () => { const seen = new Set(), out = [];
   for (const a of [...(homeCache?.res?.[2]?.data || []), ...Object.values(actsById), ...pendingRows()]) if (a && a.baby_id === baby?.id && !seen.has(a.id)) { seen.add(a.id); out.push(actsById[a.id] || a); }
@@ -1406,8 +1409,9 @@ function kbBabyState(at = Date.now()) {
   const f = runningTimer("feeding"); if (f) return fresh(f) ? "feeding" : "unknown";
   const acts = childActs().filter(a => !a.in_progress && !stoppedLocally(a.id) || stoppedLocally(a.id));
   const woke = acts.filter(a => a.kind === "sleep").map(a => sleepEnd(a)).filter(t => age(t) >= -300000 && age(t) < R.wakeMin * 60000);
-  const fed = acts.filter(a => a.kind === "feeding").filter(a => age(a.occurred_at) >= -300000 && age(a.occurred_at) < R.feedMin * 60000);
-  return woke.length || fed.length ? "awake" : "unknown";
+  // Only a recorded wake-up (the end of a recorded sleep) shows "awake". A recent feed is not proof of wakefulness
+  // (babies feed half asleep, dream feeds, a feed logged later): with no running timer and no recent wake-up, neutral.
+  return woke.length ? "awake" : "unknown";
 }
 /* ---------- The Living Embrace in the Right Now card (D-030: C, B fallback, still for reduced motion) ----------
    Shown only when the approved artwork set is present (LivingEmbrace.available): an artwork panel on the card's right,
@@ -1419,6 +1423,9 @@ const embraceState = () => ({ sleeping: "sleeping", feeding: "awake", awake: "aw
 const embraceTheme = () => document.body.classList.contains("in-sleep-world") || (typeof nightCare === "function" && nightCare()) ? "night" : document.body.dataset.mode === "dark" ? "dark" : "day";
 // the embrace may show now: art approved, and the picture can match the record (a running sleep needs closed eyes)
 const embraceFits = asleep => embraceOK && (embraceSleep || !(asleep || embraceState() === "sleeping"));
+// The owner is choosing the Living Embrace edge (soft dissolve, belly curve or wider): one remembered choice per phone,
+// set from the review hub; the default stays the approved soft dissolve until a decision is recorded.
+try { const e = localStorage.getItem("kb.embraceEdge"); if (/^(belly|wide)$/.test(e || "")) document.body.dataset.embraceEdge = e; } catch { }
 function placeEmbrace() {
   const slot = app.querySelector(".now-embrace"); if (!slot || !embraceOK || !window.LivingEmbrace) return;
   if (!embraceHost) { embraceHost = document.createElement("div"); embraceHost.className = "rn-embrace-host"; embraceCtl = LivingEmbrace.attach(embraceHost, { state: embraceState(), theme: embraceTheme() }); }

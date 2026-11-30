@@ -94,3 +94,14 @@ html[lang="hi"] .now-card .since-top { line-height: 1.25 !important; }
 body[data-mode="dark"] .view-only-note { color: var(--muted); background: rgba(114, 196, 185, .08); }
 /* Viewers see records only: the dock keeps its shape but the Add pouch is hidden */
 body.is-viewer .tabbar .tab-pouch { visibility: hidden; pointer-events: none; }
+
+/* Living Embrace edge alternatives for the owner's visual choice (review: ?edge=belly | ?edge=wide; default = soft dissolve).
+   Both are crisp: no mask, no feathering, no blur, no frame. The left edge is one clean curve, like the mother's belly
+   entering the card from the right; the card's own corner clips the top right. Same card height. */
+body[data-embrace-edge="belly"] .now-card .now-boo.now-embrace,
+body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { -webkit-mask-image: none; mask-image: none; clip-path: ellipse(100% 118% at 100% 44%); }
+body[data-embrace-edge="belly"] .now-card .now-embrace::after,
+body[data-embrace-edge="wide"] .now-card .now-embrace::after { background: none; box-shadow: inset 10px 0 14px -14px rgba(11, 53, 54, .35); }
+body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 150px; clip-path: ellipse(88% 128% at 100% 42%); }
+body[data-embrace-edge="wide"] .now-card .now-embrace .rn-embrace-host { --emb-z: .98; left: 58%; }
+@media (max-width: 359px) { body[data-embrace-edge="wide"] .now-card .now-boo.now-embrace { width: 112px; } }

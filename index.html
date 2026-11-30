@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta property="og:title" content="Kangabooh review"><meta property="og:description" content="The Kangabooh app with synthetic families, the website and Boo, in one place."><meta property="og:image" content="thumb.png">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow, noarchive">
+
 <title>Kangabooh review</title>
 <link rel="icon" href="app/icon-32.png" type="image/png">
 <style>
@@ -108,6 +109,9 @@
   const appUrl = id => `app/index.html?s=${id}&lang=${st.lang}&mode=${st.mode}&fresh=1${st.emb ? "&embrace=" + st.emb : ""}`;
   const BOO = [
     { label: "Living Embrace in the app", sub: "Today of a newborn, with the motion preview on", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion`, phone: true },
+    { label: "Living Embrace edge · A soft dissolve", sub: "Current default: the art dissolves into the card (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=soft`, phone: true },
+    { label: "Living Embrace edge · B belly curve", sub: "Crisp curved edge, no fade or frame (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=belly`, phone: true },
+    { label: "Living Embrace edge · C more mother", sub: "Wider crisp curve, more of the mother (motion preview)", href: () => `app/index.html?s=newborn&lang=${st.lang}&mode=${st.mode}&fresh=1&embrace=motion&edge=wide`, phone: true },
     { label: "Living Embrace at night", sub: "Night Care Today (11:20 pm), motion preview", href: () => `app/index.html?s=nightcare&lang=${st.lang}&fresh=1&embrace=motion`, phone: true },
     { label: "Meet Boo (website)", sub: "The public Boo page", href: () => "website/boo.html", phone: true },
     ...data.lab.map(l => ({ label: l.label + " (design lab)", sub: "Living Boo review page", href: () => l.href, phone: false }))

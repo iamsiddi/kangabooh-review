@@ -9,6 +9,7 @@
     }
     if (q.get('lang')) localStorage.setItem('kb.lang', q.get('lang'));
     if (night) localStorage.setItem('bc.mode', 'clock'); else if (mode) localStorage.setItem('bc.mode', mode);
+    var edge = q.get('edge'); if (/^(belly|wide)$/.test(edge || '')) localStorage.setItem('kb.embraceEdge', edge); else localStorage.removeItem('kb.embraceEdge');
     if (sc.helper) localStorage.setItem('bc.helper.user-me', '1'); else localStorage.removeItem('bc.helper.user-me');
   } catch (e) {}
   // Night Care follows the phone's clock (9 PM to 6 AM, "Night by the clock"). To review it at any hour, this copy
