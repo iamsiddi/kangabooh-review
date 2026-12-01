@@ -94,12 +94,63 @@
   .pane .pl a { font-weight: 600; font-size: .78rem; white-space: nowrap; }
   .pane .phone .bezel { border-radius: 40px; }
   @media (max-width: 860px) { .stage { position: static; order: -1; } .to-list { display: inline !important; } }
+  /* ---- Founder acceptance (#tab=acceptance) ---- */
+  .acc { max-width: 980px; margin: 0 auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; font-size: 16px; }
+  @media (max-width: 860px) { .acc { padding: 12px 16px 24px; } }
+  .acc h2 { font: 700 1.35rem/1.25 var(--display); margin: 0 0 4px; }
+  .acc-head p { margin: 4px 0; color: var(--ink-2); }
+  .acc-progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+  .acc-bar { flex: 1 1 200px; height: 10px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+  .acc-bar i { display: block; height: 100%; background: var(--teal-2); border-radius: 99px; transition: width .3s; }
+  .acc-count { font-weight: 700; }
+  .acc-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .acc-tools .seg { flex: 0 1 auto; }
+  .btn { font: 650 .92rem var(--ui); border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 12px; cursor: pointer; min-height: 40px; }
+  .btn:hover { border-color: var(--teal-2); }
+  .btn.primary { background: var(--teal); border-color: var(--teal); color: var(--card); }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .acc-where { font-size: .86rem; color: var(--muted); margin-top: 8px; }
+  .acc-card { padding: 16px 18px; scroll-margin-top: 90px; }
+  .acc-card > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .acc-card h3 { font: 700 1.12rem/1.3 var(--display); margin: 0; flex: 1 1 200px; }
+  .acc-num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mint); font-weight: 700; font-size: .9rem; flex: none; }
+  .acc-badge { font: 700 .75rem/1 var(--ui); letter-spacing: .03em; text-transform: uppercase; border-radius: 99px; padding: 5px 9px; background: var(--soft); color: var(--muted); }
+  .acc-badge.pass { background: var(--mint); color: var(--ink); }
+  .acc-badge.feedback { background: var(--butter); color: var(--warn-ink); }
+  .acc-badge.issue { background: var(--peach); color: var(--ink); }
+  .acc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; }
+  @media (max-width: 760px) { .acc-cols { grid-template-columns: 1fr; } }
+  .acc h4 { font: 700 .8rem/1.2 var(--ui); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 6px 0 6px; }
+  .acc ol { margin: 0; padding-left: 1.3em; } .acc ol li { margin: 0 0 5px; }
+  .acc-card p { margin: 0 0 8px; line-height: 1.55; }
+  .acc-open { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .acc-open .btn { font-size: .86rem; min-height: 36px; padding: 6px 11px; }
+  .acc-decision { background: var(--butter); color: var(--warn-ink); border-radius: 12px; padding: 9px 12px; }
+  .acc-none { color: var(--muted); }
+  .acc-verdict { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .acc-verdict .seg button { min-height: 40px; font-size: .92rem; }
+  .acc-verdict .seg button[aria-pressed="true"][data-v="pass"] { background: var(--mint); }
+  .acc-verdict .seg button[aria-pressed="true"][data-v="feedback"] { background: var(--butter); }
+  .acc-verdict .seg button[aria-pressed="true"][data-v="issue"] { background: var(--peach); }
+  .acc-verdict label { font-size: .88rem; color: var(--ink-2); font-weight: 600; }
+  .acc-verdict textarea { font: 400 .95rem/1.45 var(--ui); width: 100%; min-height: 74px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); resize: vertical; }
+  .acc-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .acc-status { font-size: .86rem; color: var(--muted); }
+  .acc-status.err { color: #A33B1F; }
+  .acc-sum h3 { font: 700 1rem/1.3 var(--ui); margin: 14px 0 8px; }
+  .acc-sum ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .acc-sum li { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--card); }
+  .acc-sum li p { margin: 4px 0 0; color: var(--ink-2); white-space: pre-wrap; }
+  .acc-sum li small { color: var(--muted); }
+  .back-acc { display: none; }
+  body.from-acc .back-acc { display: inline; }
 </style>
 <header class="top">
   <img src="app/kangaboo/logo.webp?v=k2" alt="Kangabooh" width="488" height="153">
   <h1>Review hub</h1>
   <span class="safe">Synthetic families only. Nothing here connects to a real database, and changes vanish when a page reloads.</span>
   <nav class="tabs" role="tablist" aria-label="What to review">
+    <button role="tab" data-tab="acceptance" aria-selected="false">Acceptance</button>
     <button role="tab" data-tab="app" aria-selected="true">App</button>
     <button role="tab" data-tab="journey" aria-selected="false">Growing Journey</button>
     <button role="tab" data-tab="website" aria-selected="false">Website</button>
@@ -109,6 +160,21 @@
 <div class="sim" id="sim"><p><strong>Everything here is simulated.</strong> The real app runs against a fake database that lives in this browser tab, with invented families.
   There is no sync between phones, no push notifications, no installable app (PWA) and no real sign-in or permission checks by a server: today those server checks run only in local database tests.
   No staging project exists yet; they will be tested on staging before release. Nothing here connects to production.</p></div>
+<section class="acc hidden" id="pane-acceptance" aria-label="Founder acceptance">
+  <div class="card acc-head">
+    <h2>Founder acceptance</h2>
+    <p>Walk through each journey in the real app (invented families only), then say what you found: <strong>Pass</strong>, <strong>Feedback</strong> or <strong>Issue</strong>. Take them in any order; you can change an answer later.</p>
+    <div class="acc-progress"><span class="acc-count" id="acc-count">0 of 0 reviewed</span><div class="acc-bar" aria-hidden="true"><i id="acc-bar" style="width:0"></i></div></div>
+    <div class="acc-tools">
+      <div class="seg" id="acc-view" role="group" aria-label="View"><button type="button" data-accview="list">Journeys</button><button type="button" data-accview="summary">Summary</button></div>
+      <button type="button" class="btn" id="acc-dl-md">Download my review</button>
+      <button type="button" class="btn" id="acc-dl-json">Download (JSON)</button>
+    </div>
+    <p class="acc-where" id="acc-where"></p>
+  </div>
+  <div id="acc-list" style="display:flex;flex-direction:column;gap:14px"></div>
+  <div id="acc-summary" class="card acc-sum hidden"></div>
+</section>
 <div class="wrap" id="wrap">
   <aside>
     <section class="card ctl" id="controls" aria-label="Settings for the app preview">
@@ -154,14 +220,14 @@
   <main class="stage" id="stage-one">
     <div class="now">
       <h3 id="now-title">…</h3>
-      <span class="links"><a id="now-open" href="#" target="_blank" rel="noopener">Open full size ↗</a><button class="link" id="now-reload" type="button">Start again</button><button class="link to-list" type="button" style="display:none">All scenarios ↓</button></span>
+      <span class="links"><a id="now-open" href="#" target="_blank" rel="noopener">Open full size ↗</a><button class="link" id="now-reload" type="button">Start again</button><button class="link to-list" type="button" style="display:none">All scenarios ↓</button><button class="link back-acc" type="button">← Back to Acceptance</button></span>
       <p id="now-try"></p>
     </div>
     <div class="phone" id="phone"><div class="bezel"><iframe id="frame" title="Preview"></iframe></div></div>
   </main>
   <main class="stage jstage hidden" id="stage-journey">
     <div class="jhead"><h3 id="j-title">…</h3><p id="j-try"></p><p class="decided" id="j-decided"></p>
-      <p class="links" style="margin:6px 0 0;display:flex;gap:14px"><button class="link" id="j-reload" type="button">Start again</button><button class="link" id="j-copy" type="button">Copy link to this set-up</button><button class="link to-list" type="button" style="display:none">Controls and presets ↓</button></p></div>
+      <p class="links" style="margin:6px 0 0;display:flex;gap:14px"><button class="link" id="j-reload" type="button">Start again</button><button class="link" id="j-copy" type="button">Copy link to this set-up</button><button class="link to-list" type="button" style="display:none">Controls and presets ↓</button><button class="link back-acc" type="button">← Back to Acceptance</button></p></div>
     <div id="j-grid" style="width:100%"></div>
   </main>
 </div>
@@ -172,7 +238,7 @@
   const PAGE_NAMES = { "index.html": "Home", "features.html": "Features", "families.html": "Families & twins", "growing-journey.html": "Growing journey", "boo.html": "Meet Boo",
     "why.html": "Why Kangabooh", "about.html": "About", "screens.html": "Screens tour", "trust.html": "Trust centre", "help.html": "Help & FAQ", "try.html": "Open Kangabooh",
     "baby-age-calculator.html": "Baby age calculator", "corrected-age-calculator.html": "Corrected age calculator", "privacy.html": "Privacy (draft)", "terms.html": "Terms (draft)" };
-  const TABS = ["app", "journey", "website", "boo"];
+  const TABS = ["acceptance", "app", "journey", "website", "boo"];
   const st = { tab: "app", s: "infant", lang: "en", mode: "light", emb: "", dev: "phone", page: "index.html", boo: 0, jp: "journey-24m", j: "" };
   try { Object.assign(st, JSON.parse(localStorage.getItem("rv.hub") || "{}")); } catch (e) {}
   // ---- links: a plain #name opens a tab, a scenario or a Growing Journey preset (#journey, #infant, #journey-24m,
@@ -296,6 +362,9 @@
   function paint(load = true) {
     document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === st.tab));
     TABS.forEach(t => $("pane-" + t).classList.toggle("hidden", st.tab !== t));
+    $("wrap").classList.toggle("hidden", st.tab === "acceptance");
+    document.body.classList.toggle("from-acc", !!accFrom && st.tab !== "acceptance");
+    if (st.tab === "acceptance") { paintAcceptance(); return saveHub(); }
     const jt = st.tab === "journey";
     $("stage-one").classList.toggle("hidden", jt); $("stage-journey").classList.toggle("hidden", !jt); $("wrap").classList.toggle("wide", jt);
     $("controls").classList.toggle("hidden", st.tab === "website");
@@ -311,6 +380,9 @@
       phone.classList.toggle("desk", c.desk); fit();
       if (load && frame.getAttribute("src") !== c.url) frame.src = c.url;
     }
+    saveHub();
+  }
+  function saveHub() {
     try { localStorage.setItem("rv.hub", JSON.stringify(st)); } catch (e) {}
     history.replaceState(null, "", "#" + new URLSearchParams({ tab: st.tab, s: st.s, lang: st.lang, mode: st.mode, emb: st.emb, page: st.page, dev: st.dev, boo: st.boo, jp: st.jp, ...(st.j ? { j: st.j } : {}) }));
   }
@@ -323,9 +395,154 @@
   let rz; addEventListener("resize", () => { fit(); fitPanes(); clearTimeout(rz); rz = setTimeout(() => { if (st.tab === "journey") paint(); }, 400); });
   addEventListener("hashchange", () => { if (/^#[a-z0-9-]+$/.test(location.hash)) { J = null; route(); paint(); window.scrollTo(0, 0); } });   // a shared #name opened in a tab that is already open
   const edit = f => { J = J || fromPreset(); f(J); paint(); };
+  /* ---------------- Founder acceptance (#tab=acceptance) ----------------
+     One card per journey: steps with buttons that open the real app here (the right scenario, language and mode),
+     what should happen, any open decision, and Pass / Feedback / Issue with notes. On this computer the hub's server
+     appends every save to docs/kangaboo/acceptance/founder-acceptance-results.json; the static review copy has no
+     server, so answers stay in this browser (localStorage) and "Download my review" makes a file to send. */
+  const ACC_MODE = "local";   // export_static.py writes "local" into the static copy
+  const AC = data.acceptance || { journeys: [], verdicts: [], severities: [] }, AJ = AC.journeys;
+  const VERDICT_WORD = { pass: "Pass", feedback: "Feedback", issue: "Issue" };
+  const SEV_WORD = { "blocks-launch": "Blocks launch", "should-fix": "Should fix", minor: "Minor" };
+  const ACC_KEY = "rv.acceptance";
+  let accFrom = "", accView = "list", accHist = [], accSaving = ACC_MODE;
+  const accDraft = {};
+  const accLocal = () => { try { const d = JSON.parse(localStorage.getItem(ACC_KEY) || "{}"); return Array.isArray(d.history) ? d.history : []; } catch (e) { return []; } };
+  const accLatest = () => { const m = {}; accHist.forEach(e => { m[e.journey] = e; }); return m; };
+  const accWhen = iso => { try { return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return iso; } };
+  async function accLoad() {
+    if (ACC_MODE === "server") {
+      try { const r = await fetch("/acceptance/results", { cache: "no-store" }); if (!r.ok) throw new Error(r.status); accHist = (await r.json()).history || []; accSaving = "server"; }
+      catch (e) { accSaving = "local"; accHist = accLocal(); }
+    } else accHist = accLocal();
+    const L = accLatest(); AJ.forEach(j => { if (L[j.id]) accDraft[j.id] = { verdict: L[j.id].verdict, severity: L[j.id].severity || "", notes: L[j.id].notes || "" }; });
+  }
+
+  function accCard(j, i, L) {
+    const d = accDraft[j.id] || { verdict: "", severity: "", notes: "" }, last = L[j.id];
+    const badge = last ? `<span class="acc-badge ${last.verdict}">${esc(VERDICT_WORD[last.verdict])}${last.severity ? " · " + esc(SEV_WORD[last.severity]) : ""}</span>` : `<span class="acc-badge">Not reviewed</span>`;
+    const ready = d.verdict && (d.verdict !== "issue" || d.severity);
+    return `<article class="card acc-card" id="acc-${j.id}" data-acc="${j.id}">
+      <header><span class="acc-num">${i + 1}</span><h3>${esc(j.title)}</h3>${badge}</header>
+      <div class="acc-cols">
+        <section><h4>What to experience</h4><ol>${j.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+          <div class="acc-open">${j.open.map((o, k) => `<button type="button" class="btn" data-acc-open="${j.id}:${k}">${esc(o.label)} →</button>`).join("")}</div></section>
+        <section><h4>What should happen</h4><p>${esc(j.expect)}</p>
+          <h4>Needs your decision</h4>${j.decision ? `<p class="acc-decision">${esc(j.decision)}</p>` : `<p class="acc-none">No decision needed.</p>`}${j.note ? `<p class="acc-none">${esc(j.note)}</p>` : ""}</section>
+      </div>
+      <div class="acc-verdict">
+        <div class="seg" role="group" aria-label="Your verdict for ${esc(j.title)}" data-accv="${j.id}">${AC.verdicts.map(v => `<button type="button" data-v="${v}" aria-pressed="${d.verdict === v}">${VERDICT_WORD[v]}</button>`).join("")}</div>
+        <div class="seg${d.verdict === "issue" ? "" : " hidden"}" role="group" aria-label="How serious is it?" data-accsev="${j.id}">${AC.severities.map(v => `<button type="button" data-v="${v}" aria-pressed="${d.severity === v}">${SEV_WORD[v]}</button>`).join("")}</div>
+        <label for="acc-notes-${j.id}">Notes ${d.verdict === "issue" ? "(what happened, where)" : "(optional)"}</label>
+        <textarea id="acc-notes-${j.id}" data-accnotes="${j.id}" maxlength="5000" placeholder="What you noticed, in your own words">${esc(d.notes)}</textarea>
+        <div class="acc-save"><button type="button" class="btn primary" data-accsave="${j.id}"${ready ? "" : " disabled"}>Save</button>
+          <span class="acc-status" id="acc-status-${j.id}">${last ? "Saved " + esc(accWhen(last.at)) : d.verdict === "issue" && !d.severity ? "Choose how serious it is." : ""}</span></div>
+      </div></article>`;
+  }
+  function accSummary(L) {
+    const rows = AJ.map(j => ({ j, e: L[j.id] })), sevRank = { "blocks-launch": 0, "should-fix": 1, minor: 2 };
+    const issues = rows.filter(r => r.e && r.e.verdict === "issue").sort((a, b) => sevRank[a.e.severity] - sevRank[b.e.severity]);
+    const item = r => `<li><strong>${esc(r.j.title)}</strong>${r.e && r.e.severity ? ` <span class="acc-badge issue">${esc(SEV_WORD[r.e.severity])}</span>` : ""}${r.e ? ` <small>· ${esc(accWhen(r.e.at))}</small>` : ""}${r.e && r.e.notes ? `<p>${esc(r.e.notes)}</p>` : ""}${r.j.decision ? `<p><em>Decision:</em> ${esc(r.j.decision)}</p>` : ""} <button type="button" class="link" data-accgo="${r.j.id}">Go to card</button></li>`;
+    const sec = (h, list, empty) => `<h3>${h} (${list.length})</h3>${list.length ? `<ul>${list.map(item).join("")}</ul>` : `<p class="note">${empty}</p>`}`;
+    return `<h2>Summary</h2>` + sec("Issues", issues, "No issues reported.")
+      + sec("Feedback", rows.filter(r => r.e && r.e.verdict === "feedback"), "No feedback yet.")
+      + sec("Passed", rows.filter(r => r.e && r.e.verdict === "pass"), "Nothing passed yet.")
+      + sec("Not reviewed yet", rows.filter(r => !r.e), "Every journey has an answer.");
+  }
+  function paintAcceptance() {
+    const L = accLatest(), n = AJ.filter(j => L[j.id]).length;
+    $("acc-count").textContent = `${n} of ${AJ.length} reviewed`;
+    $("acc-bar").style.width = (AJ.length ? Math.round(100 * n / AJ.length) : 0) + "%";
+    $("acc-where").textContent = accSaving === "server"
+      ? "Saved on this computer in docs/kangaboo/acceptance/founder-acceptance-results.json (every save is added, nothing is overwritten)."
+      : "This copy has no server: your answers stay in this browser only. When you're done, tap “Download my review” and send the file.";
+    document.querySelectorAll("[data-accview]").forEach(b => b.setAttribute("aria-pressed", b.dataset.accview === accView));
+    $("acc-list").classList.toggle("hidden", accView !== "list"); $("acc-summary").classList.toggle("hidden", accView !== "summary");
+    if (accView === "list") $("acc-list").innerHTML = AJ.map((j, i) => accCard(j, i, L)).join("");
+    else $("acc-summary").innerHTML = accSummary(L);
+  }
+  function accRefreshCard(id) {
+    const i = AJ.findIndex(j => j.id === id), el = $("acc-" + id); if (i < 0 || !el) return;
+    const ta = el.querySelector("textarea"), focus = document.activeElement === ta;
+    el.outerHTML = accCard(AJ[i], i, accLatest());
+    if (focus) { const t = $("acc-notes-" + id); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+  function accOpen(spec) {
+    const [id, k] = spec.split(":"), o = (AJ.find(j => j.id === id) || { open: [] }).open[+k]; if (!o) return;
+    accFrom = id;
+    if (o.tab === "app") Object.assign(st, { tab: "app", s: o.s, lang: o.lang || "en", mode: o.mode || "light", emb: o.emb || "" });
+    else if (o.tab === "journey") { Object.assign(st, { tab: "journey", jp: o.jp, lang: o.lang || "en", mode: "light" }); J = null; }
+    else if (o.tab === "website") Object.assign(st, { tab: "website", page: o.page, dev: o.dev || "phone" });
+    else if (o.tab === "boo") Object.assign(st, { tab: "boo", boo: String(o.boo), emb: "motion" });
+    paint(); window.scrollTo(0, 0);
+  }
+  async function accSave(id) {
+    const d = accDraft[id]; if (!d || !d.verdict || (d.verdict === "issue" && !d.severity)) return;
+    const body = { journey: id, verdict: d.verdict, severity: d.verdict === "issue" ? d.severity : null, notes: (d.notes || "").slice(0, 5000) };
+    const status = $("acc-status-" + id); if (status) status.textContent = "Saving…";
+    if (accSaving === "server") {
+      try {
+        const r = await fetch("/acceptance/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const out = await r.json(); if (!r.ok) throw new Error(out.error || r.status);
+        accHist = out.history;
+      } catch (e) {
+        if (status) { status.textContent = "Couldn't save: " + e.message; status.classList.add("err"); }
+        return;
+      }
+    } else {
+      const j = AJ.find(x => x.id === id);
+      accHist = accHist.concat([Object.assign({}, body, { title: j.title, notes: body.notes.trim(), at: new Date().toISOString(), n: accHist.length + 1 })]);
+      try { localStorage.setItem(ACC_KEY, JSON.stringify({ history: accHist })); }
+      catch (e) { if (status) { status.textContent = "This browser won't keep it: download your review now."; status.classList.add("err"); } }
+    }
+    const L = accLatest(), n = AJ.filter(j => L[j.id]).length;
+    $("acc-count").textContent = `${n} of ${AJ.length} reviewed`; $("acc-bar").style.width = Math.round(100 * n / AJ.length) + "%";
+    accRefreshCard(id);
+  }
+  function accClick(t) {
+    const card = t.closest("[data-acc]"), id = card && card.dataset.acc;
+    if (t.dataset.accview) { accView = t.dataset.accview; paintAcceptance(); window.scrollTo(0, 0); return; }
+    if (t.dataset.accgo) { accView = "list"; paintAcceptance(); const c = $("acc-" + t.dataset.accgo); if (c) c.scrollIntoView({ block: "start" }); return; }
+    if (t.id === "acc-dl-md") return accDownload("md");
+    if (t.id === "acc-dl-json") return accDownload("json");
+    if (t.dataset.accsave) return accSave(t.dataset.accsave);
+    if (!id) return;
+    const d = accDraft[id] = accDraft[id] || { verdict: "", severity: "", notes: "" };
+    d.notes = (card.querySelector("textarea") || {}).value || d.notes;
+    if (t.parentElement.dataset.accv) { d.verdict = t.dataset.v; if (d.verdict !== "issue") d.severity = ""; accRefreshCard(id); }
+    else if (t.parentElement.dataset.accsev) { d.severity = t.dataset.v; accRefreshCard(id); }
+  }
+  document.addEventListener("input", e => { const id = e.target.dataset && e.target.dataset.accnotes; if (id) { (accDraft[id] = accDraft[id] || { verdict: "", severity: "", notes: "" }).notes = e.target.value; } });
+  function accDownload(kind) {
+    const L = accLatest(), today = new Date().toISOString().slice(0, 10), n = AJ.filter(j => L[j.id]).length;
+    let text, type;
+    if (kind === "json") {
+      text = JSON.stringify({ about: "Kangabooh founder acceptance review (review hub, synthetic data only)", exported_at: new Date().toISOString(), reviewed: n, journeys: AJ.length,
+        latest: AJ.map(j => ({ journey: j.id, title: j.title, decision_open: j.decision || null, result: L[j.id] || null })), history: accHist }, null, 1);
+      type = "application/json";
+    } else {
+      const sevRank = { "blocks-launch": 0, "should-fix": 1, minor: 2 }, line = j => { const e = L[j.id];
+        return `- **${j.title}**` + (e ? ` · ${VERDICT_WORD[e.verdict]}${e.severity ? " (" + SEV_WORD[e.severity] + ")" : ""} · ${accWhen(e.at)}` : "") + (e && e.notes ? `\n  ${e.notes.replace(/\n/g, "\n  ")}` : "") + (j.decision ? `\n  Open decision: ${j.decision}` : ""); };
+      const by = v => AJ.filter(j => L[j.id] && L[j.id].verdict === v);
+      text = [`# Kangabooh founder review`, ``, `Downloaded ${new Date().toLocaleString("en-GB")}. ${n} of ${AJ.length} journeys reviewed. Review copy with invented families only.`, ``,
+        `## Issues`, ...(by("issue").sort((a, b) => sevRank[L[a.id].severity] - sevRank[L[b.id].severity]).map(line)), ``,
+        `## Feedback`, ...by("feedback").map(line), ``, `## Passed`, ...by("pass").map(line), ``,
+        `## Not reviewed yet`, ...AJ.filter(j => !L[j.id]).map(line), ``,
+        `## Every save, in order`, ...accHist.map(e => `${e.n}. ${accWhen(e.at)} · ${e.title || e.journey} · ${VERDICT_WORD[e.verdict]}${e.severity ? " (" + SEV_WORD[e.severity] + ")" : ""}`), ``].join("\n");
+      type = "text/markdown";
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+    a.download = `kangabooh-founder-review-${today}.${kind}`; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  await accLoad();
+
   document.addEventListener("click", e => {
     const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.tab) { st.tab = t.dataset.tab; paint(); }
+    if (t.dataset.tab) { accFrom = ""; st.tab = t.dataset.tab; paint(); }
+    else if (t.dataset.accOpen) accOpen(t.dataset.accOpen);
+    else if (t.classList.contains("back-acc")) { const id = accFrom; accFrom = ""; st.tab = "acceptance"; paint(); const c = $("acc-" + id); if (c) c.scrollIntoView({ block: "start" }); }
+    else if (t.closest(".acc")) accClick(t);
     else if (t.dataset.s) { st.s = t.dataset.s; paint(); }
     else if (t.dataset.page) { st.page = t.dataset.page; paint(); }
     else if (t.dataset.boo) { st.boo = t.dataset.boo; paint(); }

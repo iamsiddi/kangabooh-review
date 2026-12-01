@@ -12,7 +12,7 @@
   {
    "area": "Functional reliability",
    "baseline": "353 checks ran at night, 7 failed; ~127 silently skipped",
-   "current": "1333 / 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 42 + 71 + 13 + 15 (migrations, medicine, roles, safety, care profile, family overview, release upgrade), 93/93 website checks, review hub 1091 checks: all pass (merged build after the final re-audit fixes)",
+   "current": "1348 / 1348 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 49 + 71 + 13 + 30 (migrations, medicine, roles, safety, care profile, family overview, release upgrade), 93/93 website checks, review hub 1280 checks: all pass (rc.3 build: founder-audit fixes and the performance fix)",
    "target": "All pass at any hour, plus offline and DB suites",
    "evidence": "auto"
   },
@@ -933,6 +933,199 @@
    "logic_change": true,
    "status": "decided",
    "outcome": "B with the owner's safeguards (server and app)."
+  },
+  {
+   "id": "D-036",
+   "title": "Lock-screen notifications: private by default",
+   "journey": "Notifications",
+   "screen": "Lock screen; Notifications → Lock-screen notifications",
+   "problem": "Lock-screen reminders showed the child's name and the medicine to anyone who sees the phone, unless the person had found and ticked \"Hide details\". The old setting could not tell \"never chose\" from \"chose to show\".",
+   "evidence": "supabase/migrations/20261205200000_lock_screen_private_by_default.sql; supabase/functions/push/logic.ts showsDetails/payloadFor; docs/kangaboo/security/shared-device.md §4",
+   "options": {
+    "private": "Private by default; a parent may opt in to details for themselves",
+    "keep": "Keep details shown by default with an option to hide"
+   },
+   "recommendation": "private",
+   "why": "Approved by the owner (1 Dec 2026): \"Privacy-first notifications are the default. Sensitive child, medicine and health details must not show on a locked screen by default. A parent may explicitly turn on detailed notifications in their own preferences. Preserve existing explicit user choices where appropriate.\"",
+   "logic_change": true,
+   "status": "decided",
+   "outcome": "Private by default (generic \"You have a reminder\" in the person's language; details stay in the app). Opt-in \"Show details on the lock screen\" per person (tri-state profiles.show_push_details). An earlier explicit \"hide\" is kept; no \"show\" choice is invented for existing people."
+  },
+  {
+   "id": "OD-1",
+   "title": "Twins: can one feed be recorded for both?",
+   "journey": "Multi-child",
+   "screen": "Owner decision sheet",
+   "problem": "Feeds are recorded per child today (family/MULTI-CHILD.md OD-1). A shared feed would copy method and time but not amounts or sides.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Keep feeds per child (built; 'Same again' = 3 taps for the second twin)",
+    "B": "'Also for' on feeds: time and method copied, each twin's amount and side entered separately"
+   },
+   "recommendation": "A",
+   "why": "Accuracy per child; B is a small change in a later candidate.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Nothing (A is built)"
+  },
+  {
+   "id": "OD-2",
+   "title": "Boo's motion (Living Embrace)",
+   "journey": "Boo",
+   "screen": "Owner decision sheet",
+   "problem": "Motion is off until approved; the still picture is approved (D-033, D-034).",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Approve the motion",
+    "B": "Approve with changes",
+    "C": "Launch with the still picture"
+   },
+   "recommendation": "A",
+   "why": "Your call after the motion preview and real devices.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Nothing"
+  },
+  {
+   "id": "OD-3",
+   "title": "Legal entity and founder details",
+   "journey": "Business",
+   "screen": "Owner decision sheet",
+   "problem": "DPDP notice, terms, About page and store listing need the real entity and founders.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Provide entity name, registered address and founder names"
+   },
+   "recommendation": "A",
+   "why": "Required by law and for trust.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Public launch"
+  },
+  {
+   "id": "OD-4",
+   "title": "Privacy, support and security contacts",
+   "journey": "Business",
+   "screen": "Owner decision sheet",
+   "problem": "Shown in the app, privacy notice and security.txt.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "privacy@, support@, security@kangabooh.com with free forwarding"
+   },
+   "recommendation": "A",
+   "why": "Cheapest compliant option.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Public launch"
+  },
+  {
+   "id": "OD-5",
+   "title": "Trademark clearance for Kangabooh",
+   "journey": "Business",
+   "screen": "Owner decision sheet",
+   "problem": "Pending (D-032).",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Instruct a trademark attorney (India first)"
+   },
+   "recommendation": "A",
+   "why": "Brand risk before marketing.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Public marketing"
+  },
+  {
+   "id": "OD-6",
+   "title": "Domains and the app's move",
+   "journey": "Business",
+   "screen": "Owner decision sheet",
+   "problem": "Direction approved (D-025, D-032); execution needs your go.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Approve the DNS plan and the phased app move (ops/DOMAINS-AND-MIGRATION.md)"
+   },
+   "recommendation": "A",
+   "why": "Nothing lost; old address kept 60+ days.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Public launch"
+  },
+  {
+   "id": "OD-7",
+   "title": "Data retention (with the lawyer)",
+   "journey": "Privacy",
+   "screen": "Owner decision sheet",
+   "problem": "The privacy notice must state retention truthfully (ops/retention-and-deletion.md §3; D-026).",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "AI history 30 days with 'turn history off'; notifications 90 days; invites deleted 30 days after use or expiry; feedback 12 months; build a deletion log for restores",
+    "B": "Shorter periods, as the lawyer advises"
+   },
+   "recommendation": "A",
+   "why": "Shorter is safer; some history is useful.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Public launch"
+  },
+  {
+   "id": "OD-8",
+   "title": "Backups",
+   "journey": "Operations",
+   "screen": "Owner decision sheet",
+   "problem": "Security item pending owner approval (details private)",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Keep weekly, encrypted, 30 days; passphrase kept in your password manager"
+   },
+   "recommendation": "A",
+   "why": "Matches the privacy notice.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Security session"
+  },
+  {
+   "id": "OD-9",
+   "title": "Staging spending (only if no free Supabase slot)",
+   "journey": "Operations",
+   "screen": "Owner decision sheet",
+   "problem": "Supabase Free allows two active projects.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "$0 on Free",
+    "B": "About $10 a month on Pro"
+   },
+   "recommendation": "A",
+   "why": "Free is enough for synthetic staging.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Staging"
+  },
+  {
+   "id": "OD-10",
+   "title": "Medicine: a dose tapped before its own planned time still asks",
+   "journey": "Medicines",
+   "screen": "Owner decision sheet",
+   "problem": "MSA-02 by design; owner and pharmacist confirm together.",
+   "evidence": "docs/kangaboo/launch/C-MASTER-LAUNCH-CHECKLIST.md §1",
+   "options": {
+    "A": "Keep (safer)",
+    "B": "Change after the pharmacist's advice"
+   },
+   "recommendation": "A",
+   "why": "Never sacrifice safety for fewer taps.",
+   "logic_change": false,
+   "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
+   "status": "open",
+   "blocks": "Pharmacist review"
   }
  ],
  "issues": [
@@ -1212,7 +1405,7 @@
    "id": "K-035",
    "title": "Brand domains: purchased, pending registrar verification and DNS",
    "severity": "high",
-   "status": "corrected (owner purchased; pending DNS)",
+   "status": "closed (superseded by D-032: kangabooh.com; DNS is owner item OD-6)",
    "evidence": "whois/RDAP 29 Nov 2026",
    "fix": "Decision D-012"
   },
@@ -1244,9 +1437,9 @@
    "id": "K-039",
    "title": "Fever: no measurement method, no low-temperature warning, 39.0 vs 38.9 inconsistency",
    "severity": "medium",
-   "status": "awaiting owner approval",
+   "status": "requires paediatrician review",
    "evidence": "app.js:315, guide.js:38",
-   "fix": "Clinical rules with reviewer (D-020)"
+   "fix": "Clinical rules with reviewer (D-020) · Low-temperature warning is built and OFF until the paediatrician decides (B1)"
   },
   {
    "id": "K-040",
@@ -1262,13 +1455,13 @@
    "severity": "high",
    "status": "fixed on branch (release pending)",
    "evidence": "public/app.js giveNow",
-   "fix": "record_unscheduled_dose with client id and 30-min recent check (d74da31 / 2f7f888)."
+   "fix": "record_unscheduled_dose with client id and 30-min recent check (d74da31 / 2f7f888). · The 30-min recent check was later superseded by migration #27 (24 h history + 60-min same-dose window)"
   },
   {
    "id": "K-042",
    "title": "Moving the app's origin would orphan unsynced records, caches and push subscriptions",
    "severity": "high",
-   "status": "built on branch; awaiting owner approval of the move (OWNER-ACTIONS 11d)",
+   "status": "built on branch; awaiting owner approval of the move (OD-6)",
    "evidence": "ops/DOMAINS-AND-MIGRATION.md §3; push origin migration 20261202140000",
    "fix": "D-025 B: phased move with nothing lost"
   },
@@ -1335,6 +1528,54 @@
    "status": "fixed on branch (release pending)",
    "evidence": "final re-audit",
    "fix": "see FINAL-PACKAGE §D final re-audit"
+  },
+  {
+   "id": "K-051",
+   "title": "Legacy medicine retirement relied on 30 days without old-app writes; a phone offline longer could lose doses if the old path were ever refused",
+   "severity": "high",
+   "status": "fixed on branch (release pending)",
+   "evidence": "founder audit A; test_release_upgrade.py, e2e legacy outbox",
+   "fix": "Non-destructive retirement mode (migration #29, default accept): never refuses; late legacy doses kept with their time and marked for review; old-app outbox replay proven (95-day-old doses)"
+  },
+  {
+   "id": "K-052",
+   "title": "Production free-form AI held only by an empty Anthropic balance",
+   "severity": "high",
+   "status": "awaiting owner approval",
+   "evidence": "founder audit B",
+   "fix": "Server-side switch-off prepared: remove the key from Supabase and GitHub, disable it at Anthropic (launch/B Session 1 step 3)"
+  },
+  {
+   "id": "K-053",
+   "title": "Chapter 0: care/medicine records from an older app for an unconfirmed child were kept but not visible to parents",
+   "severity": "medium",
+   "status": "fixed on branch (release pending)",
+   "evidence": "founder audit C; e2e C0 older records",
+   "fix": "Parents see a calm notice and a read-only list; birth never confirmed by reviewing; arrival sheet states the count"
+  },
+  {
+   "id": "K-054",
+   "title": "Lock-screen notifications showed child and medicine details by default",
+   "severity": "medium",
+   "status": "fixed on branch (release pending)",
+   "evidence": "founder audit D; test_safety_ops.py, push logic tests",
+   "fix": "D-036: private by default, details opt-in, explicit hide kept (migration #30)"
+  },
+  {
+   "id": "K-055",
+   "title": "Staging verification had no checks for medicine migration #27 and Chapter 0 #28",
+   "severity": "medium",
+   "status": "fixed on branch (release pending)",
+   "evidence": "founder audit F (docs audit)",
+   "fix": "17 checks added to verify_staging.py --release 2; local rehearsal 48/48 (not staging evidence)"
+  },
+  {
+   "id": "K-056",
+   "title": "Production's own test suite (main) had date-dependent checks that failed on 1 Dec 2026",
+   "severity": "medium",
+   "status": "fixed on security branch (177a531)",
+   "evidence": "CI run 46580866303",
+   "fix": "Security item pending owner approval (details private)"
   }
  ],
  "smart_audit": [
@@ -1415,8 +1656,8 @@
    "Paediatrician review of the Growing Journey windows (GJ-1…35) before the chapter ages are treated as reviewed"
   ],
   "ready": [
-   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.2): 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 42, care profile 71, family_glance 13, release_upgrade 15)",
-   "Release package with all 28 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
+   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.2): 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 49, care profile 71, family_glance 13, release_upgrade 29)",
+   "Release package with all 30 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
    "Staging package and verification script for both releases (local rehearsal only; not staging evidence)",
    "Independent audits with every engineering finding fixed with tests; V3 audit fixes A–E merged; re-audit V4 (WS8) fixed; final independent re-audit (medicine, child context, Night Care) fixed and re-verified",
    "Hindi complete in the app; consolidated review sheet of 2,611 strings (2,436 marked NEW)",
@@ -1424,7 +1665,42 @@
    "Unified review hub with synthetic scenarios, Growing Journey playground, website and Boo in one page",
    "Website: no unreviewed clinical claims, AI described as restricted, Growing Journey page matches the engine",
    "Owner-action package: docs/kangaboo/OWNER-ACTIONS.md"
-  ]
+  ],
+  "candidate": {
+   "accepted_baseline": "v2.0.0-rc.2",
+   "tag": "v2.0.0-rc.2",
+   "commit": "de83a5a",
+   "branch": "release/2.0.0-rc.2",
+   "ci": {
+    "test_and_deploy": "46569110089 success",
+    "release_candidate": "46570307658 success"
+   },
+   "artifacts": {
+    "production_sha256": "e8f346766ec207534a8c9dc3aee7174820d0fccd2d4c6cb659f661be30560f46",
+    "staging_sha256": "f8c947615e32738de0f29764d31c7af51e387f2455518dc07c185446e73e6c15",
+    "github_copy": "downloaded and byte-identical (1 Dec 2026)"
+   },
+   "next": "v2.0.0-rc.3 cut on a0929c9 (see release.rc3); rc.2 stays the accepted baseline until the founder accepts rc.3"
+  },
+  "rc3": {
+   "tag": "v2.0.0-rc.3",
+   "branch": "release/2.0.0-rc.3",
+   "status": "tagged and pushed (annotated, 1 Dec 2026); full local gate and GitHub CI green on this exact commit",
+   "contains": "rc.2 plus the founder-audit corrections: non-destructive legacy medicine retirement (#29), Chapter 0 older records reviewable by parents, privacy-first lock screen (#30, D-036), founder acceptance tab, heading-font preload fix (ops/PERFORMANCE-RC2.md)",
+   "app_versions": "app.js ?v=2026-12-v3-19, styles.css ?v=2026-12-nca-1, service worker v170",
+   "commit": "a0929c9",
+   "ci": {
+    "test_and_deploy": "46598582198 success (kangaboo-redesign), 46598581845 success (release/2.0.0-rc.3)",
+    "release_candidate": "46600234239 success",
+    "note": "the first push (8e3c0ec, untagged) failed 1 and 3 browser checks on GitHub's slow runners only; two fixed delays became condition waits with the same criteria (a0929c9)"
+   },
+   "artifacts": {
+    "production_sha256": "3c07e849b7e9e75dff1640ca11b456313cee46ce7bcbbc703d6770fdb597918a",
+    "staging_sha256": "b91dc9ea76d2d6ec9035acb642de93e4995673f2adca0c5428a63d4bd49b25b6",
+    "reproducible": "built twice locally from a clean tree plus --verify: byte-identical",
+    "github_copy": "downloaded from run 46600234239 and byte-identical (1 Dec 2026)"
+   }
+  }
  },
  "boo_gates": [
   {
@@ -1526,7 +1802,7 @@
   }
  },
  "clinical_register": {
-  "updated": "2026-11-29",
+  "updated": "2026-12-01",
   "rule": "No clinical rule is treated as safe because it adds caution. Unsourced rules are off; sourced rules use the source's severity; every item waits for qualified review (clinical-review-package.md).",
   "items": [
    {
@@ -1571,10 +1847,10 @@
    },
    {
     "id": "CR-T1",
-    "rule": "Thermometer method / low temperature",
-    "where": "not built",
+    "rule": "Low-temperature warning (under 36 °C); thermometer method",
+    "where": "public/app.js low_temp_under_36 (built, OFF)",
     "source": null,
-    "status": "gap: nothing shown",
+    "status": "built, off until paediatrician review",
     "review_item": "B3, B4"
    },
    {
@@ -1603,11 +1879,11 @@
    },
    {
     "id": "CR-M1",
-    "rule": "Duplicate-tap window 30 min (record keeping only, not a dosing interval)",
-    "where": "record_unscheduled_dose, possible_repeat",
+    "rule": "24-hour medicine history and a 60-minute same-dose window (record keeping only, never a dosing interval; D-035)",
+    "where": "medicine_dose_check (migration 20261204200000), record_medicine_entry",
     "source": "product rule, not clinical",
-    "status": "on; wording in review",
-    "review_item": "C1, C2"
+    "status": "on; wording and checks for pharmacist and paediatrician review",
+    "review_item": "C1, C2; pharmacist package"
    },
    {
     "id": "CR-L1",
@@ -1648,35 +1924,51 @@
     "source": "WHO Child Growth Standards 2006",
     "status": "on · sourced · unreviewed",
     "review_item": "D1, D2"
+   },
+   {
+    "id": "CR-A1",
+    "rule": "Corrected age for premature babies",
+    "where": "public/app.js corrected_age (built, OFF)",
+    "source": null,
+    "status": "built, off until paediatrician review",
+    "review_item": "Security item pending owner approval (details private)"
+   },
+   {
+    "id": "CR-GJ",
+    "rule": "Growing Journey age windows GJ-1…35",
+    "where": "public/growing-journey.js (engine gj-2026-12-04.2)",
+    "source": "growing-journey/SOURCE-REGISTER.md",
+    "status": "built; windows pending paediatrician review",
+    "review_item": "GJ-1…35"
    }
   ]
  },
- "decisions_note": "Decisions D-001 to D-035 (see decisions and decisions-log.json; D-001 to D-035 closed; D-035 = 24 h medicine history confirmation rule, approved by the owner with safeguards; D-032 = brand Kangabooh, D-033 = Living Embrace edge B, D-034 = static composition approved; Living Embrace motion is still pending, as an owner item). V-3 (self-hosted brand fonts) is recorded in decisions. Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose.",
+ "decisions_note": "Decisions D-001 to D-036 (closed) and open owner decisions OD-1…OD-10 (launch/C-MASTER-LAUNCH-CHECKLIST.md §1) (see decisions and decisions-log.json; D-001 to D-036 closed; D-036 = lock-screen notifications private by default, details only on a parent's own opt-in; D-035 = 24 h medicine history confirmation rule, approved by the owner with safeguards; D-032 = brand Kangabooh, D-033 = Living Embrace edge B, D-034 = static composition approved; Living Embrace motion is still pending, as an owner item). V-3 (self-hosted brand fonts) is recorded in decisions. Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose.",
  "v3": {
   "checkpoint": "v3/CHECKPOINT.md",
   "completion_register": "v3/COMPLETION-REGISTER.md",
   "state": [
-   "Mandate V3 workstreams 0-7 and 6b done on kangaboo-redesign (local); WS8: V3 audit fixes A–E, re-audit V4 and the final re-audit fixes merged; WS9 consolidated delivery prepared",
+   "Mandate V3 workstreams 0-7 and 6b done on kangaboo-redesign (pushed); WS8: V3 audit fixes A–E, re-audit V4 and the final re-audit fixes merged; WS9 consolidated delivery prepared",
    "Growing Journey V2 implemented and tested: chapters 0-9 (9 is a preview), shared care profile per child, questions instead of age-based changes; every age window pending paediatrician review",
    "Chapter 0 'Waiting for you' (expecting): due date, shared hospital-bag list, invites; nothing to log and no reminders before the arrival is confirmed",
    "Multi-child family overview and family coordination merged (WS3, 40e6094)",
    "Safety, privacy and ops (WS4) merged: safe log out, lock-screen privacy, push origin, invites end with the inviter's access, encrypted 30-day backups (live with Release 2)",
-   "Production untouched: main @ d8b09db; pushes: hotfix/medicine-dose-safety (staging CI) and the noindex synthetic review copy (GitHub Pages); no staging project yet"
+   "Security item pending owner approval (details private)"
   ],
   "tests": {
-   "browser": "1333/1333",
+   "browser": "1348/1348",
    "journeys": "38/38",
    "website": "93/93",
    "gj_unit": "572/572",
-   "check_review": "1091/1091",
+   "check_review": "1280/1280",
    "db": {
     "migrations": 163,
     "medicine_dose": 175,
     "roles_access": 137,
-    "safety_ops": 42,
+    "safety_ops": 49,
     "care_profile": 71,
     "family_glance": 13,
-    "release_upgrade": 15
+    "release_upgrade": 30
    }
   }
  }

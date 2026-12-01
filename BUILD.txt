@@ -1,4 +1,0 @@
-Kangabooh review copy (synthetic data only)
-Release candidate: v2.0.0-rc.2
-Source commit: de83a5a (Baby-companion, tag v2.0.0-rc.2)
-Not staging. Not production.

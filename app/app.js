@@ -548,10 +548,31 @@ function waitingHTML() {
     <div class="ls-head"><div class="ls-titles"><small class="ls-eyebrow">${esc(unsure ? baby.name : HT("exp_eyebrow", { name: baby.name }))}</small><h3 class="ls-title">${esc(title)}</h3><p class="exp-due">${esc(dueLine)}</p></div>
       <span class="ls-objs" aria-hidden="true">${kbObj("family", "ls-hero-obj", 48)}</span></div>
     ${it ? `<p class="exp-ready">${esc(it.items[0].text[lang] || it.items[0].text.en)}</p>` : ""}</section>
-    ${family}${unsure ? "" : bag + help}
+    ${can ? exp0Notice() : ""}${family}${unsure ? "" : bag + help}
     ${can ? `<button class="primary wide exp-arrive" onclick="openArrival()">${HT("exp_arrived_btn")}</button>` : ""}`;
 }
+/* Records an older app version sent for this child before the arrival was confirmed (the server keeps them, never
+   refuses them: COMPATIBILITY.md §3). Today's care stays hidden, but owners and parents see that they exist and can read
+   them in a read-only list. Reading them confirms nothing, starts no reminder and shows no newborn lane. */
+let exp0Recs = { kid: null, rows: [] };
+const exp0Rows = () => exp0Recs.kid === baby?.id && canManage() ? exp0Recs.rows : [];
+function exp0Notice() {
+  const n = exp0Rows().length; if (!n) return "";
+  return `<section class="exp-sec exp-old" role="note"><p>${esc(HT(n === 1 ? "exp_old_one" : "exp_old_many", { n }))}</p>
+    <button class="secondary exp-old-open" onclick="openOldRecords()">${HT(n === 1 ? "exp_old_review_one" : "exp_old_review")}</button></section>`;
+}
+window.openOldRecords = () => {
+  const rows = exp0Rows(); if (!rows.length) return;
+  const item = a => { const med = a.kind === "medicine", det = stripPhoto(a.details || "");
+    return `<li class="attn-item exp-old-item${med ? " is-med" : ""}" data-kind="${esc(a.kind)}"><strong>${esc(med ? HT("exp_old_med") : kindLabel(a.kind))}</strong> <small class="muted">${esc(dshort(a.occurred_at, true))} · ${esc(clockAtL(a.occurred_at))}</small>
+      <p class="small">${esc(recTitle(a.title))}${det ? ` · ${esc(det)}` : ""}</p><small class="muted">${esc(HT("exp_old_by", { who: a.created_by ? whoL(parentName(a.created_by)) : "?" }))}</small></li>`; };
+  openSheet(`<div class="sheet-head"><div><h2>${HT("exp_old_title")}</h2><p class="sheet-sub">${esc(HT("exp_old_sub", { name: baby.name }))}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    <ul class="attn-list exp-old-list">${rows.map(item).join("")}</ul><p class="small muted">${esc(HT("exp_old_foot"))}</p>`, HT("exp_old_title"));
+};
 function paintWaiting(head, H) {
+  const r = H.res?.[7];
+  if (r && !r.error && Array.isArray(r.data)) exp0Recs = { kid: baby.id, rows: r.data.filter(a => a.baby_id === baby.id) };
+  else if (exp0Recs.kid !== baby.id) exp0Recs = { kid: baby.id, rows: [] };
   app.innerHTML = shell(head + (H.handover || "").split(DG_OPEN).join(" open") + `<div class="kb-expect">${waitingHTML()}</div>`);
   window.I18N?.pageLang?.(true); document.body.classList.remove("night-care");
   if (kbWelcomePending) { kbWelcomePending = false; setTimeout(kbPlayWelcome, 120); }
@@ -565,8 +586,9 @@ function openExpectQuick() {
 // "Our baby has arrived": the actual birth date (today or earlier), name and gender, then an explicit confirmation.
 window.openArrival = () => {
   if (!canManage()) { toast(HT("gj_only_parents"), 5000); return; }
-  const today = localDate(new Date()), due = String(baby.date_of_birth).slice(0, 10);
+  const today = localDate(new Date()), due = String(baby.date_of_birth).slice(0, 10), old = exp0Rows().length;
   openSheet(`<div class="sheet-head"><div><h2>${HT("arr_title")}</h2><p class="sheet-sub">${HT("arr_sub")}</p></div><button class="sheet-close" onclick="closeSheet()" aria-label="${HT("health_close")}">×</button></div>
+    ${old ? `<p class="small arr-old" role="note">${esc(HT(old === 1 ? "arr_old_one" : "arr_old_many", { n: old, name: baby.name }))}</p>` : ""}
     <div class="field"><label for="arr-dob">${HT("arr_dob")}</label><input id="arr-dob" type="date" max="${today}" value="${due <= today ? due : today}"></div>
     <div class="field"><label for="arr-name">${HT("forms_name")}</label><input id="arr-name" value="${esc(baby.name || "")}"></div>
     ${chips("arr-gender", HT("family_child_is"), [["boy", "💙 " + HT("health_boy")], ["girl", "🩷 " + HT("health_girl")]], { value: baby.gender || "", optional: true })}
@@ -2293,7 +2315,7 @@ async function renderHome() {
   fresh.res[1].data = keepJustSaved(fresh.res[1].data, a => ["feeding", "diaper", "sleep"].includes(a.kind));
   if (fresh.res[2] && !fresh.res[2].error) fresh.res[2].data = (keepJustSaved(fresh.res[2].data, a => !!a.in_progress) || []).filter(a => !stoppedLocally(a.id));
   if (!medCopied.has(baby.id)) { medCopied.add(baby.id); medPlansFor(baby.id); }   // MED-03: the course list kept for offline
-  const sig = JSON.stringify(fresh.res.map(r => r.data)) + fresh.handover + JSON.stringify(familyGlance);
+  const sig = JSON.stringify(fresh.res.map(r => r?.data)) + fresh.handover + JSON.stringify(familyGlance);
   const changed = !homeCache || homeCache.sig !== sig || homeCache.key !== fresh.key;
   homeCache = { ...fresh, sig };
   if (changed) saveHomeCopy();
@@ -2333,7 +2355,10 @@ async function fetchHome() {
     supabaseClient.from("tasks").select("id,title,description,completed_at,skipped_at").eq("baby_id", baby.id).gte("completed_at", todayStart.toISOString()),
     // Home's "next up" never shows a date from the earlier automatic list (D-023 A)
     supabaseClient.from("vaccinations").select("*").eq("baby_id", baby.id).eq("status", "scheduled").lte("due_on", localDate(soon)).order("due_on").then(r => r.error ? r : { ...r, data: (r.data || []).filter(v => !isAutoDose(v)) }),
-    supabaseClient.from("appointments").select("*").eq("baby_id", baby.id).eq("status", "scheduled").gte("starts_at", new Date(Date.now() - 3600000).toISOString()).order("starts_at").limit(3)
+    supabaseClient.from("appointments").select("*").eq("baby_id", baby.id).eq("status", "scheduled").gte("starts_at", new Date(Date.now() - 3600000).toISOString()).order("starts_at").limit(3),
+    // Chapter 0: care or medicine records an older app version sent for a child whose arrival isn't confirmed (kept by
+    // the server, hidden from Today's care): owners and parents see that they exist and can review them (read-only)
+    expectingKid(baby) && canManage() ? supabaseClient.from("activities").select("id,baby_id,kind,title,details,occurred_at,created_by,created_at").eq("baby_id", baby.id).neq("kind", "note").order("occurred_at", { ascending: false }).limit(300) : null
   ]);
   return { key: homeKey(), res, handover };
 }
@@ -5826,7 +5851,7 @@ async function paintPushStatus() {
   if (sub && Notification.permission === "granted") {
     st.textContent = HT("notif_push_on");
     act.innerHTML = `<button class="secondary small-btn" onclick="testPush()">${HT("notif_push_test")}</button><button class="text-link muted" onclick="disablePush()">${HT("notif_push_off_btn")}</button>
-      <label class="check-row push-hide"><input type="checkbox" id="push-hide"${pushHidden() ? " checked" : ""} onchange="setPushHide(this.checked)"> <span>${HT("notif_hide_details")}<small class="muted">${HT("notif_hide_details_help")}</small></span></label>`;
+      <label class="check-row push-hide"><input type="checkbox" id="push-details"${pushDetailsShown() ? " checked" : ""} onchange="setPushDetails(this.checked)"> <span>${HT("notif_show_details")}<small class="muted">${HT("notif_show_details_help")}</small></span></label>`;
     const q = myPrefs?.quiet_start && myPrefs?.quiet_end ? `<p class="small muted push-note">${HT("notif_push_quiet", { from: esc(myPrefs.quiet_start.slice(0, 5)), to: esc(myPrefs.quiet_end.slice(0, 5)) })}</p>` : "";
     act.insertAdjacentHTML("beforeend", q + `<div id="push-test" class="push-test" aria-live="polite">${pushTestHTML}</div>`);
   }
@@ -5883,15 +5908,17 @@ window.disablePush = async () => {
   try { localStorage.removeItem(pushFlag()); } catch { }
   toast(HT("notif_push_disabled")); paintPushStatus();
 };
-// Lock-screen privacy (per person, saved on the server so it applies to every phone): reminders show only "Kangabooh ·
-// You have a reminder" on the lock screen, without the child's name or the medicine. Off by default (unchanged
-// behaviour) until the legal review says otherwise; the in-app list always shows the details.
-const pushHidden = () => profiles[session?.user?.id]?.hide_push_details === true;
-window.setPushHide = async on => {
-  const { error } = await supabaseClient.from("profiles").update({ hide_push_details: !!on }).eq("user_id", session.user.id);
+// Lock-screen privacy (D-036, per person, saved on the server so it applies to every phone). PRIVATE BY DEFAULT: reminders
+// show only "Kangabooh · You have a reminder" on the lock screen, without the child's name, medicine or health detail.
+// A person may opt in to details here (profiles.show_push_details = true). The push function shows details only when
+// show_push_details is true and the older hide_push_details is not, so this writes both. The in-app list always has details.
+const pushDetailsShown = () => { const p = profiles[session?.user?.id]; return p?.show_push_details === true && p?.hide_push_details !== true; };
+window.setPushDetails = async on => {
+  const change = { show_push_details: !!on, hide_push_details: !on };
+  const { error } = await supabaseClient.from("profiles").update(change).eq("user_id", session.user.id);
   if (error) { toast(isNetworkError(error) ? NEEDS_NET : HT("notif_hide_needs_update")); paintPushStatus(); return; }
-  if (profiles[session.user.id]) profiles[session.user.id].hide_push_details = !!on; savePhoneCopy();
-  toast(HT(on ? "notif_hide_on" : "notif_hide_off"));
+  if (profiles[session.user.id]) Object.assign(profiles[session.user.id], change); savePhoneCopy();
+  toast(HT(on ? "notif_show_on" : "notif_show_off"));
 };
 
 /* ---------- numbers from logs ---------- */

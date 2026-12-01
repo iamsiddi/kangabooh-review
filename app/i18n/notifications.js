@@ -24,9 +24,9 @@ I18N.extend({ en: {
   notif_push_setup: "Lock-screen notifications are still being set up. Try again in a few minutes.", notif_push_denied: "Notifications weren't allowed.",
   notif_push_enabled: "Lock-screen notifications on 🔔", notif_push_fail: "Couldn't turn on notifications: {why}", notif_push_disabled: "Lock-screen notifications off for this phone.",
   notif_push_sending: "Sending…",
-  // lock-screen privacy (per person; default: details shown, as before)
-  notif_hide_details: "Hide details on the lock screen", notif_hide_details_help: "Reminders then show only “You have a reminder”, without your child's name or the medicine. Open the app to see the details. Applies to all your phones.",
-  notif_hide_on: "Lock-screen reminders will hide the details.", notif_hide_off: "Lock-screen reminders will show the details.",
+  // lock-screen privacy (per person; D-036: private by default, details only if the person turns them on)
+  notif_show_details: "Show details on the lock screen", notif_show_details_help: "Off: reminders on the lock screen only say “You have a reminder”. On: they show your child's name and what the reminder is for, like a medicine, to anyone who sees your phone. Applies to all your phones.",
+  notif_show_on: "Lock-screen reminders will show the details.", notif_show_off: "Lock-screen reminders will only say “You have a reminder”.",
   notif_hide_needs_update: "This setting needs the latest server update. Nothing changed.",
   notif_push_moved: "Reminders now come through {host} on this phone. Open the app there; turn them on here only if you use this address instead.",
 }, hi: {
@@ -50,9 +50,9 @@ I18N.extend({ en: {
   notif_push_setup: "लॉक-स्क्रीन सूचनाएँ अभी तैयार हो रही हैं। कुछ मिनट बाद फिर कोशिश करें।", notif_push_denied: "सूचनाओं की अनुमति नहीं मिली।",
   notif_push_enabled: "लॉक-स्क्रीन सूचनाएँ चालू 🔔", notif_push_fail: "सूचनाएँ चालू नहीं हो सकीं: {why}", notif_push_disabled: "इस फ़ोन पर लॉक-स्क्रीन सूचनाएँ बंद।",
   notif_push_sending: "भेज रहे हैं…",
-  // लॉक स्क्रीन पर निजता (नई, समीक्षा के लिए)
-  notif_hide_details: "लॉक स्क्रीन पर जानकारी छिपाएँ", notif_hide_details_help: "तब रिमाइंडर में सिर्फ़ “आपके लिए एक रिमाइंडर है” दिखेगा, बच्चे का नाम या दवा नहीं। जानकारी देखने के लिए ऐप खोलें। यह आपके सभी फ़ोन पर लागू होगा।",
-  notif_hide_on: "लॉक स्क्रीन के रिमाइंडर में जानकारी छिपी रहेगी।", notif_hide_off: "लॉक स्क्रीन के रिमाइंडर में जानकारी दिखेगी।",
+  // लॉक स्क्रीन पर निजता (NEW, समीक्षा के लिए; D-036: पहले से निजी)
+  notif_show_details: "लॉक स्क्रीन पर पूरी जानकारी दिखाएँ", notif_show_details_help: "बंद: लॉक स्क्रीन पर रिमाइंडर में सिर्फ़ “आपके लिए एक रिमाइंडर है” लिखा आएगा। चालू: बच्चे का नाम और रिमाइंडर किस बारे में है (जैसे दवा), फ़ोन देखने वाले किसी को भी दिखेगा। आपके सभी फ़ोन पर लागू।",
+  notif_show_on: "लॉक स्क्रीन के रिमाइंडर में पूरी जानकारी दिखेगी।", notif_show_off: "लॉक स्क्रीन के रिमाइंडर में सिर्फ़ “आपके लिए एक रिमाइंडर है” लिखा आएगा।",
   notif_hide_needs_update: "इस सेटिंग के लिए सर्वर का नया अपडेट चाहिए। कुछ नहीं बदला।",
   notif_push_moved: "इस फ़ोन पर रिमाइंडर अब {host} से आते हैं। ऐप वहीं खोलें; यहाँ सिर्फ़ तब चालू करें जब आप यही पता इस्तेमाल करते हों।",
 } });

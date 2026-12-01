@@ -111,6 +111,14 @@ I18N.extend({ en: {
   gj_s_feed_reminders_later: "Not now",
   // audit v4 GJ-R07 (4 Dec 2026): Routine before the birth
   exp_routine_sub: "Feeds, diapers and sleep will show here from the day {name} arrives.",
+  // founder audit C (5 Dec 2026): records an older app version sent before the arrival was confirmed (read-only review)
+  exp_old_one: "1 record was added from an older app version.", exp_old_many: "{n} records were added from an older app version.",
+  exp_old_review_one: "Review it", exp_old_review: "Review them", exp_old_title: "Records from an older app version",
+  exp_old_sub: "Saved for {name} before the arrival was confirmed. Looking at them changes nothing.",
+  exp_old_med: "Medicine record", exp_old_by: "Added by {who}",
+  exp_old_foot: "These records are kept as they are. Newborn care and reminders start only when a parent confirms the arrival.",
+  arr_old_one: "1 record from an older app version is already saved for {name}. Confirming the arrival keeps it as it is.",
+  arr_old_many: "{n} records from an older app version are already saved for {name}. Confirming the arrival keeps them as they are.",
 }, hi: {
   home_qa_cup: "कप", log_val_cup: "कप",
   gj_tile_potty: "पॉटी सीट", gj_potty_today_n: "आज {n}", gj_sleep_sub_bedtime: "सोना और जागना", gj_dream_sub_bedtime: "आवाज़ें और सोने का समय",
@@ -211,4 +219,12 @@ I18N.extend({ en: {
   gj_s_feed_reminders_later: "अभी नहीं",
   // audit v4 GJ-R07 (4 Dec 2026): NEW Hindi, conversational first draft for the native review round
   exp_routine_sub: "{name} के आने के दिन से दूध, डायपर और नींद की एंट्री यहाँ दिखेंगी।",
+  // founder audit C (5 Dec 2026): NEW Hindi, conversational first draft for the native review round
+  exp_old_one: "ऐप के पुराने संस्करण से 1 रिकॉर्ड जोड़ा गया है।", exp_old_many: "ऐप के पुराने संस्करण से {n} रिकॉर्ड जोड़े गए हैं।",
+  exp_old_review_one: "इसे देखें", exp_old_review: "इन्हें देखें", exp_old_title: "ऐप के पुराने संस्करण से आए रिकॉर्ड",
+  exp_old_sub: "जन्म की पुष्टि से पहले {name} के लिए सहेजे गए। इन्हें देखने से कुछ नहीं बदलता।",
+  exp_old_med: "दवा का रिकॉर्ड", exp_old_by: "{who} ने जोड़ा",
+  exp_old_foot: "ये रिकॉर्ड जैसे हैं वैसे ही रखे गए हैं। नवजात की देखभाल और रिमाइंडर तभी शुरू होंगे जब माता-पिता बच्चे के आने की पुष्टि करेंगे।",
+  arr_old_one: "{name} के लिए ऐप के पुराने संस्करण से 1 रिकॉर्ड पहले से सहेजा है। आने की पुष्टि करने पर भी वह जैसा है वैसा ही रहेगा।",
+  arr_old_many: "{name} के लिए ऐप के पुराने संस्करण से {n} रिकॉर्ड पहले से सहेजे हैं। आने की पुष्टि करने पर भी वे जैसे हैं वैसे ही रहेंगे।",
 } });
