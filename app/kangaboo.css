@@ -1444,3 +1444,11 @@ body.night-care .nc-quick .qa-mini small, .nc-quick .quick-chip small { font-siz
 .qa-mini .timer-switch small { display: block; font-size: 11px; opacity: .85; }
 /* NU-08 (twins): the family card keeps a line for its cues, so "waiting to sync" never moves the panel under the thumb */
 .fk-card .fk-cues { min-height: 21px; }
+/* Small phones: a running timer card keeps its title whole (Hindi "स्तनपान" was clipped at 320 px with Windows fonts).
+   Slightly smaller kangaroo object and timer digits free about 15 px, only while that card is running. */
+@media (max-width: 360px) {
+  .qa-card.active .qa-icon.has-obj { width: 36px; margin-right: -4px; }
+  .qa-card.active .qa-icon .kb-obj { width: 34px; height: 34px; }
+  .qa-card.active .qa-live { gap: 5px; }
+  .qa-card.active .qa-live b { font-size: 16px; }
+}

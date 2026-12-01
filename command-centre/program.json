@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01 (release candidate v2.0.0-rc.2: Mandate V3 engineering closed; final re-audit fixed and verified; CI stabilised; rc.1 kept for traceability; not staging-validated)",
+ "updated": "2026-12-01 (current candidate v2.0.0-rc.4 on 4f0293b: local gate green, GitHub CI pending; v2.0.0-rc.3 is the founder-acceptance baseline; rc.1 and rc.2 kept for history; not staging-validated)",
  "branch": "kangaboo-redesign",
  "evidence_legend": {
   "code": "Code inspection",
@@ -12,7 +12,7 @@
   {
    "area": "Functional reliability",
    "baseline": "353 checks ran at night, 7 failed; ~127 silently skipped",
-   "current": "1348 / 1348 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 49 + 71 + 13 + 30 (migrations, medicine, roles, safety, care profile, family overview, release upgrade), 93/93 website checks, review hub 1280 checks: all pass (rc.3 build: founder-audit fixes and the performance fix)",
+   "current": "1353 / 1353 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 138 + 49 + 71 + 13 + 30 + 9 (migrations, medicine, roles, safety, care profile, family overview, release upgrade, Supabase compatibility), 93/93 website checks: all pass locally on the rc.4 commit 4f0293b (GitHub CI pending); review hub 1280 checks (rc.4)",
    "target": "All pass at any hour, plus offline and DB suites",
    "evidence": "auto"
   },
@@ -966,8 +966,12 @@
    "why": "Accuracy per child; B is a small change in a later candidate.",
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
-   "status": "open",
-   "blocks": "Nothing (A is built)"
+   "status": "decided",
+   "blocks": "Nothing",
+   "decision": "Keep feeding records individual per child. 'Same again' stays the fast path for the second twin; no shared feed.",
+   "decided": "2026-12-01",
+   "chosen": "A",
+   "source": "Owner in chat, 1 Dec 2026 (Final consolidation mandate, §2)"
   },
   {
    "id": "OD-2",
@@ -986,7 +990,8 @@
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
    "status": "open",
-   "blocks": "Nothing"
+   "blocks": "Nothing",
+   "note": "Pending the owner's visual approval of the motion (1 Dec 2026). The static Living Embrace Edge B stays approved and locked; motion stays off until approved."
   },
   {
    "id": "OD-3",
@@ -1019,8 +1024,12 @@
    "why": "Cheapest compliant option.",
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
-   "status": "open",
-   "blocks": "Public launch"
+   "status": "decided",
+   "blocks": "Public launch until the mailboxes are set up",
+   "decision": "privacy@kangabooh.com, support@kangabooh.com and security@kangabooh.com are approved as the intended addresses. This is not confirmation that the mailboxes exist: they still have to be set up (free forwarding) before they are shown in the app, privacy notice or security.txt.",
+   "decided": "2026-12-01",
+   "chosen": "A",
+   "source": "Owner in chat, 1 Dec 2026 (Final consolidation mandate, §2)"
   },
   {
    "id": "OD-5",
@@ -1088,8 +1097,12 @@
    "why": "Matches the privacy notice.",
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
-   "status": "open",
-   "blocks": "Security session"
+   "status": "decided",
+   "blocks": "Security session",
+   "decision": "Encrypted weekly backups with 30-day retention and verified restoration, subject to final legal requirements (OD-7 and the lawyer's review).",
+   "decided": "2026-12-01",
+   "chosen": "A",
+   "source": "Owner in chat, 1 Dec 2026 (Final consolidation mandate, §2)"
   },
   {
    "id": "OD-9",
@@ -1106,8 +1119,12 @@
    "why": "Free is enough for synthetic staging.",
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
-   "status": "open",
-   "blocks": "Staging"
+   "status": "decided",
+   "blocks": "Nothing",
+   "decision": "Prefer free infrastructure. No expenditure without the owner's explicit approval.",
+   "decided": "2026-12-01",
+   "chosen": "A",
+   "source": "Owner in chat, 1 Dec 2026 (Final consolidation mandate, §2)"
   },
   {
    "id": "OD-10",
@@ -1124,8 +1141,12 @@
    "why": "Never sacrifice safety for fewer taps.",
    "logic_change": false,
    "preview": "../launch/C-MASTER-LAUNCH-CHECKLIST.md",
-   "status": "open",
-   "blocks": "Pharmacist review"
+   "status": "decided",
+   "blocks": "Pharmacist review",
+   "decision": "Keep the confirmation for a dose recorded before its planned time (MSA-02), subject to the pharmacist's review.",
+   "decided": "2026-12-01",
+   "chosen": "A",
+   "source": "Owner in chat, 1 Dec 2026 (Final consolidation mandate, §2)"
   }
  ],
  "issues": [
@@ -1640,7 +1661,7 @@
   "blockers": [
    "Security item pending owner approval (details private)",
    "Security item pending owner approval (details private)",
-   "Owner: Supabase staging project, then staging runs of both releases (mandatory)",
+   "Owner: staging project exists (pgssjhtrztjvjsvniqhh); remaining staging steps (isolation decision, staging environment limited to the staging branch, Auth redirect URLs, synthetic families) and the staging run of rc.4 (mandatory; results pending): launch/B-STAGING-AND-SECURITY.md Session B",
    "Owner: privacy contact and legal entity name; founder details for About",
    "Paediatrician review: clinical register, held guide answers, emergency red-flag list (English and Hindi), whether free-form AI may ever turn on, Growing Journey guidance, vaccine schedule data",
    "Lawyer review: privacy policy, terms, AI transparency, analytics, retention",
@@ -1656,8 +1677,8 @@
    "Paediatrician review of the Growing Journey windows (GJ-1…35) before the chapter ages are treated as reviewed"
   ],
   "ready": [
-   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.2): 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 49, care profile 71, family_glance 13, release_upgrade 29)",
-   "Release package with all 30 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
+   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.4): browser and journey counts in v3.tests; DB suites (migrations 163, medicine 175, roles 138, safety 49, care profile 71, family_glance 13, release_upgrade 30, supabase_compat 9: every migration applies as a non-superuser, as on Supabase)",
+   "Release package with all 31 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
    "Staging package and verification script for both releases (local rehearsal only; not staging evidence)",
    "Independent audits with every engineering finding fixed with tests; V3 audit fixes A–E merged; re-audit V4 (WS8) fixed; final independent re-audit (medicine, child context, Night Care) fixed and re-verified",
    "Hindi complete in the app; consolidated review sheet of 2,611 strings (2,436 marked NEW)",
@@ -1667,7 +1688,22 @@
    "Owner-action package: docs/kangaboo/OWNER-ACTIONS.md"
   ],
   "candidate": {
-   "accepted_baseline": "v2.0.0-rc.2",
+   "role": "founder-acceptance baseline (v2.0.0-rc.3); the current candidate is v2.0.0-rc.4 (release.rc4)",
+   "tag": "v2.0.0-rc.3",
+   "commit": "a0929c9",
+   "branch": "release/2.0.0-rc.3",
+   "ci": {
+    "test_and_deploy": "46598582198 success (kangaboo-redesign), 46598581845 success (release/2.0.0-rc.3)",
+    "release_candidate": "46600234239 success"
+   },
+   "artifacts": {
+    "production_sha256": "3c07e849b7e9e75dff1640ca11b456313cee46ce7bcbbc703d6770fdb597918a",
+    "staging_sha256": "b91dc9ea76d2d6ec9035acb642de93e4995673f2adca0c5428a63d4bd49b25b6",
+    "github_copy": "downloaded from run 46600234239 and byte-identical (1 Dec 2026)"
+   },
+   "next": "v2.0.0-rc.4 (4f0293b, release.rc4) is the current candidate: local gate green, GitHub CI pending; its tag, CI result, artifact checksums and staging results are pending. rc.2 (release.rc2) and rc.1 are history"
+  },
+  "rc2": {
    "tag": "v2.0.0-rc.2",
    "commit": "de83a5a",
    "branch": "release/2.0.0-rc.2",
@@ -1680,7 +1716,7 @@
     "staging_sha256": "f8c947615e32738de0f29764d31c7af51e387f2455518dc07c185446e73e6c15",
     "github_copy": "downloaded and byte-identical (1 Dec 2026)"
    },
-   "next": "v2.0.0-rc.3 cut on a0929c9 (see release.rc3); rc.2 stays the accepted baseline until the founder accepts rc.3"
+   "role": "history (was the accepted engineering baseline before rc.3)"
   },
   "rc3": {
    "tag": "v2.0.0-rc.3",
@@ -1699,6 +1735,36 @@
     "staging_sha256": "b91dc9ea76d2d6ec9035acb642de93e4995673f2adca0c5428a63d4bd49b25b6",
     "reproducible": "built twice locally from a clean tree plus --verify: byte-identical",
     "github_copy": "downloaded from run 46600234239 and byte-identical (1 Dec 2026)"
+   }
+  },
+  "rc4": {
+   "tag": "v2.0.0-rc.4",
+   "branch": "release/2.0.0-rc.4",
+   "commit": "4f0293b",
+   "status": "tagged and pushed (annotated, 1 Dec 2026); local gate and GitHub CI green on this exact commit; deployed to staging",
+   "contains": "rc.3 plus: first-child fix when a family adds a second child; small-phone timer title (Hindi); test stability on slow CI runners; four medicine migrations (#16, #22, #23, #27) made applicable on Supabase; new migration #31 20261206100000_dose_flag_function_scoped (31 pending, Release 2 applies 27); exact staging access rights (tools/staging/privileges.sql); staging workflow; STAGING_CONFIG filled. Details: launch/INTEGRATION-REPORT-RC4.md",
+   "app_versions": "VERSION 2.0.0-rc.4; app.js ?v=2026-12-v3-20, kangaboo.css ?v=2026-12-v3-d1-c, styles.css ?v=2026-12-nca-1, service worker v171",
+   "local_gate": "browser 1353/1353, journeys 38/38, Growing Journey 572, website 93/93, DB suites migrations 163, medicine 175, roles 138, safety 49, care profile 71, family_glance 13, release_upgrade 30, supabase_compat 9",
+   "ci": {
+    "test_and_deploy": "46648672580 success (kangaboo-redesign), 46648671768 success (release/2.0.0-rc.4)",
+    "release_candidate": "46650579828 success"
+   },
+   "artifacts": {
+    "production_sha256": "f4714b41bdd9866673ab2380c6ab9759d8845e62b12ec47a8a8c84a907ff2bf8",
+    "staging_sha256": "05720fce90512878f9e1e4f1ed462fbf759686ea0efde36fd1316f8d95141c40",
+    "reproducible": "built twice locally from a clean tree plus --verify: byte-identical",
+    "github_copy": "downloaded from run 46650579828 and byte-identical (1 Dec 2026)"
+   },
+   "staging": {
+    "run": "46650709627 success",
+    "url": "https://staging.baby-companion.pages.dev",
+    "branch_commit": "9b07757 (merge commit; tree identical to v2.0.0-rc.4)",
+    "migrations": "#29, #30, #31 applied forward-only; nothing dropped",
+    "verify": "verify_staging.py --release 2: 50/50",
+    "health_check": "healthy (12/12)",
+    "isolation": "staging token sees 1 project (staging); production not visible",
+    "serves": "app.js ?v=2026-12-v3-20, service worker v171; 8 key files byte-identical to the tag; env staging",
+    "not_yet": "owner test families and journeys, two-phone sync, push notifications, database-first rehearsal with the old app, backup restore, performance on staging, real devices"
    }
   }
  },
@@ -1943,7 +2009,7 @@
    }
   ]
  },
- "decisions_note": "Decisions D-001 to D-036 (closed) and open owner decisions OD-1…OD-10 (launch/C-MASTER-LAUNCH-CHECKLIST.md §1) (see decisions and decisions-log.json; D-001 to D-036 closed; D-036 = lock-screen notifications private by default, details only on a parent's own opt-in; D-035 = 24 h medicine history confirmation rule, approved by the owner with safeguards; D-032 = brand Kangabooh, D-033 = Living Embrace edge B, D-034 = static composition approved; Living Embrace motion is still pending, as an owner item). V-3 (self-hosted brand fonts) is recorded in decisions. Two engineering choices from the audits are listed for the owner's awareness in FINAL-PACKAGE: logout removes unsynced entries after a warning; an early dose on a Routine-only reminder counts as that dose.",
+ "decisions_note": "Decisions D-001 to D-036 closed; owner decisions OD-1, OD-4, OD-8, OD-9 and OD-10 decided on 1 Dec 2026 (some subject to the lawyer or pharmacist); OD-2 (Boo's motion), OD-3 (legal entity), OD-5 (trademark), OD-6 (domains/DNS) and OD-7 (retention, with the lawyer) open. Brand fixed and not reopened: Kangabooh, Boo, 'A little pocket of love', 'One family. Every child. Every little chapter.', free at launch, static Living Embrace Edge B. See launch/C-MASTER-LAUNCH-CHECKLIST.md §1 and decisions-log.json.",
  "v3": {
   "checkpoint": "v3/CHECKPOINT.md",
   "completion_register": "v3/COMPLETION-REGISTER.md",
@@ -1953,10 +2019,11 @@
    "Chapter 0 'Waiting for you' (expecting): due date, shared hospital-bag list, invites; nothing to log and no reminders before the arrival is confirmed",
    "Multi-child family overview and family coordination merged (WS3, 40e6094)",
    "Safety, privacy and ops (WS4) merged: safe log out, lock-screen privacy, push origin, invites end with the inviter's access, encrypted 30-day backups (live with Release 2)",
-   "Security item pending owner approval (details private)"
+   "Security item pending owner approval (details private)",
+   "Staging Supabase project exists (ref pgssjhtrztjvjsvniqhh, a public value); STAGING_CONFIG is filled in rc.4, so every non-production host uses staging and only the production host uses production; staging app address https://staging.baby-companion.pages.dev (a branch preview of the existing Cloudflare Pages project). rc.4 has not run on staging yet: staging results pending"
   ],
   "tests": {
-   "browser": "1348/1348",
+   "browser": "1353/1353",
    "journeys": "38/38",
    "website": "93/93",
    "gj_unit": "572/572",
@@ -1964,11 +2031,12 @@
    "db": {
     "migrations": 163,
     "medicine_dose": 175,
-    "roles_access": 137,
+    "roles_access": 138,
     "safety_ops": 49,
     "care_profile": 71,
     "family_glance": 13,
-    "release_upgrade": 30
+    "release_upgrade": 30,
+    "supabase_compat": 9
    }
   }
  }

@@ -8,7 +8,7 @@ const CONFIG_KEY = "babycompanion.supabase.config";
    The keys here are public browser keys; data access is governed by sign-in and row-level security. */
 const PRODUCTION = { ref: "enhmeldzskosmlnkkxqz", url: "https://enhmeldzskosmlnkkxqz.supabase.co", anonKey: "sb_publishable_TYhfqt-4lEL_x02w18jhhQ_JJNvbymS",
   hosts: ["baby-companion.pages.dev"] };   // add a host here only with the owner's production approval (e.g. app.kangabooh.com, D-025)
-const STAGING_CONFIG = { url: "", anonKey: "" };   // the staging project's public browser key, added once it exists
+const STAGING_CONFIG = { url: "https://pgssjhtrztjvjsvniqhh.supabase.co", anonKey: "sb_publishable_mJ83adFIDUB60TATkygx3Q_2xGMwBDb" };   // staging (public values)
 const SUPABASE_URL_RE = /^https:\/\/[a-z0-9]{16,40}\.supabase\.co$/;
 function resolveEnv(host, saved, isMock) {
   if (isMock) return { env: "test", url: "http://mock.invalid", anonKey: "mock" };   // the browser tests' in-memory database
@@ -928,7 +928,9 @@ window.addChild = async () => {
   const { data, error } = await insertChild({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }, exp);
   if (error) { toast(error.message); return; }
   if (exp) markExpected(data.id);   // chapter 0 until a parent confirms the arrival
-  familyKids = [...familyKids, data]; currentTab = "home"; await switchChild(data.id); loadFamilyGlance().then(() => currentTab === "home" && renderHome());
+  // Keep the child on screen in the list too (a safety net if the list was never filled), then add the new one.
+  const known = baby && !familyKids.some(k => k.id === baby.id) ? [baby, ...familyKids] : familyKids;
+  familyKids = [...known.filter(k => k.id !== data.id), data]; currentTab = "home"; await switchChild(data.id); loadFamilyGlance().then(() => currentTab === "home" && renderHome());
 };
 /* ---------- Roles (D-019 matrix): owner, parent, caregiver, viewer. The server enforces every rule; the app only
    hides what a person can't do and explains why, so nobody meets a refused save. */
@@ -1831,7 +1833,9 @@ window.createBaby = async () => {
   const { data, error } = await insertChild({ family_id: familyId, name, date_of_birth: dob, gender: gender || null }, exp);
   if (error) { toast(error.message); return; }
   if (exp) markExpected(data.id);   // chapter 0 until a parent confirms the arrival
-  baby = data; applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox();
+  // The family's first child is also the start of its children list (adding a second child before a reload used to
+  // leave the list with only the new child: no switcher, and the first child unreachable).
+  baby = data; familyKids = [data]; applyTheme(); subscribeRealtime(); startReminderEngine(); startTick(); flushOutbox();
   try { if (!localStorage.getItem(kbWelcomeKey())) kbWelcomePending = true; } catch { }   // a new family: the welcome story plays once on the first Today
   await loadProfiles();
   if (profilesSupported && !profiles[session.user.id]) { renderParentSetup(); return; }
