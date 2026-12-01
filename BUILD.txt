@@ -1,0 +1,5 @@
+Kangabooh review copy (synthetic data only)
+Release candidate: v2.0.0-rc.3
+Source commit: a0929c9 (Baby-companion, tag v2.0.0-rc.3); docs at 9ac7543
+Accepted engineering baseline: v2.0.0-rc.2 (de83a5a)
+Not staging. Not production.
