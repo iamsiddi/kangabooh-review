@@ -133,6 +133,11 @@
     // ---------- springs (one rAF loop) ----------
     const ch = {}; Object.keys(FEEL).forEach(n => ch[n] = { v: 0, t: 0, vel: 0, k: FEEL[n][0], d: FEEL[n][1] });
     let breath = 0, raf = 0, last = 0, alive = true;
+    // a blink in progress: once the lids are shut they stay shut for `hold` seconds of ANIMATION time, then reopen.
+    // (A wall-clock timer reopened them after 150 ms whatever had been drawn: below ~20 frames a second, on a slow or busy
+    // phone, the lids were sent back up before any frame had shown them closed, so the blink read open > half > open.)
+    // A blink always finishes (a new decision does not cancel it); only another eyelid target (to("lid", …)) replaces it.
+    let blinkReopen = null;
     // ---------- state ----------
     let state = pouch ? "resting" : "hidden", baby = "unknown", theme = o.theme, level = o.level, quiet = false, open = false, taps = [], down = null, familiar = 0;   // familiar 0…1: Boo adapts to the parent's pace (first use expressive, hundredth use quiet)
     const clamp = (v, m) => Math.max(-m, Math.min(m, v));
@@ -191,10 +196,11 @@
       const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
       for (const n in ch) { const c = ch[n]; for (let i = 0; i < steps; i++) { const a = -c.k * (c.v - c.t) - c.d * c.vel; c.vel += a * h; c.v += c.vel * h; } if (Math.abs(c.vel) > .01 || Math.abs(c.v - c.t) > .01) busy = true; else { c.v = c.t; c.vel = 0; } }
       if (!reduced() && baby === "sleeping") { breath += dt * .9; busy = true; }
+      if (blinkReopen) { busy = true; if (ch.lid.v >= 1.5 && (blinkReopen.hold -= dt) <= 0) { const c = ch.lid; [c.k, c.d] = blinkReopen.feel; c.t = 0; blinkReopen = null; } }   // set here, not via to() (no second rAF); this frame still paints them closed
       paint(); if (busy && !document.hidden) raf = requestAnimationFrame(step); else last = 0;
     };
     const kick = () => { if (!raf && alive && !document.hidden) raf = requestAnimationFrame(step); };
-    const to = (n, v, feel) => { const c = ch[n], f = feel || ((theme === "night" || baby === "sleeping") && SLOW[n]) || FEEL[n]; c.t = v; c.k = f[0]; c.d = f[1]; if (reduced()) { c.v = v; c.vel = 0; paint(); } else kick(); };
+    const to = (n, v, feel) => { if (n === "lid") blinkReopen = null; const c = ch[n], f = feel || ((theme === "night" || baby === "sleeping") && SLOW[n]) || FEEL[n]; c.t = v; c.k = f[0]; c.d = f[1]; if (reduced()) { c.v = v; c.vel = 0; paint(); } else kick(); };
     const nudge = (n, v) => { if (reduced()) return; ch[n].vel += v; kick(); };   // an impulse; the spring brings it back
     // ---------- one scheduler: every new decision invalidates older timers ----------
     let gen = 0; const timers = new Set();
@@ -217,7 +223,7 @@
       if (target === (pendingLean ?? leanSet)) return;
       pendingLean = target; if (hasClosed) blink(); else paint();
     };
-    const blink = (soft = theme === "night") => { if (!hasClosed || reduced()) return; const f = soft ? [300, 34] : FEEL.lid; to("lid", 2, f); later(soft ? 360 : 150, () => to("lid", 0, soft ? [220, 30] : [700, 53])); };
+    const blink = (soft = theme === "night") => { if (!hasClosed || reduced()) return; to("lid", 2, soft ? [300, 34] : FEEL.lid); blinkReopen = { hold: soft ? .2 : .06, feel: soft ? [220, 30] : [700, 53] }; };
     const glance = () => { if (!eyeEl.gaze) return; to("gaze", 1); later(R(900, 1600), () => to("gaze", 0)); };
     const content = ms => { if (!eyeEl.half) return; to("lid", 1); if (ms) later(ms, () => to("lid", 0)); };   // petting / comfortable
     const eyesOpen = () => { to("lid", 0); to("gaze", 0); };
@@ -324,6 +330,7 @@
       play(name) { if (baby === "sleeping" || quiet) return false; ({ blink: () => blink(), glance, content: () => content(1200), sleepy: () => content(2200) })[name]?.(); return true; },
       geometry() { return { k, crop: [cx0, cy0, cx1, cy1], rimY, lip: [268, 762] }; },
       regionCenter(name) { const p = REG[name], hd = !name.startsWith("paw"); const cx = p.reduce((s, q) => s + q[0], 0) / p.length + (hd ? ch.x.v : 0), cy = p.reduce((s, q) => s + q[1], 0) / p.length + (hd ? ch.y.v : 0); const r = el.getBoundingClientRect(); return [r.left + (cx - cx0) * k, r.top + (cy - cy0) * k]; },
+      atRest() { return !blinkReopen && Object.values(ch).every(c => c.v === c.t && c.vel === 0); },   // every movement has finished (breathing aside)
       snapshot() { return Object.fromEntries(Object.entries(ch).map(([n, c]) => [n, Math.round(c.v * 10) / 10])); },
       destroy() { alive = false; fresh(); clearTimeout(leanTimer); cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", onVis); el.remove(); },
     };

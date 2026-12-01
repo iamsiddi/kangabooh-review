@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-01 (release candidate v2.0.0-rc.1: Mandate V3 complete in engineering; final re-audit fixed and verified; not staging-validated)",
+ "updated": "2026-12-01 (release candidate v2.0.0-rc.2: Mandate V3 engineering closed; final re-audit fixed and verified; CI stabilised; rc.1 kept for traceability; not staging-validated)",
  "branch": "kangaboo-redesign",
  "evidence_legend": {
   "code": "Code inspection",
@@ -12,7 +12,7 @@
   {
    "area": "Functional reliability",
    "baseline": "353 checks ran at night, 7 failed; ~127 silently skipped",
-   "current": "1332 / 1332 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 42 + 71 + 13 (migrations, medicine, roles, safety, care profile, family overview), 93/93 website checks, review hub 1091 checks: all pass (merged build after the final re-audit fixes)",
+   "current": "1333 / 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, DB suites 163 + 175 + 137 + 42 + 71 + 13 + 15 (migrations, medicine, roles, safety, care profile, family overview, release upgrade), 93/93 website checks, review hub 1091 checks: all pass (merged build after the final re-audit fixes)",
    "target": "All pass at any hour, plus offline and DB suites",
    "evidence": "auto"
   },
@@ -1415,7 +1415,7 @@
    "Paediatrician review of the Growing Journey windows (GJ-1…35) before the chapter ages are treated as reviewed"
   ],
   "ready": [
-   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.1): 1332 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 42, care profile 71, family_glance 13)",
+   "Full gates pass on kangaboo-redesign (release candidate v2.0.0-rc.2): 1333 browser checks, 38/38 journeys, 572 Growing Journey engine checks, 93/93 website checks, review hub 1091 checks, DB suites (migrations 163, medicine 175, roles 137, safety 42, care profile 71, family_glance 13, release_upgrade 15)",
    "Release package with all 28 pending migrations, purpose and rollback note each, and the Release 2 merge procedure: FINAL-PACKAGE §F1-F2",
    "Staging package and verification script for both releases (local rehearsal only; not staging evidence)",
    "Independent audits with every engineering finding fixed with tests; V3 audit fixes A–E merged; re-audit V4 (WS8) fixed; final independent re-audit (medicine, child context, Night Care) fixed and re-verified",
@@ -1664,7 +1664,7 @@
    "Production untouched: main @ d8b09db; pushes: hotfix/medicine-dose-safety (staging CI) and the noindex synthetic review copy (GitHub Pages); no staging project yet"
   ],
   "tests": {
-   "browser": "1332/1332",
+   "browser": "1333/1333",
    "journeys": "38/38",
    "website": "93/93",
    "gj_unit": "572/572",
@@ -1675,7 +1675,8 @@
     "roles_access": 137,
     "safety_ops": 42,
     "care_profile": 71,
-    "family_glance": 13
+    "family_glance": 13,
+    "release_upgrade": 15
    }
   }
  }
