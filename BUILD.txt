@@ -1,0 +1,5 @@
+Kangabooh review copy (synthetic data only)
+Release candidate: v2.0.0-rc.4
+Source commit: 4f0293b (Baby-companion, tag v2.0.0-rc.4); docs at 727898b
+Founder-acceptance baseline: v2.0.0-rc.3 (a0929c9)
+Not staging. Not production. Real staging: https://staging.baby-companion.pages.dev (synthetic families only)
